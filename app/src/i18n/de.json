@@ -228,6 +228,7 @@
       "sonstige": "Weitere Angebote"
     },
     "rueckfallHinweis": "Die Studiengangsliste vom Fachbereich ist gerade nicht erreichbar, du siehst die hinterlegte Rückfallliste",
+    "studiengaengeAltHinweis": "Der Dienst der Hochschule ist gerade nicht erreichbar, du siehst die zuletzt geladene Liste",
     "gruppenkennungTitel": "Gruppenkennung",
     "gruppenkennungAktuelleAnzeige": "Deine Gruppenkennung: {{kennung}}",
     "gruppenkennungKeine": "Noch keine Gruppenkennung festgelegt",
@@ -557,6 +558,7 @@
     "notFound": "Nicht gefunden.",
     "unauthorized": "Dazu fehlt die Berechtigung.",
     "unexpectedResponse": "Unerwartete Antwort vom Dienst.",
+    "fbws": "Der Stundenplan-Dienst der Hochschule ist gerade nicht erreichbar.",
     "unknown": "Unbekannter Fehler."
   },
   "dataAge": {

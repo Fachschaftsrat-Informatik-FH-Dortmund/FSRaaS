@@ -228,6 +228,7 @@
       "sonstige": "Other offerings"
     },
     "rueckfallHinweis": "The department's degree programme list is currently unavailable, you're seeing the stored fallback list",
+    "studiengaengeAltHinweis": "The university's service is currently unavailable, you're seeing the list loaded last",
     "gruppenkennungTitel": "Group code",
     "gruppenkennungAktuelleAnzeige": "Your group code: {{kennung}}",
     "gruppenkennungKeine": "No group code set yet",
@@ -557,6 +558,7 @@
     "notFound": "Not found.",
     "unauthorized": "You are not allowed to do that.",
     "unexpectedResponse": "Unexpected response from the service.",
+    "fbws": "The university's timetable service is currently unavailable.",
     "unknown": "Unknown error."
   },
   "dataAge": {

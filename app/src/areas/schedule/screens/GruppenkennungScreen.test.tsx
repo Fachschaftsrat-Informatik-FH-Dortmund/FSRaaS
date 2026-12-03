@@ -2,6 +2,7 @@ import { TextInput } from 'react-native';
 import { useEffect as mockUseEffect } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
+import { AppError } from '@/errors/AppError';
 import { ThemeProvider } from '@/theme';
 import { GruppenkennungScreen } from './GruppenkennungScreen';
 import { __leseWeiterAktionForTest, __resetWeiterAktionForTest } from '../weiterAktion';
@@ -95,7 +96,20 @@ beforeEach(() => {
   mockParams = {};
   mockEinrichtung = { endpunkte: ['INPBPI'], gruppenkennung: null, gruppenkennungVorschlag: null };
   mockMatrikelnummer = null;
-  mockStudiengaengeHook = { studiengaenge: STUDIENGAENGE, istRueckfall: false };
+  mockStudiengaengeHook = {
+    studiengaenge: STUDIENGAENGE,
+    istRueckfall: false,
+    zustand: {
+      data: STUDIENGAENGE,
+      isPending: false,
+      isError: false,
+      isFetching: false,
+      isStale: false,
+      error: undefined,
+      dataUpdatedAt: Date.now(),
+      refetch: jest.fn(),
+    },
+  };
   mockTermineQuery = termineQueryMit([]);
   mockErmittelnHook = { isPending: false, isError: false, isSuccess: false, data: undefined };
 });
@@ -272,5 +286,27 @@ describe('SCHED-F-700 Ermittelte Gruppenkennung erst nach Bestätigung übernehm
     renderScreen();
     fireEvent.press(screen.getByText('Das bin nicht ich'));
     expect(mockVorschlagVerwerfen).toHaveBeenCalled();
+  });
+});
+
+describe('Fehlerzustand bei nicht abrufbarem Bestand des Lehrangebots', () => {
+  it('Gruppenkennung ohne Terminbestand: keine Trefferzahl, Fehlerzustand mit Wiederholen, Eingabe bleibt möglich', () => {
+    mockParams = { module: 'mathe' };
+    mockEinrichtung = { endpunkte: ['INPBPI'], gruppenkennung: 'C8', gruppenkennungVorschlag: null };
+    mockStudiengaengeHook = {
+      studiengaenge: [],
+      istRueckfall: false,
+      zustand: {
+        ...mockStudiengaengeHook.zustand,
+        data: undefined,
+        isError: true,
+        error: new AppError({ kind: 'server', message: 'error.fbws', retryable: true }),
+      },
+    };
+    renderScreen();
+    expect(screen.getByText('Der Stundenplan-Dienst der Hochschule ist gerade nicht erreichbar.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Erneut versuchen' })).toBeTruthy();
+    expect(screen.queryByText(/von 0/)).toBeNull();
+    expect(screen.getByLabelText('Gruppenkennung manuell eingeben')).toBeTruthy();
   });
 });
