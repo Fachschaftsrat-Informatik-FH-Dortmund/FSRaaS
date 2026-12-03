@@ -31,3 +31,41 @@ export function erkenneFormat(bytes: Uint8Array): TicketFormat | null {
 export function mimeVon(format: 'png' | 'jpeg'): 'image/png' | 'image/jpeg' {
   return format === 'png' ? 'image/png' : 'image/jpeg';
 }
+
+/**
+ * Bildmaße aus dem Dateikopf (PNG: IHDR, JPEG: erstes SOF-Segment), ohne das
+ * Bild zu dekodieren. `null`, wenn der Kopf keine Maße hergibt — dann gilt die
+ * Datei als nicht lesbar.
+ */
+export function bildmasse(bytes: Uint8Array, format: 'png' | 'jpeg'): { breite: number; hoehe: number } | null {
+  const u32 = (o: number) => ((bytes[o]! << 24) | (bytes[o + 1]! << 16) | (bytes[o + 2]! << 8) | bytes[o + 3]!) >>> 0;
+  const u16 = (o: number) => (bytes[o]! << 8) | bytes[o + 1]!;
+
+  if (format === 'png') {
+    // Signatur (8) · Länge (4) · „IHDR" (4) · Breite (4) · Höhe (4)
+    if (bytes.length < 24 || String.fromCharCode(...bytes.subarray(12, 16)) !== 'IHDR') return null;
+    const breite = u32(16);
+    const hoehe = u32(20);
+    return breite > 0 && hoehe > 0 ? { breite, hoehe } : null;
+  }
+
+  let o = 2;
+  while (o + 9 < bytes.length) {
+    if (bytes[o] !== 0xff) return null;
+    const marker = bytes[o + 1]!;
+    if (marker === 0xff) {
+      o += 1; // Füllbyte
+      continue;
+    }
+    const laenge = u16(o + 2);
+    // SOF0…SOF15 außer DHT (C4), JPG (C8) und DAC (CC).
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      const hoehe = u16(o + 5);
+      const breite = u16(o + 7);
+      return breite > 0 && hoehe > 0 ? { breite, hoehe } : null;
+    }
+    if (laenge < 2) return null;
+    o += 2 + laenge;
+  }
+  return null;
+}

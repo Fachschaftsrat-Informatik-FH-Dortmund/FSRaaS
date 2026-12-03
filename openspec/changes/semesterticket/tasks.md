@@ -9,8 +9,8 @@
 - [x] 2.1 `format.ts`: Formaterkennung an den ersten Bytes (PDF, PNG, JPEG) und Größengrenze; Tests „Import eines Semesterticket-Bilds"
 - [x] 2.2 `ausschnitt.ts`: Ausschnitt in Seitenanteile umrechnen, Rückfall auf Gesamtansicht bei Bildimport, fehlendem/0-Ausschnitt, leerer Fläche, Überstand; Tests „Serverseitig gepflegter Bildausschnitt", „Vollständige Anzeige bei unerwartetem Fahrausweis-Aufbau"
 - [x] 2.3 `zoom.ts`: Zoom- und Verschiebegrenzen, Doppeltipp, Schaltflächenschritte; Tests „Zoom- und verschiebbare Ticketanzeige"
-- [ ] 2.4 `ticketAblage.ts`: AES-GCM-Block in `ticket.bin`, Schlüssel im Secure Store, Ersetzen über `.neu` + Umbenennen, Löschen von Datei und Schlüssel, Lesefehler als Fehler statt still; Tests „Lokale Speicherung des importierten Tickets", „Verschlüsselte Ablage des Tickets", „Import eines Semesterticket-Bilds" (Ersetzen ohne Verlust)
-- [ ] 2.5 `ticketImport.ts`: Dateiauswahl → Formatprüfung → Rendern bzw. Bild übernehmen → Ablage; Klartext-Zwischendateien im `finally` gelöscht; Tests „Import eines Semesterticket-Bilds" (PDF, Bild, Formatfehler, Abbruch)
+- [x] 2.4 `ticketAblage.ts`: AES-GCM-Block in `ticket.bin`, Schlüssel im Secure Store, Ersetzen über `.neu` + Umbenennen, Löschen von Datei und Schlüssel, Lesefehler als Fehler statt still; Tests „Lokale Speicherung des importierten Tickets", „Verschlüsselte Ablage des Tickets", „Import eines Semesterticket-Bilds" (Ersetzen ohne Verlust)
+- [x] 2.5 `ticketImport.ts`: Dateiauswahl → Formatprüfung → Rendern bzw. Bild übernehmen → Ablage; Klartext-Zwischendateien im `finally` gelöscht; Tests „Import eines Semesterticket-Bilds" (PDF, Bild, Formatfehler, Abbruch)
 
 ## 3. Oberfläche
 

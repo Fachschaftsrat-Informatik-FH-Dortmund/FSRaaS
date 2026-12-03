@@ -75,7 +75,12 @@ PDFKit (`PDFDocument`/`PDFPage.thumbnail`), ebenso PNG.
   Fremdpflege).
 - Das gerenderte PNG und die kopierte Originaldatei liegen nur kurz
   unverschlüsselt im App-eigenen Cache; die Importfunktion löscht beide in
-  jedem Fall (`finally`), auch bei Fehler.
+  jedem Fall (`finally`), auch bei Fehler. Unter iOS legt die Dateiauswahl
+  (`asCopy`) zusätzlich eine Kopie im App-eigenen `tmp` an; auch die wird nach
+  dem Import gelöscht. Unter Android ist die gewählte Datei das Original der
+  Nutzerin (`content://`) und bleibt unangetastet.
+- Bildmaße eines PNG/JPEG werden aus dem Dateikopf gelesen (IHDR bzw.
+  SOF-Segment), ohne das Bild zu dekodieren.
 
 ### 3. Verschlüsselte Ablage: eine Datei, ein Schlüssel
 
