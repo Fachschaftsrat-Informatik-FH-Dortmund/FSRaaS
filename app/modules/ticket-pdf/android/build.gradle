@@ -1,0 +1,15 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'de.fsrfb4'
+version = '1.0.0'
+
+android {
+  namespace "de.fsrfb4.ticketpdf"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}

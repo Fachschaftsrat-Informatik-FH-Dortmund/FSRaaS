@@ -72,7 +72,41 @@
     "startViewLast": "Zuletzt genutzt",
     "priceGroupLabel": "Preisgruppe",
     "canteenSelection": "Mensen auswählen",
-    "moreSoon": "Weitere Einstellungen folgen mit den jeweiligen Funktionen."
+    "moreSoon": "Weitere Einstellungen folgen mit den jeweiligen Funktionen.",
+    "ticketLabel": "Semesterticket",
+    "ticketBrightness": "Bildschirmhelligkeit in der Ticketansicht erhöhen"
+  },
+  "ticket": {
+    "leerTitel": "Noch kein Ticket hinterlegt",
+    "leerHinweis": "Importiere dein Semesterticket als PDF oder Bild (PNG, JPEG). Es bleibt verschlüsselt auf diesem Gerät und wird nirgendwohin übertragen.",
+    "importieren": "Ticket importieren",
+    "ersetzen": "Neues Ticket importieren",
+    "importLaeuft": "Ticket wird importiert …",
+    "laden": "Ticket wird geladen …",
+    "importFehlerTitel": "Import fehlgeschlagen",
+    "importFehler": {
+      "format": "Die Datei konnte nicht als Ticket gelesen werden. Unterstützt werden PDF, PNG und JPEG.",
+      "zuGross": "Die Datei ist zu groß (höchstens 20 MB). Unterstützt werden PDF, PNG und JPEG.",
+      "speichern": "Das Ticket konnte nicht gespeichert werden, zum Beispiel weil der Gerätespeicher voll ist. Ein bisher hinterlegtes Ticket bleibt erhalten.",
+      "unbekannt": "Der Import ist fehlgeschlagen. Versuche es bitte erneut."
+    },
+    "lesefehlerTitel": "Ticket konnte nicht gelesen werden",
+    "lesefehlerHinweis": "Das gespeicherte Ticket lässt sich auf diesem Gerät nicht mehr entschlüsseln, etwa nach einer Wiederherstellung aus einem Backup. Lösche es und importiere es neu.",
+    "loeschen": "Ticket löschen",
+    "loeschenFrage": "Das hinterlegte Semesterticket wird von diesem Gerät gelöscht. Das lässt sich nicht rückgängig machen.",
+    "loeschenBestaetigen": "Löschen",
+    "loeschenFehler": "Das Ticket konnte nicht gelöscht werden. Versuche es bitte erneut.",
+    "anzeigeLabel": "Anzeige",
+    "ausschnitt": "Ausschnitt",
+    "ganzesDokument": "Ganzes Dokument",
+    "ausschnittPasstNicht": "Der hinterlegte Bildausschnitt passt nicht zu diesem Ticket. Es wird vollständig angezeigt.",
+    "vergroessern": "Vergrößern",
+    "verkleinern": "Verkleinern",
+    "zoomZuruecksetzen": "Zoom zurücksetzen",
+    "bildBeschreibung": "Semesterticket, importiert am {{datum}}",
+    "importiertAm": "Importiert am {{datum}}",
+    "nurAppTitel": "Nur in der App verfügbar",
+    "nurAppHinweis": "Das Semesterticket liegt verschlüsselt auf deinem Smartphone. In der Verwaltungsoberfläche im Browser gibt es diesen Bereich nicht."
   },
   "priceGroup": {
     "student": "Studierende",
@@ -665,7 +699,8 @@
       "ticketOben": "Oben",
       "ticketRechts": "Rechts",
       "ticketUnten": "Unten",
-      "dateError": "Bitte alle Datumsfelder im Format JJJJ-MM-TT ausfüllen oder leer lassen."
+      "dateError": "Bitte alle Datumsfelder im Format JJJJ-MM-TT ausfüllen oder leer lassen.",
+      "ticketEinheit": "Kanten in PDF-Punkten (1/72 Zoll) auf der ersten Ticketseite, gemessen von oben links. Stehen alle Werte auf 0, zeigt die App das ganze Ticket."
     },
     "meldungen": {
       "neu": "Neue Meldung",

@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["TicketPdfModule"]
+  },
+  "android": {
+    "modules": ["de.fsrfb4.ticketpdf.TicketPdfModule"]
+  }
+}
