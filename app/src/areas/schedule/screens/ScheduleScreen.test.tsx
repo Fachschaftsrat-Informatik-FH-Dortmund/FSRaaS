@@ -36,9 +36,27 @@ let mockAuswahlbestand: {
 // Auswahlbestand kommt über denselben Hook wie Planungsmodus und
 // Kursauswahl (`useTermineFuerEndpunkte`) — hier als „bereits geladen, aber
 // leer" vorbelegt, damit bestehende Tests ohne Alternativen unberührt bleiben.
+/** Zustand der Endpunktliste, wie `quellenZustand.studiengaengeZustand` ihn bei Erfolg liefert. */
+function mockGeladen(data: unknown) {
+  return {
+    data,
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    isStale: false,
+    error: undefined,
+    dataUpdatedAt: Date.now(),
+    refetch: jest.fn(),
+  };
+}
+let mockStudiengaengeZustand: any;
+
 jest.mock('../api', () => ({
   useVorlesungszeit: () => mockVorlesungszeit,
-  useStudiengaenge: () => ({ studiengaenge: mockStudiengaenge }),
+  useStudiengaenge: () => ({
+    studiengaenge: mockStudiengaenge,
+    zustand: mockStudiengaengeZustand ?? mockGeladen(mockStudiengaenge),
+  }),
   useTermineFuerEndpunkte: () => mockAuswahlbestand,
 }));
 
@@ -175,6 +193,7 @@ async function zeige() {
 beforeEach(() => {
   jest.clearAllMocks();
   mockVorlesungszeit = { data: { von: null, bis: null } };
+  mockStudiengaengeZustand = undefined;
   mockStudiengaenge = [];
   mockAuswahlbestand = {
     termine: [],
@@ -1116,5 +1135,19 @@ describe('Kürzung langer Veranstaltungsnamen unter Erhalt einer Endzahl', () =>
 
     expect(screen.getByTestId('kachelTitel')).toHaveTextContent('Analysis');
     expect(screen.getByText('Analysis')).toBeTruthy();
+  });
+});
+
+describe('Fehlerzustand bei nicht abrufbarem Bestand des Lehrangebots', () => {
+  it('Einblendung ohne Endpunktliste: meldet den Bestand als nicht verfügbar, bietet Wiederholen und behält den Plan', async () => {
+    await seedMitAllen([ANALYSIS_EIGEN]);
+    mockStudiengaenge = [];
+    mockStudiengaengeZustand = { ...mockGeladen(undefined), isError: true };
+    mockAuswahlbestand = { ...mockAuswahlbestand, termine: [], perEndpunkt: [] };
+    await zeige();
+    expect(await screen.findByText('Der Auswahlbestand ist derzeit nicht verfügbar. Dein Plan bleibt vollständig sichtbar.')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    expect(mockStudiengaengeZustand.refetch).toHaveBeenCalled();
+    expect(screen.getByLabelText(/10:00–11:30 · Analysis/)).toBeTruthy();
   });
 });

@@ -18,7 +18,7 @@ info:
   # unabhängig vom Wire-Versionssegment /v1 in der Server-URL unten. Ein Anstieg hier
   # begleitet jede inhaltliche Änderung dieses Vertrags; /v1 ändert sich nur bei einer
   # brechenden Schnittstellenänderung. Siehe decisions/0016-api-versionierung-und-deprecation.md.
-  version: 0.10.1
+  version: 0.12.0
   description: |
     Schreibpfade, Zwischenspeicher und Stammdaten der FB4-App.
     Aufgabenschnitt und Prinzipien: specs/platform/backend-and-api.md.
@@ -192,6 +192,26 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/Raum" }
+        default: { $ref: "#/components/responses/Fehler" }
+
+  /raeume/laufwege:
+    get:
+      tags: [raum]
+      summary: Laufwege für die Nähe-Suche
+      description: |
+        Erfüllt das Requirement „Kontofreie Auslieferung der Laufwege" (Capability
+        `backend-and-api`); Grundlage für RAUM-F-060. Liefert alle gepflegten
+        Einträge; jeder gilt in beide Richtungen. Gepflegt werden sie über
+        `/verwaltung/laufwege`.
+      security: []
+      responses:
+        "200":
+          description: Laufwege; leere Liste, solange keine gepflegt sind
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Laufweg" }
         default: { $ref: "#/components/responses/Fehler" }
 
   /raeume/frei:

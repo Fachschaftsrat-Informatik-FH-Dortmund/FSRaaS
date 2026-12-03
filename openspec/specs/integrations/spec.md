@@ -44,7 +44,9 @@ Die Antwort ist ein JSON-**Objekt** (Map von Schlüssel auf Studiengangsdatensat
 
 **Ersatzoption:** Keine bekannte Alternativquelle. Bei Ausfall: zuletzt gecachte Liste weiterverwenden, Hinweis auf mögliche Veraltung anzeigen.
 
-**Status:** Aktiv, unverändert aus der Alt-App übernehmbar.
+**Befund 2026-11-27: nicht mehr öffentlich abrufbar.** Spätestens an diesem Tag antwortet `CourseOfStudy/?Accept=application/json` mit **404**; nachgeprüft am 2026-12-03, unverändert 404 (`text/plain`). Der Fachbereich hat den Dienst hinter einen Authentifizierungs-Proxy mit Anmeldung über das Entra ID der Hochschule gelegt. Ein Zugang über eine Entra-Anwendungsberechtigung ist bei der Hochschul-IT angefragt; die Antwort steht aus. Alles Obige beschreibt den Stand vor diesem Tag; die Angabe „Authentifizierung: Keine" gilt nicht mehr.
+
+**Status:** Seit spätestens 2026-11-27 ausgefallen, Zugang offen.
 
 #### Scenario: Studiengangsliste erfolgreich geladen
 - **WHEN** die App den Endpunkt über HTTPS mit `Accept=application/json` abruft
@@ -132,7 +134,9 @@ Die Werte sind identisch mit denen der regulären Veranstaltungen desselben Seme
 
 **Risiko:** Vergleichbar mit INT-001 (dieselbe FBWS-Infrastruktur, keine erkennbare Versionierung). Zusätzlich: Datenqualität der Rohfelder (`timeBegin`/`timeEnd` ohne führende Nullen, `weekday` als Kürzel) macht clientseitige Normalisierung notwendig; Fehler darin wirken sich auf Stundenplan **und** Raumsuche aus, da beide auf diesen Daten aufbauen.
 
-**Ersatzoption:** Keine bekannte Alternativquelle. **Status:** Aktiv, unverändert aus der Alt-App übernehmbar.
+**Befund 2026-11-27: nicht mehr öffentlich abrufbar.** `CourseOfStudy/{sname}/{grade}/Events` antwortet mit **301** auf `/fbws/timetable/…`, dort folgt **401**; nachgeprüft am 2026-12-03 mit `INPBPI/2` (301 auf `/fbws/timetable/INPBPI/2`, dann 401, `application/json+problem`). Der Fachbereich hat den Dienst hinter einen Authentifizierungs-Proxy mit Anmeldung über das Entra ID der Hochschule gelegt. Ein Zugang über eine Entra-Anwendungsberechtigung ist bei der Hochschul-IT angefragt; die Antwort steht aus. Die Angabe „Authentifizierung: Keine" gilt nicht mehr.
+
+**Ersatzoption:** Keine bekannte Alternativquelle. **Status:** Seit spätestens 2026-11-27 ausgefallen, Zugang offen.
 
 **Nutzungshinweis für die Raumsuche — überholt.** Ursprünglich angenommen: Der FBWS biete keinen eigenen Endpunkt für Raumbelegung, weshalb sich diese nur durch Zusammenführung der Termine aller Studiengang/Semester-Kombinationen über `roomId` herleiten lasse. Diese Annahme ist in zwei Schritten widerlegt worden — am 2026-08-24 durch die Entdeckung des raumbezogenen Endpunkts INT-009, und am 2026-08-25 endgültig durch dessen Wildcard-Form (`Room/*/AllEvents`), die alle Raumtermine in einem einzigen Aufruf liefert und in der Android-Alt-App produktiv im Einsatz ist. Für die Raumsuche wird dieser Endpunkt **nicht** mehr verwendet. Maßgeblich ist INT-009; siehe dort und Capability `room-finder`.
 
@@ -463,7 +467,9 @@ Die übrigen Felder (`name`, `roomId`, `weekday`, `timeBegin`/`timeEnd` im Forma
 
 **Ersatzoption:** Für die Serien die Vereinigung über INT-001 + INT-002, über `roomId` zusammengeführt — nachweislich gleichwertig (Differenz 0,2 %). Für die Einzeltermine gibt es keine Ersatzoption.
 
-**Status:** Bestätigt und produktiv erprobt, Verhalten am 2026-09-07 im Spike vermessen.
+**Befund 2026-11-27: nicht mehr öffentlich abrufbar.** `Room/*/AllEvents` antwortete mit **301** auf `/fbws/timetable/…`, dort mit **401**. Am 2026-12-03 abweichend beobachtet: `Room/`, `Room/{roomId}/Events` und `Room/*/AllEvents` (auch mit `From`/`To`) antworten mit **301** auf `https://www.fh-dortmund.de/`, dort **200** mit HTML. Der Statuscode allein zeigt den Ausfall damit nicht; ein Abruf muss eine Antwort, die keine JSON-Liste ist, als Fehler werten. Der Fachbereich hat den Dienst hinter einen Authentifizierungs-Proxy mit Anmeldung über das Entra ID der Hochschule gelegt. Ein Zugang über eine Entra-Anwendungsberechtigung ist bei der Hochschul-IT angefragt; die Antwort steht aus. Die Angabe „Authentifizierung: Keine" gilt nicht mehr.
+
+**Status:** Seit spätestens 2026-11-27 ausgefallen, Zugang offen. Davor bestätigt und produktiv erprobt, Verhalten am 2026-09-07 im Spike vermessen.
 
 #### Scenario: Alle Raumtermine in einem Aufruf
 - **WHEN** der Platzhalter-Aufruf `Room/*/AllEvents` mit `From` und `To` genutzt wird
@@ -959,15 +965,15 @@ Quelle: `resources/pplan.xlsx`, `resources/pplan(1).xlsx` bis `resources/pplan(4
 
 | ID | System | Status | Risiko | Abhängige Feature-Capabilities |
 |---|---|---|---|---|
-| INT-001 | FBWS Studiengänge (`/timetable/`) | aktiv | mittel | schedule, room-finder |
-| INT-002 | FBWS Termine (`/timetable/`) | aktiv | mittel | schedule, room-finder |
+| INT-001 | FBWS Studiengänge (`/timetable/`) | ausgefallen seit 2026-11-27, Zugang offen | mittel | schedule, room-finder |
+| INT-002 | FBWS Termine (`/timetable/`) | ausgefallen seit 2026-11-27, Zugang offen | mittel | schedule, room-finder |
 | INT-003 | News-Feed (hemacode.de) | aktiv, Ablöserisiko | hoch | news |
 | INT-004 | Mensa-Speisepläne (hemacode.de) | **abgelöst durch INT-015** (seither weiter durch INT-020) | – | – |
 | INT-005 | Push-Benachrichtigungen (Android: UnifiedPush, iOS: FCM) | aktiv | mittel | news, settings |
 | INT-006 | HISinOne (Notenübersicht) | offen | offen / hoch am Altverfahren | grades |
 | INT-007 | BookStack (FSR-Wiki) | Kernzugriff bestätigt, Berechtigungsmodell offen | mittel | wiki |
 | INT-008 | Eigenes Backend | Betreiber geklärt (FSR FB4, Hetzner-VPS), Vorgänger `app.fsrfb4.de` abzulösen | eigener Verantwortungsbereich | canteen-ratings, events, event-volunteers, news, canteen, room-finder, e-key, admin |
-| INT-009 | FBWS Raumplan (Wildcard `Room/*/AllEvents`) | bestätigt, produktiv erprobt | mittel | room-finder |
+| INT-009 | FBWS Raumplan (Wildcard `Room/*/AllEvents`) | ausgefallen seit 2026-11-27, Zugang offen | mittel | room-finder |
 | INT-010 | Fachbereichs-Aktuelles (aktuelles-ni) | geklärt: HTML-Auswertung | mittel | news |
 | INT-011 | FSR-Event-Kalender (ICS) | Dienst geklärt (Google Calendar) | gering bis mittel | events |
 | INT-012 | Authentik (Identitätsanbieter) | Anbieter entschieden, FH-Federation ausstehend | gering bis mittel | canteen-ratings, e-key, admin |

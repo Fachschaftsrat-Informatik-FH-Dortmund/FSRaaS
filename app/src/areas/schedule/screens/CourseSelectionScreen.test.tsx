@@ -2,6 +2,7 @@ import { useEffect as mockUseEffect } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Modal } from 'react-native';
 
+import { AppError } from '@/errors/AppError';
 import { ThemeProvider } from '@/theme';
 import { __resetModulauswahlAktionForTest } from '../modulauswahlAktion';
 import { __leseWeiterAktionForTest, __resetWeiterAktionForTest } from '../weiterAktion';
@@ -32,8 +33,26 @@ jest.mock('../planStore', () => ({
 let mockStudiengaenge: { sname: string; name: string; grades: string[]; po: string | null }[];
 let mockTermineQuery: any;
 
+/** Zustand der Endpunktliste, wie `quellenZustand.studiengaengeZustand` ihn bei Erfolg liefert. */
+function mockGeladen(data: unknown) {
+  return {
+    data,
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    isStale: false,
+    error: undefined,
+    dataUpdatedAt: Date.now(),
+    refetch: jest.fn(),
+  };
+}
+let mockStudiengaengeZustand: any;
+
 jest.mock('../api', () => ({
-  useStudiengaenge: () => ({ studiengaenge: mockStudiengaenge }),
+  useStudiengaenge: () => ({
+    studiengaenge: mockStudiengaenge,
+    zustand: mockStudiengaengeZustand ?? mockGeladen(mockStudiengaenge),
+  }),
   useTermineFuerEndpunkte: () => mockTermineQuery,
 }));
 
@@ -73,6 +92,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   __resetModulauswahlAktionForTest();
   __resetWeiterAktionForTest();
+  mockStudiengaengeZustand = undefined;
   mockEinrichtung = { endpunkte: ['INPBPI', 'TUPB'], gruppenkennung: 'C8', gruppenkennungVorschlag: null };
   mockEntries = [];
   mockStudiengaenge = [
@@ -338,5 +358,27 @@ describe('Bestätigungsdialoge als Pop-up', () => {
     expect(offeneDialoge()).toHaveLength(0);
     expect(mockEntfernen).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Softwaretechnik 1').props.accessibilityState.checked).toBe(false);
+  });
+});
+
+/** Zustand der Endpunktliste bei ausgefallener Quelle ohne gespeicherten Stand. */
+function ausgefallen() {
+  return {
+    ...mockGeladen(undefined),
+    isError: true,
+    error: new AppError({ kind: 'server', message: 'error.fbws', retryable: true }),
+  };
+}
+
+describe('Fehlerzustand bei nicht abrufbarem Bestand des Lehrangebots', () => {
+  it('Modulauswahl ohne Endpunktliste: zeigt die nicht erreichbare Quelle mit Wiederholen statt „keine Treffer"', () => {
+    mockStudiengaenge = [];
+    mockStudiengaengeZustand = ausgefallen();
+    mockTermineQuery = { ...mockTermineQuery, termine: [], perEndpunkt: [] };
+    renderScreen();
+    expect(screen.getByText('Der Stundenplan-Dienst der Hochschule ist gerade nicht erreichbar.')).toBeTruthy();
+    expect(screen.queryByText('Keine Treffer')).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    expect(mockStudiengaengeZustand.refetch).toHaveBeenCalled();
   });
 });

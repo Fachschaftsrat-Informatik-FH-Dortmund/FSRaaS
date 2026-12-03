@@ -1,6 +1,7 @@
 import { useEffect as mockUseEffect } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
+import { AppError } from '@/errors/AppError';
 import { ThemeProvider } from '@/theme';
 import { SetupScreen } from './SetupScreen';
 import { __leseWeiterAktionForTest, __resetWeiterAktionForTest } from '../weiterAktion';
@@ -28,8 +29,16 @@ jest.mock('../einrichtung', () => ({
 
 let mockStudiengaengeHook: any;
 
+// Die Zustandsableitung läuft echt (`quellenZustand.ts`) — gemockt sind nur
+// die beiden Abfragen, aus denen sie liest.
 jest.mock('../api', () => ({
-  useStudiengaenge: () => mockStudiengaengeHook,
+  useStudiengaenge: () => {
+    const { studiengaengeZustand } = jest.requireActual('../quellenZustand');
+    return {
+      ...mockStudiengaengeHook,
+      zustand: studiengaengeZustand(mockStudiengaengeHook.query, mockStudiengaengeHook.rueckfallQuery),
+    };
+  },
 }));
 
 function qr(data: unknown, over: Partial<Record<string, unknown>> = {}) {
@@ -178,5 +187,47 @@ describe('SCHED-F-254 Rückfallliste mit sichtbarem Altershinweis', () => {
     renderScreen();
     expect(screen.getByText(/Rückfallliste/)).toBeTruthy();
     expect(screen.getByText(/Stand/)).toBeTruthy();
+  });
+});
+
+describe('Rückfallliste bei Studiengangsabruf', () => {
+  const MELDUNG = 'Der Stundenplan-Dienst der Hochschule ist gerade nicht erreichbar.';
+  const ausfall = new AppError({ kind: 'notFound', message: 'error.fbws', status: 404, retryable: false });
+  const primaerAusgefallen = () => qr(undefined, { isError: true, isSuccess: false, error: ausfall });
+
+  function zeigeAusfall(rueckfallQuery: unknown) {
+    mockStudiengaengeHook = { studiengaenge: [], istRueckfall: false, query: primaerAusgefallen(), rueckfallQuery };
+    renderScreen();
+  }
+
+  function erwarteFehlerMitWiederholen() {
+    expect(screen.getByText(MELDUNG)).toBeTruthy();
+    expect(screen.queryByText(/keine Studiengänge verfügbar/)).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    expect(mockStudiengaengeHook.query.refetch).toHaveBeenCalled();
+    expect(mockStudiengaengeHook.rueckfallQuery.refetch).toHaveBeenCalled();
+  }
+
+  it('Rückfallliste leer: zeigt die nicht erreichbare Quelle mit Wiederholen statt eines Leerzustands', () => {
+    zeigeAusfall(qr([]));
+    erwarteFehlerMitWiederholen();
+  });
+
+  it('Rückfallliste ebenfalls nicht abrufbar: zeigt die nicht erreichbare Quelle mit Wiederholen', () => {
+    zeigeAusfall(qr(undefined, { isError: true, isSuccess: false, error: new Error('Backend') }));
+    erwarteFehlerMitWiederholen();
+  });
+
+  it('Zuvor geladene Liste vorhanden: bleibt sichtbar, mit Hinweis auf Quelle und Alter', () => {
+    mockStudiengaengeHook = {
+      studiengaenge: STUDIENGAENGE,
+      istRueckfall: false,
+      query: qr(STUDIENGAENGE, { isError: true, isSuccess: false, error: ausfall }),
+      rueckfallQuery: qr([]),
+    };
+    renderScreen();
+    expect(screen.getByText('Bachelor Informatik (StgPO 2019), VR Praktische Inf.')).toBeTruthy();
+    expect(screen.getByText(/du siehst die zuletzt geladene Liste — Stand/)).toBeTruthy();
+    expect(screen.queryByText(/Rückfallliste/)).toBeNull();
   });
 });
