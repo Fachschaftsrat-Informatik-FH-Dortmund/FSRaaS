@@ -34,18 +34,20 @@ Siehe `proposal.md` — Why. Ausgangslage im Code:
 
 ## Decisions
 
-### 1. Import über die Systemdateiauswahl (`expo-document-picker`)
+### 1. Import über die Systemdateiauswahl (`expo-file-system`)
 
-Ein Aufruf, MIME-Filter `application/pdf`, `image/png`, `image/jpeg`,
-`copyToCacheDirectory: true`. Android nutzt das Storage Access Framework
-(`ACTION_OPEN_DOCUMENT`), iOS `UIDocumentPickerViewController`.
+`File.pickFileAsync({ mimeTypes: ['application/pdf', 'image/png',
+'image/jpeg'] })` aus `expo-file-system`, das ohnehin im Projekt liegt. Android
+nutzt das Storage Access Framework (`ACTION_OPEN_DOCUMENT`), iOS
+`UIDocumentPickerViewController`.
 
 - **Keine Speicherberechtigung** (`READ_EXTERNAL_STORAGE`/`READ_MEDIA_IMAGES`)
   nötig: Die Auswahl gewährt Zugriff nur auf die gewählte Datei. Das ist
   zugleich die datenschutzfreundlichste Variante (keine Mediathek-Freigabe).
-- Verworfen: `expo-image-picker` — verlangt je nach Plattform eine
-  Mediathek-Freigabe und deckt PDF nicht ab; das Ticket liegt meist als PDF
-  vor.
+- Verworfen: `expo-document-picker` — leistet dasselbe, wäre aber eine
+  zusätzliche Abhängigkeit. Ebenso verworfen: `expo-image-picker` — verlangt
+  je nach Plattform eine Mediathek-Freigabe und deckt PDF nicht ab; das Ticket
+  liegt meist als PDF vor.
 - Das Format wird nicht dem gemeldeten MIME-Typ geglaubt, sondern an den
   ersten Bytes erkannt (`%PDF-`, PNG-Signatur, JPEG `FF D8 FF`) — wie
   `TicketUtil.isPdf` der Android-Alt-App. Eine umbenannte Datei führt so zur

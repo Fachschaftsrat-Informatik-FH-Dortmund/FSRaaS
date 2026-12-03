@@ -83,11 +83,12 @@ _Keine._
 - **Natives Modul**: neues lokales Expo-Modul `app/modules/ticket-pdf`
   (Android `PdfRenderer`, iOS PDFKit — beide Teil des Betriebssystems), das
   die erste PDF-Seite als Bild rendert. Keine Fremdbibliothek.
-- **Neue Abhängigkeiten**: `expo-document-picker` (Systemdateiauswahl),
-  `expo-brightness` (Fensterhelligkeit). Beide Expo-eigen, MIT, ohne
-  Google-/Firebase-Anteile (NFR-N-170/210). `expo-file-system` wird direkte
-  statt transitive Abhängigkeit.
+- **Neue Abhängigkeiten**: `expo-brightness` (Fensterhelligkeit), dazu wird
+  `expo-file-system` (Ablage und Systemdateiauswahl) direkte statt transitive
+  Abhängigkeit. Beide Expo-eigen, MIT, ohne Google-/Firebase-Anteile
+  (NFR-N-170/210).
 - **Vertrag**: nur die Beschreibung des Schemas `Bildausschnitt` (Einheit,
   Bedeutung von 0/0/0/0); keine Feld- oder Typänderung, kein Backend-Code.
-- **Android-Manifest**: `WRITE_SETTINGS` aus `expo-brightness` wird
-  ausgeschlossen (nur Fensterhelligkeit nötig).
+- **Android-Manifest**: `WRITE_SETTINGS`, das das Config-Plugin von
+  `expo-brightness` hinzufügen würde, wird ausdrücklich ausgeschlossen (nur
+  Fensterhelligkeit nötig).
