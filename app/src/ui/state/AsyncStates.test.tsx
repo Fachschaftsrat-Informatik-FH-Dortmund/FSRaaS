@@ -223,3 +223,21 @@ describe('Alter eines veralteten Raumplan-Stands anzeigen', () => {
     expect(screen.queryByText(/Mensa-Schnittstelle/)).toBeNull();
   });
 });
+
+describe('Alter eines veralteten Raumplan-Stands anzeigen', () => {
+  it('nennt das Alter auch dann, wenn die Ansicht aus dem veralteten Stand leer ist', () => {
+    render(
+      <AsyncStates
+        query={query<number[]>({ data: [] })}
+        isEmpty={(d) => d.length === 0}
+        emptyNextStep={NEXT_STEP}
+        quelleStand={{ zeitpunkt: '2026-11-27T00:00:00Z', maxAlterMs: 60 * 60 * 1000, hinweis: 'raum.standVeraltet' }}
+      >
+        {() => <Text>Inhalt</Text>}
+      </AsyncStates>,
+    );
+    expect(screen.getByText(NEXT_STEP)).toBeTruthy();
+    expect(screen.getByText(/⊘/)).toBeTruthy();
+    expect(screen.getByText(/Stand/)).toBeTruthy();
+  });
+});

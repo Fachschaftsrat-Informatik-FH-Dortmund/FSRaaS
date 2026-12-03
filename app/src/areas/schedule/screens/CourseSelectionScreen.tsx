@@ -8,8 +8,9 @@ import { useTheme } from '@/theme';
 import { ConfirmDialog } from '@/ui/ConfirmDialog';
 import { AppButton, MessageView } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
-import { AsyncStates, type QueryLike } from '@/ui/state/AsyncStates';
+import { AsyncStates } from '@/ui/state/AsyncStates';
 import { useStudiengaenge, useTermineFuerEndpunkte } from '../api';
+import { auswahlbestandZustand } from '../quellenZustand';
 import { useEinrichtung } from '../einrichtung';
 import { baueModulliste, type Modul, type ModulAbschnitt } from '../kursbaum';
 import { filtereModulAbschnitte } from '../kurssuche';
@@ -44,7 +45,7 @@ export function CourseSelectionScreen() {
 
   const { einrichtung, loaded: einrichtungGeladen } = useEinrichtung();
   const { entries, loaded: planGeladen, entfernen } = useScheduleEntries();
-  const { studiengaenge } = useStudiengaenge();
+  const { studiengaenge, zustand: studiengaengeQuery } = useStudiengaenge();
 
   const gewaehlteEndpunkte = useMemo(
     () =>
@@ -57,16 +58,9 @@ export function CourseSelectionScreen() {
 
   const abschnitte = useMemo(() => baueModulliste(termineQuery.perEndpunkt), [termineQuery.perEndpunkt]);
 
-  const aggregat: QueryLike<OfficialTermin[]> = {
-    data: termineQuery.alleGeladen ? termineQuery.termine : undefined,
-    isPending: termineQuery.isPending,
-    isError: termineQuery.isError,
-    isFetching: termineQuery.isFetching,
-    isStale: false,
-    error: undefined,
-    dataUpdatedAt: Date.now(),
-    refetch: termineQuery.refetch,
-  };
+  // Requirement „Fehlerzustand bei nicht abrufbarem Bestand des Lehrangebots":
+  // Ohne Endpunktliste ist die Terminabfrage leer und gälte sonst als geladen.
+  const aggregat = auswahlbestandZustand(studiengaengeQuery, termineQuery, einrichtung.endpunkte.length);
 
   const [suchtext, setSuchtext] = useState('');
   const [auswahl, setAuswahl] = useState<string[]>([]);

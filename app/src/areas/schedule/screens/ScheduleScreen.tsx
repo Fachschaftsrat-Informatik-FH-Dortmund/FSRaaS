@@ -13,6 +13,7 @@ import { Screen } from '@/ui/Screen';
 import { AsyncStates, type QueryLike } from '@/ui/state/AsyncStates';
 import { alternativenDesTages, gewaehlteModule, nichtGewaehlteDesTages } from '../alternativen';
 import { useStudiengaenge, useTermineFuerEndpunkte, useVorlesungszeit } from '../api';
+import { auswahlbestandZustand } from '../quellenZustand';
 import {
   anfangsAnsicht,
   useAnsichtEinstellungen,
@@ -130,7 +131,7 @@ export function ScheduleScreen() {
   // Bezeichnung zeigen und dann umspringen.
   const { loaded: modulnamenGeladen } = useModulnamen();
   const vorlesungszeit = useVorlesungszeit();
-  const { studiengaenge } = useStudiengaenge();
+  const { studiengaenge, zustand: studiengaengeQuery } = useStudiengaenge();
 
   // Requirements „Einblenden aller Veranstaltungen gewählter Module" und
   // „Einblenden nicht gewählter Veranstaltungen": der Auswahlbestand kommt nur
@@ -146,6 +147,7 @@ export function ScheduleScreen() {
     [einblendungAktiv, studiengaenge, einrichtung.endpunkte],
   );
   const auswahlbestand = useTermineFuerEndpunkte(gewaehlteEndpunkte);
+  const bestand = auswahlbestandZustand(studiengaengeQuery, auswahlbestand, einrichtung.endpunkte.length);
   const alleModule = useMemo(
     () => baueModulliste(auswahlbestand.perEndpunkt).flatMap((a) => a.module),
     [auswahlbestand.perEndpunkt],
@@ -403,8 +405,9 @@ export function ScheduleScreen() {
               >
                 {einblendungAktiv ? (
                   <AlternativenStatus
-                    alleGeladen={auswahlbestand.alleGeladen}
-                    isError={auswahlbestand.isError}
+                    alleGeladen={bestand.data !== undefined}
+                    isError={bestand.isError}
+                    onWiederholen={() => bestand.refetch()}
                     keineGewaehltenModule={
                       einblendung.alternativen &&
                       !einblendung.alle &&
@@ -720,10 +723,12 @@ function LeererTag({ grund }: { grund: ReturnType<typeof leerGrund> }) {
 function AlternativenStatus({
   alleGeladen,
   isError,
+  onWiederholen,
   keineGewaehltenModule,
 }: {
   alleGeladen: boolean;
   isError: boolean;
+  onWiederholen: () => void;
   keineGewaehltenModule: boolean;
 }) {
   const { t } = useTranslation();
@@ -736,6 +741,7 @@ function AlternativenStatus({
         symbol={offline ? '⊘' : '⚠'}
         title={offline ? t('states.offlineTitle') : t('states.errorTitle')}
         body={t('schedule.alternativenNichtVerfuegbar')}
+        action={<AppButton label={t('common.retry')} onPress={onWiederholen} />}
         style={styles.hinweisFlaeche}
       />
     );

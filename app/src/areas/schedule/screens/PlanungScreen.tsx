@@ -11,8 +11,10 @@ import { SCHEDULE_NEUTRAL } from '@/theme/tokens';
 import { ConfirmDialog } from '@/ui/ConfirmDialog';
 import { AppButton, MessageView } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
+import { AsyncStates } from '@/ui/state/AsyncStates';
 import { useReducedMotion } from '@/ui/reducedMotion';
 import { useStudiengaenge, useTermineFuerEndpunkte } from '../api';
+import { auswahlbestandZustand } from '../quellenZustand';
 import { useAnsichtEinstellungen, type AnsichtEinstellungen, type Hervorhebung } from '../ansichtEinstellungen';
 import { useEinrichtung } from '../einrichtung';
 import { farbeFuerVeranstaltung } from '../farbe';
@@ -135,7 +137,7 @@ export function PlanungScreen() {
 
   const { einrichtung, loaded: einrichtungGeladen } = useEinrichtung();
   const { entries, loaded: planGeladen, mehrereUebernehmen } = useScheduleEntries();
-  const { studiengaenge } = useStudiengaenge();
+  const { studiengaenge, zustand: studiengaengeQuery } = useStudiengaenge();
   const { einstellungen: ansichtEinstellungen, toggleHervorhebung } = useAnsichtEinstellungen();
   // Die Planungseinstellungen gehen erst beim Auslösen des Vorschlags ein;
   // bis sie geladen sind, gelten ihre Vorgaben — kein eigener Ladezustand.
@@ -149,6 +151,7 @@ export function PlanungScreen() {
     [studiengaenge, einrichtung.endpunkte],
   );
   const termineQuery = useTermineFuerEndpunkte(gewaehlteEndpunkte);
+  const bestand = auswahlbestandZustand(studiengaengeQuery, termineQuery, einrichtung.endpunkte.length);
 
   const alleModule = useMemo(
     () => baueModulliste(termineQuery.perEndpunkt).flatMap((a) => a.module),
@@ -526,10 +529,23 @@ export function PlanungScreen() {
     }
   }
 
-  if (!allesGeladen) {
+  if (!einrichtungGeladen || !planGeladen) {
     return (
       <Screen center>
         <MessageView busy title={t('states.loading')} />
+      </Screen>
+    );
+  }
+
+  // Requirement „Fehlerzustand bei nicht abrufbarem Bestand des Lehrangebots":
+  // Laden, Fehler und Offline über die gemeinsame Grundstruktur — weder eine
+  // endlose Ladeanzeige noch „keine Module gewählt", wenn die Quelle fehlt.
+  if (bestand.data === undefined) {
+    return (
+      <Screen center>
+        <AsyncStates query={bestand} emptyNextStep={t('schedule.planungLeerHinweis')}>
+          {() => null}
+        </AsyncStates>
       </Screen>
     );
   }

@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { Modal, StyleSheet } from 'react-native';
 
 import { writeJson } from '@/storage/kv';
+import { AppError } from '@/errors/AppError';
 import { ThemeProvider } from '@/theme';
 import { SCHEDULE_NEUTRAL } from '@/theme/tokens';
 import { anzeigeFarbe } from '../farbe';
@@ -59,8 +60,26 @@ jest.mock('../planStore', () => ({
 let mockStudiengaenge: { sname: string; name: string; grades: string[]; po: string | null }[];
 let mockTermineQuery: any;
 
+/** Zustand der Endpunktliste, wie `quellenZustand.studiengaengeZustand` ihn bei Erfolg liefert. */
+function mockGeladen(data: unknown) {
+  return {
+    data,
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    isStale: false,
+    error: undefined,
+    dataUpdatedAt: Date.now(),
+    refetch: jest.fn(),
+  };
+}
+let mockStudiengaengeZustand: any;
+
 jest.mock('../api', () => ({
-  useStudiengaenge: () => ({ studiengaenge: mockStudiengaenge }),
+  useStudiengaenge: () => ({
+    studiengaenge: mockStudiengaenge,
+    zustand: mockStudiengaengeZustand ?? mockGeladen(mockStudiengaenge),
+  }),
   useTermineFuerEndpunkte: () => mockTermineQuery,
 }));
 
@@ -130,6 +149,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   __resetAnsichtEinstellungenForTest();
   __resetPlanungAktionForTest();
+  mockStudiengaengeZustand = undefined;
   mockRegistrierungen.length = 0;
   letztePreventRemove = null;
   mockParams = { module: MODUL_KEY };
@@ -1133,5 +1153,41 @@ describe('Zeitachse im Planungsmodus', () => {
     await writeJson('schedulePlanungSettings', { zeitachse: true });
     renderScreen();
     await waitFor(() => expect(screen.getByTestId('planung-zeitachse')).toBeTruthy());
+  });
+});
+
+/** Zustand der Endpunktliste bei ausgefallener Quelle ohne gespeicherten Stand. */
+function ausgefallen() {
+  return {
+    ...mockGeladen(undefined),
+    isError: true,
+    error: new AppError({ kind: 'server', message: 'error.fbws', retryable: true }),
+  };
+}
+
+describe('Fehlerzustand bei nicht abrufbarem Bestand des Lehrangebots', () => {
+  it('Planungsmodus ohne Termine: zeigt den Fehlerzustand mit Wiederholen statt einer fortdauernden Ladeanzeige', async () => {
+    mockTermineQuery = {
+      ...mockTermineQuery,
+      termine: [],
+      perEndpunkt: [],
+      alleGeladen: false,
+      isError: true,
+      error: new AppError({ kind: 'notFound', message: 'error.fbws', status: 404, retryable: false }),
+    };
+    renderScreen();
+    expect(await screen.findByText('Der Stundenplan-Dienst der Hochschule ist gerade nicht erreichbar.')).toBeTruthy();
+    expect(screen.queryByText('Wird geladen …')).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    expect(mockTermineQuery.refetch).toHaveBeenCalled();
+  });
+
+  it('Planungsmodus ohne Endpunktliste: behauptet nicht, es seien keine Module gewählt', async () => {
+    mockStudiengaenge = [];
+    mockStudiengaengeZustand = ausgefallen();
+    mockTermineQuery = { ...mockTermineQuery, termine: [], perEndpunkt: [] };
+    renderScreen();
+    expect(await screen.findByText('Der Stundenplan-Dienst der Hochschule ist gerade nicht erreichbar.')).toBeTruthy();
+    expect(screen.queryByText('Keine Module gewählt')).toBeNull();
   });
 });

@@ -110,23 +110,13 @@ export function AsyncStates<T>({
 
   const data = query.data as T;
 
-  // 3. Leer — mit Handlungsweg (UX-F-110).
-  if (isEmpty?.(data)) {
-    return (
-      <MessageView
-        symbol="—"
-        title={emptyTitle ?? t('states.emptyTitle')}
-        body={emptyNextStep}
-        action={emptyAction}
-      />
-    );
-  }
-
-  // 4. Daten — bei veraltetem Offline-Stand mit sichtbarem Altershinweis
-  // (DATA-F-090) und, unabhängig davon, wenn die Quelle selbst einen
-  // überalterten Stand meldet (Requirement „Altershinweis bei veralteten Daten
-  // der Mensa-Schnittstelle"). Der Offline-Hinweis geht vor: er nennt zugleich
-  // den Grund, aus dem gerade nicht nachgeladen werden kann.
+  // Altershinweis: bei veraltetem Offline-Stand (DATA-F-090) und, unabhängig
+  // davon, wenn die Quelle selbst einen überalterten Stand meldet (Requirements
+  // „Altershinweis bei veralteten Daten der Mensa-Schnittstelle" und „Alter
+  // eines veralteten Raumplan-Stands anzeigen"). Der Offline-Hinweis geht vor:
+  // er nennt zugleich den Grund, aus dem gerade nicht nachgeladen werden kann.
+  // Er gilt auch für den Leerzustand: „Gerade läuft nichts" aus einem Wochen
+  // alten Stand wäre ohne ihn nicht von der Wahrheit zu unterscheiden.
   const showAge = shouldShowAge({ isOffline: !online, isStale: query.isStale, hasData });
   const quelleAlt =
     !showAge &&
@@ -134,16 +124,35 @@ export function AsyncStates<T>({
       quelleStand: quelleStand?.zeitpunkt,
       maxAlterMs: quelleStand?.maxAlterMs ?? 0,
     });
+  const altersHinweis = showAge ? (
+    <DataAgeBanner updatedAt={query.dataUpdatedAt} grund="offline" />
+  ) : quelleAlt ? (
+    <DataAgeBanner updatedAt={Date.parse(quelleStand!.zeitpunkt!)} grund="quelle" hinweis={quelleStand!.hinweis} />
+  ) : null;
+
+  // 3. Leer — mit Handlungsweg (UX-F-110).
+  if (isEmpty?.(data)) {
+    const leer = (
+      <MessageView
+        symbol="—"
+        title={emptyTitle ?? t('states.emptyTitle')}
+        body={emptyNextStep}
+        action={emptyAction}
+      />
+    );
+    if (!altersHinweis) return leer;
+    return (
+      <View style={styles.fill}>
+        {altersHinweis}
+        {leer}
+      </View>
+    );
+  }
+
+  // 4. Daten.
   return (
     <View style={styles.fill}>
-      {showAge ? <DataAgeBanner updatedAt={query.dataUpdatedAt} grund="offline" /> : null}
-      {quelleAlt ? (
-        <DataAgeBanner
-          updatedAt={Date.parse(quelleStand!.zeitpunkt!)}
-          grund="quelle"
-          hinweis={quelleStand!.hinweis}
-        />
-      ) : null}
+      {altersHinweis}
       {children(data)}
     </View>
   );

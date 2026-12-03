@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme';
 import { MessageView } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
-import { AsyncStates, type QueryLike } from '@/ui/state/AsyncStates';
+import { AsyncStates } from '@/ui/state/AsyncStates';
 import { describeAge } from '@/ui/state/dataAge';
 import { useStudiengaenge, type FbwsStudiengang } from '../api';
 import { filtereEndpunktGruppen, gruppiereEndpunkte, type EndpunktGruppe } from '../endpunkte';
@@ -34,21 +34,16 @@ export function SetupScreen() {
 
   const { einrichtung, loaded: einrichtungGeladen, endpunktUmschalten } = useEinrichtung();
 
-  const { studiengaenge, istRueckfall, query: primaer, rueckfallQuery: rueckfall } = useStudiengaenge();
-  const geladen = primaer.isSuccess || rueckfall.isSuccess;
-  const studiengaengeQuery: QueryLike<FbwsStudiengang[]> = {
-    data: geladen ? studiengaenge : undefined,
-    isPending: primaer.isPending || (primaer.isError && rueckfall.isPending),
-    isError: primaer.isError && rueckfall.isError,
-    isFetching: primaer.isFetching || rueckfall.isFetching,
-    isStale: primaer.isStale,
-    error: rueckfall.isError ? rueckfall.error : primaer.error,
-    dataUpdatedAt: istRueckfall ? rueckfall.dataUpdatedAt : primaer.dataUpdatedAt,
-    refetch: () => {
-      void primaer.refetch();
-      if (primaer.isError) void rueckfall.refetch();
-    },
-  };
+  const { istRueckfall, zustand: studiengaengeQuery, query: primaer } = useStudiengaenge();
+  // Requirement „Rückfallliste bei Studiengangsabruf": Wird bei nicht
+  // erreichbarer Quelle eine gespeicherte Liste gezeigt — die Rückfallliste oder
+  // die zuletzt geladene —, steht Grund und Alter darüber.
+  const ausfallHinweis = istRueckfall
+    ? 'schedule.rueckfallHinweis'
+    : primaer.isError
+      ? 'schedule.studiengaengeAltHinweis'
+      : null;
+  const alter = describeAge(studiengaengeQuery.dataUpdatedAt);
 
   const [suchtext, setSuchtext] = useState('');
   const hatEndpunkte = einrichtung.endpunkte.length > 0;
@@ -90,13 +85,10 @@ export function SetupScreen() {
           const gefiltert = filtereEndpunktGruppen(gruppen, suchtext);
           return (
             <View style={styles.abschnitt}>
-              {istRueckfall ? (
+              {ausfallHinweis ? (
                 <View style={[styles.hinweis, { backgroundColor: colors.banner }]}>
                   <Text style={[styles.hinweisText, { color: colors.onBanner }]}>
-                    {`${t('schedule.rueckfallHinweis')} — ${t('dataAge.prefix')} ${t(
-                      describeAge(rueckfall.dataUpdatedAt).key,
-                      { count: describeAge(rueckfall.dataUpdatedAt).count },
-                    )}`}
+                    {`${t(ausfallHinweis)} — ${t('dataAge.prefix')} ${t(alter.key, { count: alter.count })}`}
                   </Text>
                 </View>
               ) : null}
