@@ -220,6 +220,7 @@
     "gruppenkriterium": {
       "reihenfolgeMensa": "my canteen order",
       "reihenfolgeKategorie": "canteen order",
+      "reihenfolgeCo2": "canteen order",
       "alphabetisch": "alphabetical"
     },
     "richtung": {
