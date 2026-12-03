@@ -54,6 +54,8 @@ jest.mock('../api', () => ({
     return mockQ({ raeume: mockRaeume, standAlter: { abgerufenAm: mockAbgerufenAm, quelleErreichbar: true } });
   },
   useKuratierteRaeume: () => mockQ(mockKuratiert),
+  // Nähe-Suche: eigene Tests in `NaeheSuche.test.tsx`.
+  useLaufwege: () => mockQ([]),
 }));
 
 const datenbanken: RaumStatus = {

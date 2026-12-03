@@ -35,7 +35,8 @@ sie mittragen. Die Antwort ist die nackte Liste wie beim Verwaltungs-GET, mit
 demselben Schema `Laufweg`, ohne `ETag` (die App ersetzt nichts). Abgefragt
 wird erst, wenn ein Referenzraum gesetzt ist.
 
-**Zwischenspeicher wie Stammdaten (ein Tag).** Gleiche Pflege, gleicher Takt.
+**Zwischenspeicher wie Stammdaten.** Gleiche Pflege, gleicher Takt: nach einem
+Tag wird neu abgerufen, scheitert das, gilt der alte Stand weiter.
 Ein mitgelieferter Ausgangsbestand ist unnötig: Offline ist die Raumsuche
 ohnehin nicht verfügbar.
 

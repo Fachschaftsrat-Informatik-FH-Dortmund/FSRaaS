@@ -15,6 +15,7 @@ export type Raumtermin = components['schemas']['Raumtermin'];
 export type Raum = components['schemas']['Raum'];
 export type Raumgroesse = components['schemas']['Raumgroesse'];
 export type StandAlter = components['schemas']['StandAlter'];
+export type Laufweg = components['schemas']['Laufweg'];
 
 export interface Raumuebersicht {
   raeume: RaumStatus[];
@@ -58,6 +59,21 @@ export function useKuratierteRaeume() {
     staleTime: staleTime('stammdaten'),
     gcTime: gcTime('stammdaten'),
     queryFn: async () => unwrap(await api.GET('/stammdaten')).raeume,
+  });
+}
+
+/**
+ * Gepflegte Laufwege (Requirement „Laufwege über das eigene Backend beziehen"),
+ * abgerufen erst mit gesetztem Referenzraum und so lange vorgehalten wie die
+ * ferngepflegten Stammdaten.
+ */
+export function useLaufwege(aktiv: boolean) {
+  return useQuery<Laufweg[]>({
+    queryKey: ['laufwege'],
+    enabled: aktiv,
+    staleTime: staleTime('stammdaten'),
+    gcTime: gcTime('stammdaten'),
+    queryFn: async () => unwrap(await api.GET('/raeume/laufwege')),
   });
 }
 

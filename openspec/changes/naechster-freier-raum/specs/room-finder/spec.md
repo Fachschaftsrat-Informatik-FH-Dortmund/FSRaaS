@@ -2,7 +2,7 @@
 
 ### Requirement: Laufwege über das eigene Backend beziehen
 
-Wenn ein Referenzraum angegeben ist, muss das System die Laufwege kontofrei über das eigene Backend (INT-008) beziehen und darf sie höchstens so lange vorhalten wie die ferngepflegten Stammdaten (ein Tag). Herkunft: NEU, Change `naechster-freier-raum`, 2026-12-03.
+Wenn ein Referenzraum angegeben ist, muss das System die Laufwege kontofrei über das eigene Backend (INT-008) beziehen. Ein vorgehaltener Stand gilt wie bei den ferngepflegten Stammdaten höchstens einen Tag als aktuell und wird danach erneut abgerufen; scheitert dieser Abruf, darf das System den vorgehaltenen Stand weiter verwenden. Herkunft: NEU, Change `naechster-freier-raum`, 2026-12-03.
 
 #### Scenario: Laufwege nicht abrufbar
 - **WHEN** der Abruf der Laufwege scheitert und kein vorgehaltener Stand vorliegt
