@@ -72,7 +72,41 @@
     "startViewLast": "Last used",
     "priceGroupLabel": "Price group",
     "canteenSelection": "Choose canteens",
-    "moreSoon": "More settings will arrive together with the respective features."
+    "moreSoon": "More settings will arrive together with the respective features.",
+    "ticketLabel": "Semester ticket",
+    "ticketBrightness": "Increase screen brightness in the ticket view"
+  },
+  "ticket": {
+    "leerTitel": "No ticket stored yet",
+    "leerHinweis": "Import your semester ticket as a PDF or image (PNG, JPEG). It stays encrypted on this device and is never uploaded.",
+    "importieren": "Import ticket",
+    "ersetzen": "Import new ticket",
+    "importLaeuft": "Importing ticket …",
+    "laden": "Loading ticket …",
+    "importFehlerTitel": "Import failed",
+    "importFehler": {
+      "format": "The file could not be read as a ticket. Supported formats are PDF, PNG and JPEG.",
+      "zuGross": "The file is too large (20 MB at most). Supported formats are PDF, PNG and JPEG.",
+      "speichern": "The ticket could not be saved, for example because the device storage is full. A previously stored ticket is kept.",
+      "unbekannt": "The import failed. Please try again."
+    },
+    "lesefehlerTitel": "Ticket could not be read",
+    "lesefehlerHinweis": "The stored ticket can no longer be decrypted on this device, for example after restoring from a backup. Delete it and import it again.",
+    "loeschen": "Delete ticket",
+    "loeschenFrage": "The stored semester ticket will be deleted from this device. This cannot be undone.",
+    "loeschenBestaetigen": "Delete",
+    "loeschenFehler": "The ticket could not be deleted. Please try again.",
+    "anzeigeLabel": "Display",
+    "ausschnitt": "Detail",
+    "ganzesDokument": "Whole document",
+    "ausschnittPasstNicht": "The configured image detail does not fit this ticket. It is shown in full.",
+    "vergroessern": "Zoom in",
+    "verkleinern": "Zoom out",
+    "zoomZuruecksetzen": "Reset zoom",
+    "bildBeschreibung": "Semester ticket, imported on {{datum}}",
+    "importiertAm": "Imported on {{datum}}",
+    "nurAppTitel": "Only available in the app",
+    "nurAppHinweis": "Your semester ticket is stored encrypted on your phone. This section is not available in the browser-based admin interface."
   },
   "priceGroup": {
     "student": "Students",
@@ -663,7 +697,8 @@
       "ticketOben": "Top",
       "ticketRechts": "Right",
       "ticketUnten": "Bottom",
-      "dateError": "Please fill all date fields as YYYY-MM-DD or leave them empty."
+      "dateError": "Please fill all date fields as YYYY-MM-DD or leave them empty.",
+      "ticketEinheit": "Edges in PDF points (1/72 inch) on the first ticket page, measured from the top left. If all values are 0, the app shows the whole ticket."
     },
     "meldungen": {
       "neu": "New news item",

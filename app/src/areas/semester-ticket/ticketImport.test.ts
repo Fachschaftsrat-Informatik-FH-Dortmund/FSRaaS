@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-Fabriken laden die Testersatzmodule */
 import { Platform } from 'react-native';
 
 import { renderFirstPage } from '../../../modules/ticket-pdf';

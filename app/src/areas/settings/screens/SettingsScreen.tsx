@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
@@ -10,13 +10,15 @@ import {
   readStartView, writeStartView, startViewOptions, type StartView,
 } from '@/navigation/startView';
 import { usePriceGroup, priceGroups, type PriceGroup } from '@/areas/canteen/priceGroup';
+import { useHelligkeitEinstellung } from '@/areas/semester-ticket/helligkeitEinstellung';
 import { useAppearanceMode, useTheme, appearanceModes, type AppearanceMode } from '@/theme';
 import { RadioList, SegmentedControl } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 
 // Einstellungen — Teilumfang von Roadmap-Schritt 2: Erscheinungsbild (SET-F-020),
-// Oberflächensprache (SET-F-100/110) und Startansicht (SET-F-160). Alle wirken
-// sofort, ohne separaten Speichern-Schritt.
+// Oberflächensprache (SET-F-100/110) und Startansicht (SET-F-160); mit Schritt 8
+// die Ticket-Helligkeit (SET-F-050). Alle wirken sofort, ohne separaten
+// Speichern-Schritt.
 export function SettingsScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -24,6 +26,7 @@ export function SettingsScreen() {
   const { mode, setMode } = useAppearanceMode();
   const { preference, setPreference } = useLanguage();
   const { group, setGroup } = usePriceGroup();
+  const { erhoehen: ticketHell, setErhoehen: setTicketHell } = useHelligkeitEinstellung();
 
   const [startView, setStartView] = useState<StartView>('schedule');
   useEffect(() => {
@@ -92,6 +95,18 @@ export function SettingsScreen() {
         </Pressable>
       </View>
 
+      <View style={styles.group}>
+        <Text style={[styles.label, { color: colors.text }]}>{t('settings.ticketLabel')}</Text>
+        <View style={[styles.row, { borderColor: colors.border }]}>
+          <Text style={[styles.rowText, styles.rowLabel, { color: colors.text }]}>{t('settings.ticketBrightness')}</Text>
+          <Switch
+            value={ticketHell}
+            onValueChange={setTicketHell}
+            accessibilityLabel={t('settings.ticketBrightness')}
+          />
+        </View>
+      </View>
+
       <Text style={[styles.hint, { color: colors.textMuted }]}>{t('settings.moreSoon')}</Text>
     </Screen>
   );
@@ -111,4 +126,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   rowText: { fontSize: 16 },
+  rowLabel: { flex: 1, paddingVertical: 10 },
 });

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-Fabriken laden die Testersatzmodule */
 import { __dateien, __stoerung } from './testing/fakeFileSystem';
 import { __eintraege } from './testing/fakeSecureStore';
 import {
@@ -75,7 +76,7 @@ describe('Verschlüsselte Ablage des Tickets', () => {
     await ticketSpeichern(meta, bild);
     const behaelter = JSON.parse(String(__dateien.get(DATEI)));
     const roh = Buffer.from(behaelter.bild, 'base64');
-    roh[20] ^= 0xff;
+    roh[20] = roh[20]! ^ 0xff;
     behaelter.bild = roh.toString('base64');
     __dateien.set(DATEI, JSON.stringify(behaelter));
 

@@ -54,6 +54,14 @@ export function colorsFor(scheme: Scheme): ThemeColors {
 }
 
 /**
+ * Capability `semester-ticket`: Untergrund des angezeigten Tickets. Bewusst
+ * theme-unabhängig weiß wie Papier — ein Aztec- oder QR-Code auf dunklem Grund
+ * scannen Kontrollgeräte schlecht, und transparente Bereiche einer PNG-Datei
+ * erschienen im Dunkelmodus sonst schwarz.
+ */
+export const TICKET_PAPIER = '#FFFFFF';
+
+/**
  * SCHED-F-660: feste Farbpalette für die selbsttätige Veranstaltungsfarbvergabe
  * im Stundenplan (`areas/schedule/farbe.ts`). Ein Satz kräftiger, voneinander
  * unterscheidbarer Farbtöne, der in hellem wie dunklem Erscheinungsbild als

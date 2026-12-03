@@ -166,14 +166,25 @@ verschobenem `<Image>`; das gespeicherte Bild bleibt immer die ganze Seite.
 - Barrierefreiheit: Die Erhöhung ist abschaltbar; sie ändert keine
   Systemeinstellung dauerhaft.
 
-### 6. Zoom mit Gesture Handler und `Animated`, ohne Reanimated
+### 6. Zoom über `PanResponder` aus React Native, ohne Zusatzbibliothek
 
-Pinch, Pan und Doppeltipp über `react-native-gesture-handler`
-(`runOnJS(true)`), Werte in `Animated.Value`. Die Grenzen (Zoom 1…6,
-Verschiebung höchstens bis zum Bildrand, Doppeltipp 1 ↔ 2,5) als reine
-Funktionen, getestet. Schaltflächen „+", „−", „Zurücksetzen" als gestenfreier
-Weg. Reanimated nur dafür einzuführen lohnt nicht; ein Standbild braucht
-keine 120-Hz-Animation.
+Pinch (zwei Finger), Verschieben (ein Finger, nur vergrößert) und Doppeltipp
+über den `PanResponder` aus React Native selbst; die Ansicht (Zoom,
+Verschiebung) ist gewöhnlicher Komponentenzustand und wirkt als
+`transform` auf den Ausschnittsrahmen. Die Grenzen (Zoom 1…6, Verschiebung
+höchstens bis zum Bildrand, Doppeltipp 1 ↔ 2,5, Schaltflächenschritt ×1,5)
+sind reine Funktionen in `zoom.ts`, getestet. Schaltflächen „Verkleinern",
+„Zoom zurücksetzen", „Vergrößern" als gestenfreier Weg.
+
+- Verworfen: `react-native-gesture-handler` mit `Animated` — die Bibliothek
+  liegt zwar im Projekt, wird aber nirgends genutzt und bräuchte eine
+  `GestureHandlerRootView` und eigene Jest-Einrichtung. Reanimated nur dafür
+  einzuführen lohnt ebenfalls nicht; ein Standbild braucht keine
+  120-Hz-Animation.
+- Ein Wechsel zwischen Ausschnitt und Gesamtdokument oder ein neues Ticket
+  setzt den Zoom über einen neuen `key` der Bildkomponente zurück.
+- Das Ticket liegt auf theme-unabhängig weißem Grund (`TICKET_PAPIER`): Ein
+  Code auf dunklem Grund scannen Kontrollgeräte schlecht.
 
 ### 7. Zustimmungs-Gate, Web
 

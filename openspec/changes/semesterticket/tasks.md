@@ -14,15 +14,15 @@
 
 ## 3. Oberfläche
 
-- [ ] 3.1 Einstellung `ticketBrightness` (Vorgabe an) mit Hook und Schalter im `SettingsScreen`; Test „Erhöhte Bildschirmhelligkeit in der Ticketansicht"
-- [ ] 3.2 `useTicketHelligkeit`: erhöhen bei Fokus und aktiver App, zurücksetzen bei Verlassen, Hintergrund, Abbau; Tests „Erhöhte Bildschirmhelligkeit bei der Anzeige"
-- [ ] 3.3 `TicketScreen` hinter `RequiresConsent`: Leerzustand mit Import, Ladezustand, Anzeige mit Ausschnitt/Gesamt-Umschalter, Zoom-Schaltflächen, Ersetzen, Löschen mit `ConfirmDialog`, Lesefehler-Zustand, Web-Hinweis; Komponententests „Import eines Semesterticket-Bilds", „Löschen des hinterlegten Tickets", „Umschalten zwischen Ausschnitt und Gesamtdokument", „Serverseitig gepflegter Bildausschnitt"
-- [ ] 3.4 Hinweis zur Einheit des Ausschnitts im `StammdatenScreen`; bestehende Tests grün
-- [ ] 3.5 Texte de/en; `parity.test.ts` grün
-- [ ] 3.6 Bestehenden Schnellzugriffstest um den Requirement-Titel „Betriebssystem-Schnellzugriff auf die Ticketansicht" ergänzen; `quickActions.test.ts` grün
+- [x] 3.1 Einstellung `ticketBrightness` (Vorgabe an) mit Hook und Schalter im `SettingsScreen`; Test „Erhöhte Bildschirmhelligkeit in der Ticketansicht"
+- [x] 3.2 `useTicketHelligkeit`: erhöhen bei Fokus und aktiver App, zurücksetzen bei Verlassen, Hintergrund, Abbau; Tests „Erhöhte Bildschirmhelligkeit bei der Anzeige"
+- [x] 3.3 `TicketScreen` hinter `RequiresConsent`: Leerzustand mit Import, Ladezustand, Anzeige mit Ausschnitt/Gesamt-Umschalter, Zoom-Schaltflächen, Ersetzen, Löschen mit `ConfirmDialog`, Lesefehler-Zustand, Web-Hinweis; Komponententests „Import eines Semesterticket-Bilds", „Löschen des hinterlegten Tickets", „Umschalten zwischen Ausschnitt und Gesamtdokument", „Serverseitig gepflegter Bildausschnitt"
+- [x] 3.4 Hinweis zur Einheit des Ausschnitts im `StammdatenScreen`; bestehende Tests grün
+- [x] 3.5 Texte de/en; `parity.test.ts` grün
+- [x] 3.6 Bestehenden Schnellzugriffstest um den Requirement-Titel „Betriebssystem-Schnellzugriff auf die Ticketansicht" ergänzen; `quickActions.test.ts` grün
 
 ## 4. Prüfungen und Abschluss
 
-- [ ] 4.1 `npx expo prebuild --platform android --no-install`; Änderungen an `app/android/` prüfen und mit aufnehmen
+- [x] 4.1 `npx expo prebuild --platform android --no-install`; Änderungen an `app/android/` prüfen und mit aufnehmen
 - [ ] 4.2 `npx jest`, `npx tsc --noEmit` (nach contract-codegen), `npm run lint`, `node tools/spec-check/src/cli.js`, `openspec validate semesterticket` grün
 - [ ] 4.3 Geräteabnahme Android und iOS mit einem echten Ticket-PDF: Import, Neustart, Ausschnitt nach Ausmessen und Pflege in der Verwaltung, Zoom, Helligkeit inkl. Hintergrund/Rückkehr, Löschen, Schnellzugriff (Prüfprotokoll unter `specs/pruefprotokolle/`)
