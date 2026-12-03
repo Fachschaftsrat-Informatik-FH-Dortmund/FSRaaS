@@ -24,5 +24,5 @@
 ## 4. Prüfungen und Abschluss
 
 - [x] 4.1 `npx expo prebuild --platform android --no-install`; Änderungen an `app/android/` prüfen und mit aufnehmen
-- [ ] 4.2 `npx jest`, `npx tsc --noEmit` (nach contract-codegen), `npm run lint`, `node tools/spec-check/src/cli.js`, `openspec validate semesterticket` grün
+- [x] 4.2 `npx jest`, `npx tsc --noEmit` (nach contract-codegen), `npm run lint`, `node tools/spec-check/src/cli.js`, `openspec validate semesterticket` grün
 - [ ] 4.3 Geräteabnahme Android und iOS mit einem echten Ticket-PDF: Import, Neustart, Ausschnitt nach Ausmessen und Pflege in der Verwaltung, Zoom, Helligkeit inkl. Hintergrund/Rückkehr, Löschen, Schnellzugriff (Prüfprotokoll unter `specs/pruefprotokolle/`)
