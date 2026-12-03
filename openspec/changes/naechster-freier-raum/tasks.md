@@ -1,7 +1,7 @@
 ## 1. Vertrag und Backend
 
-- [ ] 1.1 `GET /raeume/laufwege` in `api-contract.yaml` beschreiben, Fassung 0.11.0; prüfen mit `node tools/contract-codegen/src/generate.mjs`
-- [ ] 1.2 `GET /v1/raeume/laufwege` in `PublicEndpoints.cs`; Tests „Kontofreie Auslieferung der Laufwege" in `Fb4.Backend.Tests`, `dotnet test` grün
+- [x] 1.1 `GET /raeume/laufwege` in `api-contract.yaml` beschreiben, Fassung 0.11.0; prüfen mit `node tools/contract-codegen/src/generate.mjs`
+- [x] 1.2 `GET /v1/raeume/laufwege` in `PublicEndpoints.cs`; Tests „Kontofreie Auslieferung der Laufwege" in `Fb4.Backend.Tests`, `dotnet test` grün
 
 ## 2. Reine Logik und Datenzugriff der App
 
