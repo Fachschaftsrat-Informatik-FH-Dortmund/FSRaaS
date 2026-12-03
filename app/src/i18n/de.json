@@ -802,6 +802,23 @@
       "warteschlangeZurueckziehen": "Rücknahme der Besetzt-Meldung für {{roomId}}",
       "offlineTitel": "Raum trotzdem als besetzt melden",
       "kennungLabel": "Raumkennung für die Besetzt-Meldung"
+    },
+    "naehe": {
+      "eingabeLabel": "Referenzraum, vor dem du stehst",
+      "platzhalter": "Ich stehe vor Raum …",
+      "suchen": "In der Nähe suchen",
+      "aktiv": "Nach Fußweg ab {{roomId}}",
+      "entfernen": "Referenzraum entfernen",
+      "naechstgelegen": "★ Nächstgelegen",
+      "referenz": "Dein Referenzraum",
+      "fussweg": "ca. {{minuten}} Min. Fußweg",
+      "allgemeineSuche": "Alle freien Räume anzeigen",
+      "keineDatenTitel": "Keine Nähe-Suche ab {{roomId}} möglich",
+      "keineDatenHinweis": "Für diesen Raum sind keine Laufwege erfasst. Prüf die Schreibweise, etwa C.E.44, oder sieh dir alle freien Räume an.",
+      "keinNaherTitel": "Kein naher freier Raum gefunden",
+      "keinNaherHinweis": "Über die erfassten Laufwege ist ab {{roomId}} im gewählten Zeitraum kein freier Raum erreichbar.",
+      "ohneFussweg_one": "{{count}} weiterer freier Raum ohne erfassten Laufweg wird hier nicht gezeigt.",
+      "ohneFussweg_other": "{{count}} weitere freie Räume ohne erfassten Laufweg werden hier nicht gezeigt."
     }
   },
   "warteschlange": {

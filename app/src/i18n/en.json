@@ -802,6 +802,23 @@
       "warteschlangeZurueckziehen": "Withdrawal of the occupied report for {{roomId}}",
       "offlineTitel": "Report a room as occupied anyway",
       "kennungLabel": "Room ID for the occupied report"
+    },
+    "naehe": {
+      "eingabeLabel": "Reference room you are standing at",
+      "platzhalter": "I am standing at room …",
+      "suchen": "Search nearby",
+      "aktiv": "By walking distance from {{roomId}}",
+      "entfernen": "Remove reference room",
+      "naechstgelegen": "★ Nearest",
+      "referenz": "Your reference room",
+      "fussweg": "about {{minuten}} min walk",
+      "allgemeineSuche": "Show all free rooms",
+      "keineDatenTitel": "No nearby search from {{roomId}}",
+      "keineDatenHinweis": "No walking paths are recorded for this room. Check the spelling, e.g. C.E.44, or look at all free rooms.",
+      "keinNaherTitel": "No free room nearby",
+      "keinNaherHinweis": "Along the recorded walking paths, no free room can be reached from {{roomId}} in the selected period.",
+      "ohneFussweg_one": "{{count}} more free room without a recorded walking path is not shown here.",
+      "ohneFussweg_other": "{{count}} more free rooms without a recorded walking path are not shown here."
     }
   },
   "warteschlange": {
