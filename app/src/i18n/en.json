@@ -537,6 +537,8 @@
       "S": "Seminar (S)"
     },
     "planungZuEinstellungen": "Open planning settings",
+    "planungVorbelegtHinweis_one": "1 session was automatically selected because this course type has only one time slot.",
+    "planungVorbelegtHinweis_other": "{{count}} sessions were automatically selected because each of these course types has only one time slot.",
     "planungVoreinstellungEigene": "Custom order",
     "planungRangfolgeEigene": "You have set a custom order. Choosing a preset replaces it.",
     "planungRangfolgeTitel": "Order of criteria",

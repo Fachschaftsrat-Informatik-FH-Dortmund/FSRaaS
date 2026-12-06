@@ -130,6 +130,7 @@ function formatZeit(minutenSeitMitternacht: number): string {
 
 export function PlanungScreen() {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const router = useRouter();
   const navigation = useNavigation();
   const params = useLocalSearchParams<{ module?: string }>();
@@ -193,6 +194,7 @@ export function PlanungScreen() {
   const [hervorgehoben, setHervorgehoben] = useState<string | null>(null);
   const [gesichert, setGesichert] = useState(false);
   const [verwerfenBestaetigen, setVerwerfenBestaetigen] = useState(false);
+  const [vorbelegtHinweisAnzahl, setVorbelegtHinweisAnzahl] = useState(0);
   const seedRef = useRef(false);
   const scrollRef = useRef<ScrollView>(null);
   const zeilenPositionen = useRef<Map<string, number>>(new Map());
@@ -215,6 +217,7 @@ export function PlanungScreen() {
     );
     if (vorbelegbar.length > 0) {
       setSessionEntscheidungen(vorbelegbar.map((slot) => baueSessionEintrag(slot)));
+      setVorbelegtHinweisAnzahl(vorbelegbar.length);
     }
   }, [allesGeladen, relevanteModule, gespeicherterPlanRelevant, ansichtEinstellungen.farbautomatik]);
 
@@ -243,6 +246,7 @@ export function PlanungScreen() {
     setGespeicherteAktualisierungen({});
     setAnpinnAenderungen({});
     setVorschlagMarken(new Set());
+    setVorbelegtHinweisAnzahl(0);
   }, []);
 
   const sichern = useCallback(() => {
@@ -645,6 +649,32 @@ export function PlanungScreen() {
         zeitachse={planungsEinstellungen.zeitachse}
         onZeitachse={zeitachseUmschalten}
       />
+
+      {vorbelegtHinweisAnzahl > 0 ? (
+        <View
+          testID="planung-vorbelegt-hinweis"
+          accessibilityLiveRegion="polite"
+          style={[styles.vorbelegtHinweis, { backgroundColor: colors.surface, borderColor: colors.border }]}
+        >
+          <Text style={[styles.vorbelegtText, { color: colors.text }]}>
+            {t('schedule.planungVorbelegtHinweis', { count: vorbelegtHinweisAnzahl })}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('common.dismissHint')}
+            onPress={() => setVorbelegtHinweisAnzahl(0)}
+            style={styles.vorbelegtSchliessen}
+          >
+            <Text
+              style={[styles.vorbelegtSchliessenText, { color: colors.textMuted }]}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            >
+              ✕
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       <ScrollView ref={scrollRef} contentContainerStyle={styles.liste}>
         {zeilenDesTages.length === 0 ? (
@@ -1372,6 +1402,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   werkzeugZeile: { flexDirection: 'row', gap: 6, paddingBottom: 6 },
+  vorbelegtHinweis: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 10,
+    paddingLeft: 12,
+  },
+  vorbelegtText: { flex: 1, fontSize: 13, paddingVertical: 8 },
+  vorbelegtSchliessen: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  vorbelegtSchliessenText: { fontSize: 15 },
   werkzeug: {
     flex: 1,
     minHeight: 44,
