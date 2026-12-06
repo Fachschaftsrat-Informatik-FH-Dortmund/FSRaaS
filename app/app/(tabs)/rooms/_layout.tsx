@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
+import { nativeStackScreenOptions } from '@/navigation/stackOptions';
 import { useTheme } from '@/theme';
 import { useReducedMotion } from '@/ui/reducedMotion';
 
@@ -16,14 +17,7 @@ export default function RoomsLayout() {
   const reducedMotion = useReducedMotion();
 
   return (
-    <Stack
-      screenOptions={{
-        animation: reducedMotion ? 'none' : 'default',
-        headerStyle: { backgroundColor: colors.background },
-        headerTintColor: colors.text,
-        contentStyle: { backgroundColor: colors.background },
-      }}
-    >
+    <Stack screenOptions={nativeStackScreenOptions({ colors, reducedMotion })}>
       <Stack.Screen name="index" options={{ title: t('nav.rooms') }} />
       <Stack.Screen name="raum/[roomId]" options={{ title: t('raum.tag.titel') }} />
     </Stack>

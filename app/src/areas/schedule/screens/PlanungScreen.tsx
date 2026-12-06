@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@react-native-vector-icons/ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useNavigation, usePreventRemove, type NavigationAction } from 'expo-router/react-navigation';
@@ -9,6 +9,7 @@ import type { TFunction } from 'i18next';
 import { useTheme } from '@/theme';
 import { SCHEDULE_NEUTRAL } from '@/theme/tokens';
 import { ConfirmDialog } from '@/ui/ConfirmDialog';
+import { GlassSurface } from '@/ui/GlassSurface';
 import { AppButton, MessageView } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 import { AsyncStates } from '@/ui/state/AsyncStates';
@@ -873,7 +874,10 @@ function Werkzeugzeile({
       accessibilityRole="button"
       accessibilityLabel={a11y}
       onPress={onPress}
-      style={[styles.werkzeug, { borderColor: colors.border }]}
+      style={[
+        styles.werkzeug,
+        Platform.OS === 'ios' ? styles.werkzeugIos : { borderColor: colors.border },
+      ]}
     >
       <Ionicons name={symbol} size={16} color={colors.accent} />
       <Text numberOfLines={1} style={{ color: colors.text, fontSize: 13, flexShrink: 1 }}>
@@ -882,7 +886,11 @@ function Werkzeugzeile({
     </Pressable>
   );
   return (
-    <View style={styles.werkzeugZeile}>
+    <GlassSurface
+      interactive
+      fallbackBackground="transparent"
+      style={[styles.werkzeugZeile, Platform.OS === 'ios' && styles.werkzeugZeileIos]}
+    >
       {knopf(
         'options-outline',
         voreinstellung,
@@ -899,11 +907,15 @@ function Werkzeugzeile({
         accessibilityState={{ checked: zeitachse }}
         accessibilityLabel={t('schedule.planungZeitachse')}
         onPress={onZeitachse}
-        style={[styles.zeitachseSchalter, { borderColor: zeitachse ? colors.accent : colors.border }]}
+        style={[
+          styles.zeitachseSchalter,
+          Platform.OS === 'ios' && styles.zeitachseSchalterIos,
+          { borderColor: zeitachse ? colors.accent : Platform.OS === 'ios' ? 'transparent' : colors.border },
+        ]}
       >
         <Ionicons name={zeitachse ? 'list-outline' : 'time-outline'} size={20} color={colors.accent} />
       </Pressable>
-    </View>
+    </GlassSurface>
   );
 }
 
@@ -1372,6 +1384,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   werkzeugZeile: { flexDirection: 'row', gap: 6, paddingBottom: 6 },
+  werkzeugZeileIos: { borderRadius: 22, padding: 4, marginBottom: 6 },
   werkzeug: {
     flex: 1,
     minHeight: 44,
@@ -1383,6 +1396,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingHorizontal: 6,
   },
+  werkzeugIos: { borderWidth: 0, borderRadius: 18 },
   zeitachseSchalter: {
     width: 44,
     minHeight: 44,
@@ -1391,6 +1405,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 8,
   },
+  zeitachseSchalterIos: { borderRadius: 18 },
   achsenLuecke: { position: 'absolute', left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
   kachelPlatz: { position: 'absolute', padding: 2 },
   kachel: { flex: 1, borderWidth: 2, borderRadius: 8, padding: 4, gap: 2, overflow: 'hidden' },

@@ -1,6 +1,9 @@
+import { Platform } from 'react-native';
 import { Tabs } from 'expo-router';
+import { NativeTabs } from 'expo-router/unstable-native-tabs';
 import { useTranslation } from 'react-i18next';
 
+import { iosTabSymbols } from '@/navigation/iosTabIcons';
 import { useQuickActionRouting } from '@/navigation/quickActions';
 import { tabIcon } from '@/navigation/tabIcons';
 import { useStartView } from '@/navigation/useStartView';
@@ -12,8 +15,8 @@ import { useReducedMotion } from '@/ui/reducedMotion';
 // Jeder Tab hält seinen eigenen Stack und behält ihn bei Tab-Wechsel; erneutes
 // Antippen kehrt zur Wurzel zurück — beides Standardverhalten des Navigators
 // (SHELL-F-080/F-085), hier nicht abgeschaltet. Die Symboltabelle (UX-F-150)
-// liegt in src/navigation/tabIcons.tsx (SHELL-F-050: Routendateien tragen
-// keine Fachlogik).
+// liegt in src/navigation/tabIcons.tsx bzw. iosTabIcons.ts (SHELL-F-050:
+// Routendateien tragen keine Fachlogik).
 
 export default function TabsLayout() {
   const { t } = useTranslation();
@@ -22,6 +25,34 @@ export default function TabsLayout() {
 
   useStartView(); // SHELL-F-070 (Startansicht), SET-F-160 (zuletzt genutzt)
   useQuickActionRouting(); // SHELL-F-040 (Schnellzugriffe), SHELL-F-100 (Rückweg)
+
+  // Unter iOS native UITabBar (unter iOS 26+ automatisch schwebendes Liquid Glass).
+  if (Platform.OS === 'ios') {
+    return (
+      <NativeTabs tintColor={colors.accent} minimizeBehavior="onScrollDown">
+        <NativeTabs.Trigger name="(schedule)">
+          <NativeTabs.Trigger.Icon sf={iosTabSymbols['(schedule)']} />
+          <NativeTabs.Trigger.Label>{t('nav.schedule')}</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="canteen">
+          <NativeTabs.Trigger.Icon sf={iosTabSymbols.canteen} />
+          <NativeTabs.Trigger.Label>{t('nav.canteen')}</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="news">
+          <NativeTabs.Trigger.Icon sf={iosTabSymbols.news} />
+          <NativeTabs.Trigger.Label>{t('nav.news')}</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="rooms">
+          <NativeTabs.Trigger.Icon sf={iosTabSymbols.rooms} />
+          <NativeTabs.Trigger.Label>{t('nav.rooms')}</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="more">
+          <NativeTabs.Trigger.Icon sf={iosTabSymbols.more} />
+          <NativeTabs.Trigger.Label>{t('nav.more')}</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+      </NativeTabs>
+    );
+  }
 
   return (
     <Tabs

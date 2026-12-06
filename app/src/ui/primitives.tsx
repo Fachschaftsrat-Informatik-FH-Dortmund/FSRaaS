@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import {
-  ActivityIndicator, Pressable, StyleSheet, Text, View,
+  ActivityIndicator, Platform, Pressable, StyleSheet, Text, View,
   type PressableProps, type StyleProp, type ViewStyle,
 } from 'react-native';
 
 import { useTheme } from '@/theme';
+import { GlassSurface } from './GlassSurface';
 
 // Wiederkehrende Bedienelemente in einheitlicher Gestaltung (UX-F-130/F-140).
 // Bedienelemente halten die Mindestgröße 44×44 dp ein (UX-N-020). Farben kommen
@@ -77,10 +78,12 @@ export function SegmentedControl<T extends string>({
 }) {
   const { colors } = useTheme();
   return (
-    <View
+    <GlassSurface
+      interactive
+      bordered
       accessibilityRole="radiogroup"
       accessibilityLabel={label}
-      style={[styles.segmentGroup, { borderColor: colors.border }]}
+      style={[styles.segmentGroup, Platform.OS === 'ios' && styles.segmentGroupIos]}
     >
       {options.map((option) => {
         const active = option.value === value;
@@ -93,7 +96,7 @@ export function SegmentedControl<T extends string>({
             onPress={() => onChange(option.value)}
             style={[
               styles.segment,
-              { borderColor: colors.border },
+              Platform.OS === 'ios' ? styles.segmentIos : { borderColor: colors.border },
               active && { backgroundColor: colors.accent },
             ]}
           >
@@ -109,7 +112,7 @@ export function SegmentedControl<T extends string>({
           </Pressable>
         );
       })}
-    </View>
+    </GlassSurface>
   );
 }
 
@@ -204,7 +207,7 @@ const styles = StyleSheet.create({
     minHeight: HIT,
     minWidth: HIT,
     paddingHorizontal: 20,
-    borderRadius: 10,
+    borderRadius: Platform.OS === 'ios' ? 14 : 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -213,9 +216,13 @@ const styles = StyleSheet.create({
   buttonText: { fontSize: 16, fontWeight: '600' },
   segmentGroup: {
     flexDirection: 'row',
-    borderWidth: 1,
     borderRadius: 10,
     overflow: 'hidden',
+  },
+  segmentGroupIos: {
+    borderRadius: 999,
+    padding: 3,
+    gap: 2,
   },
   segment: {
     flex: 1,
@@ -224,6 +231,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderLeftWidth: StyleSheet.hairlineWidth,
+  },
+  segmentIos: {
+    borderRadius: 999,
+    borderLeftWidth: 0,
   },
   segmentText: { fontSize: 15, fontWeight: '600', textAlign: 'center' },
   radioGroup: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'transparent' },

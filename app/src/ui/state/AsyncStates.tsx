@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { AppError } from '@/errors/AppError';
 import { useOnlineStatus } from '@/state/useOnlineStatus';
 import { useTheme } from '@/theme';
+import { GlassSurface, useLiquidGlassActive } from '@/ui/GlassSurface';
 import { AppButton, MessageView } from '@/ui/primitives';
 import { describeAge, quelleVeraltet, shouldShowAge } from './dataAge';
 
@@ -170,23 +171,26 @@ function DataAgeBanner({
 }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const glass = useLiquidGlassActive();
   const age = describeAge(updatedAt);
   return (
-    <View
-      style={[styles.ageBanner, { backgroundColor: colors.banner }]}
+    <GlassSurface
+      fallbackBackground={colors.banner}
+      style={[styles.ageBanner, glass && styles.ageBannerIos]}
       accessibilityRole="text"
     >
-      <Text style={[styles.ageText, { color: colors.onBanner }]}>
+      <Text style={[styles.ageText, { color: glass ? colors.text : colors.onBanner }]}>
         {'⊘ '}
         {grund === 'offline' ? t('dataAge.offlineHint') : t(hinweis ?? 'dataAge.quelleHinweis')} ·{' '}
         {t('dataAge.prefix')} {t(age.key, { count: age.count })}
       </Text>
-    </View>
+    </GlassSurface>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   ageBanner: { paddingVertical: 6, paddingHorizontal: 12 },
+  ageBannerIos: { borderRadius: 14, marginHorizontal: 16, marginBottom: 8 },
   ageText: { fontSize: 13, textAlign: 'center' },
 });

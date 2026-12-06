@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, ScrollView, StyleSheet, Pressable, Text, View } from 'react-native';
+import { PanResponder, Platform, ScrollView, StyleSheet, Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -8,6 +8,7 @@ import { useTheme } from '@/theme';
 import { useOnlineStatus } from '@/state/useOnlineStatus';
 import { BlaetterSymbol } from '@/ui/BlaetterSymbol';
 import { ConfirmDialog } from '@/ui/ConfirmDialog';
+import { GlassSurface, useLiquidGlassActive } from '@/ui/GlassSurface';
 import { AppButton, MessageView } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 import { AsyncStates, type QueryLike } from '@/ui/state/AsyncStates';
@@ -532,6 +533,7 @@ function useJetzt(): Date {
 function SemesterwechselHinweis() {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const glass = useLiquidGlassActive();
   const router = useRouter();
   const { einrichtung } = useEinrichtung();
   const { studiengaenge } = useStudiengaenge();
@@ -544,8 +546,12 @@ function SemesterwechselHinweis() {
   if (!ergebnis.geaendert) return null;
 
   return (
-    <View style={[styles.banner, { backgroundColor: colors.banner }]} accessibilityLiveRegion="polite">
-      <Text style={{ color: colors.onBanner }}>{t('schedule.semesterwechselHinweis')}</Text>
+    <GlassSurface
+      fallbackBackground={colors.banner}
+      style={[styles.banner, glass && styles.bannerIos]}
+      accessibilityLiveRegion="polite"
+    >
+      <Text style={{ color: glass ? colors.text : colors.onBanner }}>{t('schedule.semesterwechselHinweis')}</Text>
       <View style={styles.bannerAktionen}>
         <AppButton
           variant="secondary"
@@ -558,7 +564,7 @@ function SemesterwechselHinweis() {
           onPress={() => merkeEndpunkte(ergebnis.nachher)}
         />
       </View>
-    </View>
+    </GlassSurface>
   );
 }
 
@@ -622,7 +628,11 @@ function Wochenkopf({
   });
 
   return (
-    <View style={styles.wochenkopf}>
+    <GlassSurface
+      interactive
+      fallbackBackground="transparent"
+      style={[styles.wochenkopf, Platform.OS === 'ios' && styles.wochenkopfIos]}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('schedule.wocheVorige')}
@@ -652,7 +662,7 @@ function Wochenkopf({
       >
         <BlaetterSymbol richtung="vor" />
       </Pressable>
-    </View>
+    </GlassSurface>
   );
 }
 
@@ -1054,10 +1064,12 @@ const styles = StyleSheet.create({
   tagBereich: { flex: 1 },
   tagBereichInhalt: { flexGrow: 1 },
   banner: { padding: 12, borderRadius: 8, gap: 8 },
+  bannerIos: { borderRadius: 18 },
   bannerAktionen: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   jetzt: { flexDirection: 'row', borderWidth: 1, borderRadius: 8, padding: 10, gap: 12 },
   jetztSpalte: { flex: 1 },
   wochenkopf: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  wochenkopfIos: { borderRadius: 22, paddingHorizontal: 6, paddingVertical: 2 },
   blaettern: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   wochenText: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   hinweisFlaeche: { flexGrow: 0, paddingVertical: 32 },
