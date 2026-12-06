@@ -537,6 +537,8 @@
       "S": "Seminar (S)"
     },
     "planungZuEinstellungen": "Zu den Planungseinstellungen",
+    "planungVorbelegtHinweis_one": "1 Termin wurde automatisch ausgewählt, weil es für diese Veranstaltungsart nur einen Termin gibt.",
+    "planungVorbelegtHinweis_other": "{{count}} Termine wurden automatisch ausgewählt, weil es für diese Veranstaltungsarten jeweils nur einen Termin gibt.",
     "planungVoreinstellungEigene": "Eigene Rangfolge",
     "planungRangfolgeEigene": "Du hast eine eigene Rangfolge eingestellt. Eine Voreinstellung zu wählen ersetzt sie.",
     "planungRangfolgeTitel": "Reihenfolge der Kriterien",
