@@ -40,6 +40,7 @@ export function Screen({
         <ScrollView
           style={styles.flex}
           contentContainerStyle={content}
+          contentInsetAdjustmentBehavior="automatic"
           showsVerticalScrollIndicator={!hideScrollbar}
         >
           {children}

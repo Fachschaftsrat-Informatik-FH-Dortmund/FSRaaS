@@ -2,7 +2,7 @@ import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
   type ReactNode,
 } from 'react';
-import { useColorScheme } from 'react-native';
+import { Appearance, Platform, useColorScheme } from 'react-native';
 import * as SystemUI from 'expo-system-ui';
 
 import { logError } from '@/errors/AppError';
@@ -57,6 +57,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       logError('theme.systemUi', error),
     );
   }, [colors.background]);
+
+  // Manuelle Übersteuerung (UX-F-030) auf iOS an UIKit weitergeben, damit
+  // native Navigationselemente (Tab-Leiste, Kopfzeile, Sheets, Liquid Glass)
+  // sofort mitwechseln; bei „system" auf Systemeinstellung zurücksetzen.
+  useEffect(() => {
+    if (Platform.OS !== 'ios' || typeof Appearance.setColorScheme !== 'function') return;
+    Appearance.setColorScheme(mode === 'system' ? 'unspecified' : mode);
+  }, [mode]);
 
   const value = useMemo<ThemeContextValue>(
     () => ({ mode, scheme, colors, setMode }),

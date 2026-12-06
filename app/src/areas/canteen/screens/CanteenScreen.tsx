@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   PanResponder,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -18,6 +19,7 @@ import { useConsent } from '@/consent/ConsentProvider';
 import { useTheme } from '@/theme';
 import { BlaetterSymbol } from '@/ui/BlaetterSymbol';
 import { ConfirmDialog } from '@/ui/ConfirmDialog';
+import { GlassSurface } from '@/ui/GlassSurface';
 import { AppButton, MessageView } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 import { AsyncStates, type QueryLike } from '@/ui/state/AsyncStates';
@@ -146,7 +148,11 @@ export function CanteenScreen() {
     <Screen tight>
       {/* MENSA-F-280: Datumsauswahl mittig; der Filterzugang sitzt in der
           Kopfzeile (app/(tabs)/canteen/_layout.tsx), nicht hier. */}
-      <View style={styles.kopf}>
+      <GlassSurface
+        interactive
+        fallbackBackground="transparent"
+        style={[styles.kopf, Platform.OS === 'ios' && styles.kopfIos]}
+      >
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('mensa.tagZurueck')}
@@ -178,7 +184,7 @@ export function CanteenScreen() {
         >
           <BlaetterSymbol richtung="vor" />
         </Pressable>
-      </View>
+      </GlassSurface>
 
       <MensaListe
         ids={ids}
@@ -853,6 +859,7 @@ function tageDifferenz(von: string, bis: string): number {
 
 const styles = StyleSheet.create({
   kopf: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  kopfIos: { borderRadius: 22, paddingHorizontal: 6, paddingVertical: 2 },
   pfeil: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   datumFeld: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   datum: { fontSize: 16, fontWeight: '600', textAlign: 'center' },
