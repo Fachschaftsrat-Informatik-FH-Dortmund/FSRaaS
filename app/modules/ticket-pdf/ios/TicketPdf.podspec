@@ -9,7 +9,7 @@ Pod::Spec.new do |s|
   s.license        = 'MIT'
   s.author         = 'FSR FB4'
   s.homepage       = 'https://fsrfb4.de'
-  s.platforms      = { :ios => '15.1' }
+  s.platforms      = { :ios => '16.4' }
   s.source         = { git: '' }
   s.static_framework = true
 
