@@ -1,5 +1,7 @@
 // Requirements „iCal-Export" und „Auswahl der Terminarten beim Export": der
 // Plan als iCalendar-Text (RFC 5545). Reine Funktion, keine Bibliothek.
+// `sammleTermine` bestimmt, was ein Export enthält; die Übertragung in den
+// Gerätekalender (`kalenderEreignisse.ts`) baut auf derselben Auswahl auf.
 //
 // Offizielle und eigene Termine tragen Wanduhrzeiten der Hochschule und stehen
 // mit `TZID=Europe/Berlin` in der Datei — unabhängig von der Zeitzone des
@@ -39,7 +41,39 @@ export interface IcsDatei {
   anzahl: number;
 }
 
-const ZONE = 'Europe/Berlin';
+/** Ein Termin des Exports, unabhängig vom Zielformat. */
+export interface Exporttermin {
+  /** Kennung des Planeintrags. */
+  id: string;
+  titel: string;
+  ort: string | undefined;
+  beschreibung: string | undefined;
+  zeit: Wanduhrzeit | Zeitpunkt;
+}
+
+/** Offizieller oder eigener Termin: Tage und Minuten in Ortszeit der Hochschule. */
+export interface Wanduhrzeit {
+  art: 'wanduhr';
+  /** Einmaliger Termin; `tage` hat dann genau einen Eintrag. */
+  einmalig: boolean;
+  /** Lückenlos wöchentlich, mindestens ein Tag. */
+  tage: string[];
+  /** Darin enthaltener Tag, der ausfällt. */
+  ausgenommen: string | null;
+  beginnMin: number;
+  /** Nie vor `beginnMin`; ab 1440 am Folgetag. */
+  endeMin: number;
+}
+
+/** Prüfung. */
+export interface Zeitpunkt {
+  art: 'zeitpunkt';
+  beginn: Date;
+  /** Nie vor `beginn`. */
+  ende: Date;
+}
+
+export const ZONE = 'Europe/Berlin';
 const UID_DOMAIN = 'de.fsrfb4.app';
 const ZEILE_MAX_OKTETTE = 75;
 
@@ -84,7 +118,7 @@ function umstellung(jahr: number, monat: number): number {
 }
 
 /** Wanduhrzeit in Europe/Berlin als UTC-Zeitpunkt. */
-function berlinZuUtc(datum: string, minuten: number): Date {
+export function berlinZuUtc(datum: string, minuten: number): Date {
   const [j, m, t] = datum.split('-').map(Number);
   const wanduhr = Date.UTC(j!, m! - 1, t!, 0, minuten);
   const sommer = wanduhr - 2 * 3_600_000;
@@ -146,11 +180,11 @@ function ausgenommenerTag(entry: PlanEntry, jetztSek: number): string | null {
   return isoDatumVon(new Date(entry.deaktiviertBis * 1000));
 }
 
-/** Die Zeitzeilen eines offiziellen oder eigenen Termins; `null`, wenn kein Vorkommen bleibt. */
-function zeitZeilen(
+/** Zeiten eines offiziellen oder eigenen Termins; `null`, wenn kein Vorkommen bleibt. */
+function wanduhrzeit(
   entry: OfficialPlanEntry | CustomPlanEntry,
   { von, bis, jetzt }: IcsEingabe,
-): string[] | null {
+): Wanduhrzeit | null {
   const einmalig = entry.kind === 'eigen' && !entry.wiederkehrend && entry.gueltigVon !== null;
   let tage: string[];
   if (einmalig) {
@@ -163,34 +197,31 @@ function zeitZeilen(
   const ausgenommen = ausgenommenerTag(entry, Math.floor(jetzt.getTime() / 1000));
   if (!tage.some((tag) => tag !== ausgenommen)) return null;
 
-  const beginn = entry.timeBeginMin;
-  // Ein Ende vor dem Beginn (auch 00:00) liegt am Folgetag.
-  const ende = entry.timeEndMin < beginn ? entry.timeEndMin + 1440 : entry.timeEndMin;
-  const erster = tage[0]!;
-  const zeilen = [`DTSTART;TZID=${ZONE}:${ortszeit(erster, beginn)}`];
-  if (ende > beginn) zeilen.push(`DTEND;TZID=${ZONE}:${ortszeit(erster, ende)}`);
-  if (!einmalig) {
-    // UNTIL ist bei DTSTART mit TZID in UTC anzugeben (RFC 5545, 3.3.10).
-    zeilen.push(`RRULE:FREQ=WEEKLY;UNTIL=${utcStempel(berlinZuUtc(tage[tage.length - 1]!, beginn))}`);
-    if (ausgenommen !== null && tage.includes(ausgenommen)) {
-      zeilen.push(`EXDATE;TZID=${ZONE}:${ortszeit(ausgenommen, beginn)}`);
-    }
-  }
-  return zeilen;
+  const beginnMin = entry.timeBeginMin;
+  return {
+    art: 'wanduhr',
+    einmalig,
+    tage,
+    ausgenommen: ausgenommen !== null && tage.includes(ausgenommen) ? ausgenommen : null,
+    beginnMin,
+    // Ein Ende vor dem Beginn (auch 00:00) liegt am Folgetag.
+    endeMin: entry.timeEndMin < beginnMin ? entry.timeEndMin + 1440 : entry.timeEndMin,
+  };
 }
 
-function pruefungsZeilen(entry: PruefungPlanEntry, { von, bis, jetzt }: IcsEingabe): string[] | null {
+function pruefungszeit(entry: PruefungPlanEntry, { von, bis, jetzt }: IcsEingabe): Zeitpunkt | null {
   const beginn = new Date(entry.beginn);
   const datum = isoDatumVon(beginn);
   if (datum < von || datum > bis) return null;
   if (datum === ausgenommenerTag(entry, Math.floor(jetzt.getTime() / 1000))) return null;
   const ende = new Date(entry.ende);
-  const zeilen = [`DTSTART:${utcStempel(beginn)}`];
-  if (ende > beginn) zeilen.push(`DTEND:${utcStempel(ende)}`);
-  return zeilen;
+  return { art: 'zeitpunkt', beginn, ende: ende > beginn ? ende : beginn };
 }
 
-function angaben(entry: PlanEntry, { namen, texte }: IcsEingabe): string[] {
+function angaben(
+  entry: PlanEntry,
+  { namen, texte }: IcsEingabe,
+): Pick<Exporttermin, 'titel' | 'ort' | 'beschreibung'> {
   const offiziell = offiziellerTitel(entry);
   const name = eigenerNameVon(entry, namen) ?? offiziell;
   let titel = name;
@@ -207,45 +238,61 @@ function angaben(entry: PlanEntry, { namen, texte }: IcsEingabe): string[] {
     if (entry.lecturerName) beschreibung.push(texte.lehrperson(entry.lecturerName));
     if (name !== offiziell) beschreibung.push(texte.bezeichnung(offiziell));
   }
+  return { titel, ort: ort || undefined, beschreibung: beschreibung.join('\n') || undefined };
+}
 
-  const zeilen = [`SUMMARY:${text(titel)}`];
-  if (ort) zeilen.push(`LOCATION:${text(ort)}`);
-  if (beschreibung.length > 0) zeilen.push(`DESCRIPTION:${text(beschreibung.join('\n'))}`);
+/** Die Termine, die ein Export mit dieser Eingabe enthält. */
+export function sammleTermine(eingabe: IcsEingabe): Exporttermin[] {
+  const termine: Exporttermin[] = [];
+  for (const entry of eingabe.entries) {
+    if (!eingabe.arten[entry.kind] || entry.einblendung) continue;
+    if (entry.deaktiviertBis === 'dauerhaft') continue;
+    const zeit = entry.kind === 'pruefung' ? pruefungszeit(entry, eingabe) : wanduhrzeit(entry, eingabe);
+    if (zeit !== null) termine.push({ id: entry.id, ...angaben(entry, eingabe), zeit });
+  }
+  return termine;
+}
+
+function zeitZeilen(zeit: Exporttermin['zeit']): string[] {
+  if (zeit.art === 'zeitpunkt') {
+    const zeilen = [`DTSTART:${utcStempel(zeit.beginn)}`];
+    if (zeit.ende > zeit.beginn) zeilen.push(`DTEND:${utcStempel(zeit.ende)}`);
+    return zeilen;
+  }
+  const { tage, beginnMin, endeMin, ausgenommen } = zeit;
+  const erster = tage[0]!;
+  const zeilen = [`DTSTART;TZID=${ZONE}:${ortszeit(erster, beginnMin)}`];
+  if (endeMin > beginnMin) zeilen.push(`DTEND;TZID=${ZONE}:${ortszeit(erster, endeMin)}`);
+  if (!zeit.einmalig) {
+    // UNTIL ist bei DTSTART mit TZID in UTC anzugeben (RFC 5545, 3.3.10).
+    zeilen.push(`RRULE:FREQ=WEEKLY;UNTIL=${utcStempel(berlinZuUtc(tage[tage.length - 1]!, beginnMin))}`);
+    if (ausgenommen !== null) zeilen.push(`EXDATE;TZID=${ZONE}:${ortszeit(ausgenommen, beginnMin)}`);
+  }
   return zeilen;
 }
 
 export function erzeugeIcs(eingabe: IcsEingabe): IcsDatei {
   const stempel = utcStempel(eingabe.jetzt);
-  const ereignisse: string[] = [];
-  let anzahl = 0;
-  let mitZone = false;
-
-  for (const entry of eingabe.entries) {
-    if (!eingabe.arten[entry.kind] || entry.einblendung) continue;
-    if (entry.deaktiviertBis === 'dauerhaft') continue;
-    const zeit = entry.kind === 'pruefung' ? pruefungsZeilen(entry, eingabe) : zeitZeilen(entry, eingabe);
-    if (zeit === null) continue;
-
-    anzahl++;
-    mitZone ||= entry.kind !== 'pruefung';
-    ereignisse.push(
-      'BEGIN:VEVENT',
-      `UID:${text(entry.id)}@${UID_DOMAIN}`,
-      `DTSTAMP:${stempel}`,
-      ...zeit,
-      ...angaben(entry, eingabe),
-      'END:VEVENT',
-    );
-  }
+  const termine = sammleTermine(eingabe);
+  const ereignisse = termine.flatMap(({ id, titel, ort, beschreibung, zeit }) => [
+    'BEGIN:VEVENT',
+    `UID:${text(id)}@${UID_DOMAIN}`,
+    `DTSTAMP:${stempel}`,
+    ...zeitZeilen(zeit),
+    `SUMMARY:${text(titel)}`,
+    ...(ort ? [`LOCATION:${text(ort)}`] : []),
+    ...(beschreibung ? [`DESCRIPTION:${text(beschreibung)}`] : []),
+    'END:VEVENT',
+  ]);
 
   const zeilen = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//FSR FB4//FB4-App//DE',
     'CALSCALE:GREGORIAN',
-    ...(mitZone ? VTIMEZONE : []),
+    ...(termine.some((termin) => termin.zeit.art === 'wanduhr') ? VTIMEZONE : []),
     ...ereignisse,
     'END:VCALENDAR',
   ];
-  return { text: zeilen.map((z) => `${falte(z)}\r\n`).join(''), anzahl };
+  return { text: zeilen.map((z) => `${falte(z)}\r\n`).join(''), anzahl: termine.length };
 }

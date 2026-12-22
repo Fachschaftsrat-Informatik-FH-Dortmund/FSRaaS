@@ -66,7 +66,7 @@ Das System muss eine Aktion „Alle lokalen Daten löschen" mit vorheriger Best�
 
 #### Scenario: Rückfrage nennt den Verlust
 - **WHEN** die Nutzerin die Aktion auslöst
-- **THEN** nennt die Rückfrage, was verloren geht: Stundenplan samt eigener Termine und Prüfungen, Semesterticket, Einstellungen, angepinnte Meldungen, Einwilligung und Anmeldung
+- **THEN** nennt die Rückfrage, was verloren geht: Stundenplan samt eigener Termine und Prüfungen, Semesterticket, Einstellungen, angepinnte Meldungen, Einwilligung und Anmeldung, sowie dass Daten auf dem Server und in den Gerätekalender übertragene Termine bestehen bleiben
 
 #### Scenario: Abbruch
 - **WHEN** die Nutzerin die Rückfrage abbricht

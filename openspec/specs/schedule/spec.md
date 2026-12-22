@@ -510,11 +510,31 @@ Wenn sich zwei aktive Termine des persönlichen Plans zeitlich überschneiden, m
 
 ### Requirement: Kalenderexport in Gerätekalender
 
-Das System muss der Nutzerin das Übertragen der ausgewählten Termine in einen von ihr gewählten Gerätekalender ermöglichen, mit Angabe eines Zeitraums. Herkunft: Recherche: alte apps/android-fb4, dialog/CalendarExportDialog.java, 2026-08-25 (vormals SCHED-F-175).
+Das System muss der Nutzerin das Übertragen der ausgewählten Termine in einen von ihr gewählten Gerätekalender ermöglichen, mit Angabe eines Zeitraums. Zur Wahl stehen nur Kalender, in die das System schreiben darf. Die Übertragung muss dieselben Termine enthalten wie der Datei-Export bei gleicher Auswahl, mit Uhrzeiten der Zeitzone Europe/Berlin. Das System darf im Gerätekalender nur die Liste der Kalender und selbst angelegte Einträge lesen, nie fremde Termine auswerten. Gab es bereits eine Übertragung, muss das System anbieten, sie zu ersetzen; vorbelegt ist Ersetzen. Es darf dabei nur selbst angelegte Einträge entfernen, deren Titel, Ort und Beginn unverändert sind, und muss die Zahl der nicht ersetzten Einträge nennen. Herkunft: Recherche: alte apps/android-fb4, dialog/CalendarExportDialog.java, 2026-08-25 (vormals SCHED-F-175). Leserecht und Ersetzen ergänzt 2026-12-22: Ohne Leserecht lässt sich der Zielkalender nicht wählen, ohne Ersetzen verdoppelt jede erneute Übertragung den Plan.
 
 #### Scenario: Übertragung in den Gerätekalender
 - **WHEN** die Nutzerin einen Zielkalender und einen Zeitraum wählt
 - **THEN** überträgt das System die ausgewählten Termine in diesen Kalender
+
+#### Scenario: Für ein Vorkommen deaktivierter Termin
+- **WHEN** eine wöchentliche Veranstaltung für ein Vorkommen im Zeitraum deaktiviert ist
+- **THEN** fehlt im Gerätekalender genau dieses Vorkommen
+
+#### Scenario: Erneute Übertragung
+- **WHEN** die Nutzerin erneut überträgt und Ersetzen gewählt ist
+- **THEN** legt das System die neuen Einträge an und entfernt danach die unveränderten der vorherigen Übertragung
+
+#### Scenario: Im Kalender geänderter Eintrag
+- **WHEN** die Nutzerin Titel, Ort oder Beginn eines übertragenen Eintrags im Kalender geändert hat und erneut überträgt
+- **THEN** bleibt dieser Eintrag stehen und das System nennt die Zahl der nicht ersetzten Einträge
+
+#### Scenario: Übertragung scheitert
+- **WHEN** das Anlegen eines Eintrags scheitert
+- **THEN** nimmt das System die bereits angelegten Einträge zurück, lässt die vorherige Übertragung stehen, meldet den Fehler sichtbar und nennt die Zahl der Einträge, die sich nicht zurücknehmen ließen
+
+#### Scenario: Kein beschreibbarer Kalender
+- **WHEN** auf dem Gerät kein Kalender vorhanden ist, in den das System schreiben darf
+- **THEN** erklärt das System das und verweist auf den Datei-Export
 
 ### Requirement: Vorbelegter Exportzeitraum
 
@@ -2084,7 +2104,7 @@ Status: entfallen (Entscheidung 2026-09-11, nach dem Gerätetest vom 2026-09-09,
 
 **Ergänzung vom selben Tag, nach Auswertung des Android-Quellcodes:** Die Android-Alt-App schreibt Termine unmittelbar in einen von der Nutzerin gewählten Gerätekalender, mit Auswahl des Zielkalenders und eines Zeitraums (`dialog/CalendarExportDialog.java`). Das ist bequemer als ein Datei-Export, den die Nutzerin anschließend selbst importieren muss, und damit der zu übertreffende Stand. Entschieden 2026-08-25: Beides wird angeboten — der Schreibzugriff als Hauptweg, der Datei-Export als Rückfallweg für den Fall verweigerter Berechtigung oder eines Kalenders außerhalb des Geräts. Die dafür nötige Kalenderberechtigung ist ausschließlich schreibend und wird erst bei tatsächlicher Nutzung angefragt; die zuvor gegenteilige Festlegung in Capability `security-and-privacy` Abschnitt 9 wurde entsprechend korrigiert. Konfigurierbar ist in beiden Wegen die Auswahl der enthaltenen Terminarten.
 
-**Berichtigt am 2026-09-06: beide Wege sind gleichrangig.** Die Rangfolge vom 2026-08-25 — Schreibzugriff als Hauptweg, Datei-Export als Rückfallweg — ist aufgehoben; beide Wege stehen nebeneinander zur Auswahl. Ausschlaggebend war, dass der Absatz oben selbst zwei sehr verschiedene Fälle unter „Rückfall" zusammenfasst: Die verweigerte Berechtigung ist ein Fehlerfall, ein Kalender außerhalb des Geräts dagegen der reguläre Fall jeder Nutzerin, die ihren Plan in ein Web- oder Desktop-Kalenderprogramm bringen will. Ein als Rückfall geführter Weg wird aber schlechter auffindbar angeboten, als dieser zweite Fall es rechtfertigt. Mit aufgehoben ist die damalige Festlegung „keine wiederholte Nachfrage" bei verweigerter Berechtigung: iOS und Android zeigen den Berechtigungsdialog nach einer Ablehnung kein zweites Mal, ein von der App ausgelöster erneuter Versuch ist also gar nicht möglich. Statt den Vorgang abzubrechen, bietet er deshalb im selben Schritt beide Auswege an — den Weg in die Systemeinstellungen der App zum nachträglichen Erteilen der Berechtigung und den Datei-Export. Unverändert gilt der Rest des Absatzes: Der abonnierbare Kalender-Link bleibt ausgeschlossen, die Kalenderberechtigung ist ausschließlich schreibend und wird erst bei tatsächlicher Nutzung angefragt, und die Auswahl der enthaltenen Terminarten ist in beiden Wegen konfigurierbar.
+**Berichtigt am 2026-09-06: beide Wege sind gleichrangig.** Die Rangfolge vom 2026-08-25 — Schreibzugriff als Hauptweg, Datei-Export als Rückfallweg — ist aufgehoben; beide Wege stehen nebeneinander zur Auswahl. Ausschlaggebend war, dass der Absatz oben selbst zwei sehr verschiedene Fälle unter „Rückfall" zusammenfasst: Die verweigerte Berechtigung ist ein Fehlerfall, ein Kalender außerhalb des Geräts dagegen der reguläre Fall jeder Nutzerin, die ihren Plan in ein Web- oder Desktop-Kalenderprogramm bringen will. Ein als Rückfall geführter Weg wird aber schlechter auffindbar angeboten, als dieser zweite Fall es rechtfertigt. Mit aufgehoben ist die damalige Festlegung „keine wiederholte Nachfrage" bei verweigerter Berechtigung: iOS und Android zeigen den Berechtigungsdialog nach einer Ablehnung kein zweites Mal, ein von der App ausgelöster erneuter Versuch ist also gar nicht möglich. Statt den Vorgang abzubrechen, bietet er deshalb im selben Schritt beide Auswege an — den Weg in die Systemeinstellungen der App zum nachträglichen Erteilen der Berechtigung und den Datei-Export. Unverändert gilt der Rest des Absatzes: Der abonnierbare Kalender-Link bleibt ausgeschlossen, die Kalenderberechtigung ist ausschließlich schreibend und wird erst bei tatsächlicher Nutzung angefragt, und die Auswahl der enthaltenen Terminarten ist in beiden Wegen konfigurierbar. **Berichtigt am 2026-12-22:** Die Berechtigung umfasst auch das Lesen, siehe Capability `security-and-privacy`, „Berechtigungen auf dem Gerät".
 
 **Vorbelegter Zeitraum.** Die Android-Alt-App belegt die Von-/Bis-Felder des Kalenderexport-Dialogs mit den ferngepflegten Semesterterminen vor (`dialog/CalendarExportDialog.java:204,215`, Werte aus `service/DataService.java`; dieselbe Ressource „Semestertermine" wie in Capability `backend-and-api` API-F-230). Die Felder bleiben danach frei änderbar — die Vorbelegung erspart nur die in aller Regel gewünschte manuelle Eingabe des laufenden Semesters.
 
