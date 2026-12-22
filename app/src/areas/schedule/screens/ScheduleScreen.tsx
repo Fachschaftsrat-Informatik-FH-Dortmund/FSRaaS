@@ -49,6 +49,7 @@ import {
   wochentagVonDatum,
   zielWochentagBeimOeffnen,
 } from '../wochenrechnung';
+import { SCHLUSS_SYMBOL, SchlussZeile, type SchlussArt } from '../ui/SchlussZeile';
 import { WochentagsLeiste } from '../ui/WochentagsLeiste';
 
 // Wochenansicht des Stundenplans (Roadmap-Schritt 5, Etappe 3). Sie verdrahtet
@@ -70,6 +71,15 @@ import { WochentagsLeiste } from '../ui/WochentagsLeiste';
  * exakten Proportion vor.
  */
 const DP_JE_MINUTE = 1.5;
+/**
+ * Höhe einer Kachel, in die Zeit, zweizeiliger Titel und die Zeile der
+ * Schlüsse passen; je weitere Zeile (Art und Raum, eigene Angaben) kommt
+ * `KACHEL_ZEILE_DP` hinzu. Darunter trägt die Zeitzeile nur die Symbole.
+ */
+const KACHEL_MIT_SCHLUSSZEILE_DP = 92;
+const KACHEL_ZEILE_DP = 18;
+/** Ab so vielen Spalten nebeneinander ist eine Kachel zu schmal für eine weitere Textzeile. */
+const KACHEL_SCHMAL_AB_SPALTEN = 3;
 const MINUTEN_JE_STUNDE = 60;
 
 function formatZeit(minutenSeitMitternacht: number): string {
@@ -852,6 +862,10 @@ function Zeitachse({
                 ]}
               >
                 <TerminKachel
+                  platz={{
+                    hoeheDp: (einzelslot.entry.timeEndMin - einzelslot.entry.timeBeginMin) * DP_JE_MINUTE,
+                    spalten: einzelslot.spalten,
+                  }}
                   entry={einzelslot.entry}
                   konflikte={konflikte}
                   feiertag={feiertag}
@@ -934,6 +948,12 @@ function KompakteListe({
  * Mindestkontrast 4,5:1 ein (UX-N-010). Ein deaktivierter Termin
  * (`istAktiv`, Requirement „Wirkung eines deaktivierten Termins") bleibt an
  * seinem Platz, wird aber zusätzlich zur Zurücknahme über Text erkennbar.
+ *
+ * Requirement „Unterscheidung abgeleiteter Angaben von Quelldaten": Was die
+ * App geschlossen hat, steht mit Symbol in einer eigenen Zeile, getrennt von
+ * den Angaben der Nutzerin und des Fachbereichs. Reicht der Platz auf der
+ * Zeitachse nicht (`platz`), stehen nur die Symbole neben der Uhrzeit; den
+ * Text trägt das `accessibilityLabel`.
  */
 export function TerminKachel({
   entry,
@@ -942,7 +962,10 @@ export function TerminKachel({
   jetztSek,
   laeuft,
   onOeffne,
+  platz,
 }: {
+  /** Höhe und Spaltenzahl auf der Zeitachse; in der Liste ohne Beschränkung. */
+  platz?: { hoeheDp: number; spalten: number };
   entry: PlanEntry;
   konflikte: Konflikte;
   /** Requirement „Hinweis auf gesetzlichen Feiertag": Kennung des Feiertags,
@@ -970,21 +993,36 @@ export function TerminKachel({
   const { namen } = useModulnamen();
   const titel = kachelTitel(entry, namen);
 
-  const kennzeichen: string[] = [];
+  // `schluss` kennzeichnet, was die App selbst geschlossen hat; `null` sind
+  // Angaben, die aus der Hand der Nutzerin stammen.
+  const kennzeichen: { text: string; schluss: SchlussArt | null }[] = [];
+  const merke = (schluss: SchlussArt | null, text: string) => kennzeichen.push({ schluss, text });
   // Requirement „Hinweis auf gesetzlichen Feiertag": steht voran, damit er bei
   // mehreren Kennzeichen nicht als erstes abgeschnitten wird. Wie jedes andere
   // Kennzeichen trägt er die Bedeutung als Text, nie allein über Farbe (UX-F-070).
   if (feiertag !== null) {
-    kennzeichen.push(t('schedule.feiertagHinweis', { feiertag: t(`schedule.feiertage.${feiertag}`) }));
+    merke('feiertag', t('schedule.feiertagHinweis', { feiertag: t(`schedule.feiertage.${feiertag}`) }));
   }
-  if (entry.einblendung?.art === 'alternative') kennzeichen.push(t('schedule.kennzeichenAlternative'));
-  if (entry.einblendung?.art === 'nichtGewaehlt') kennzeichen.push(t('schedule.kennzeichenNichtGewaehlt'));
-  if (entry.kind === 'eigen') kennzeichen.push(t('schedule.kennzeichenEigen'));
-  if (deaktiviert) kennzeichen.push(t('schedule.kennzeichenDeaktiviert'));
-  if (!entry.gruppenzugehoerig) kennzeichen.push(t('schedule.kennzeichenGruppenfremd'));
-  if (konflikte.hinweisIds.has(entry.id)) kennzeichen.push(t('schedule.konfliktHinweis'));
-  if (konflikte.angenommenIds.has(entry.id)) kennzeichen.push(t('schedule.konfliktKennzeichen'));
-  if (laeuft) kennzeichen.push(t('schedule.laeuftGerade'));
+  if (entry.einblendung?.art === 'alternative') merke('alternative', t('schedule.kennzeichenAlternative'));
+  if (entry.einblendung?.art === 'nichtGewaehlt') merke('nichtGewaehlt', t('schedule.kennzeichenNichtGewaehlt'));
+  if (entry.kind === 'eigen') merke(null, t('schedule.kennzeichenEigen'));
+  if (deaktiviert) merke(null, t('schedule.kennzeichenDeaktiviert'));
+  if (!entry.gruppenzugehoerig) merke('gruppenfremd', t('schedule.kennzeichenGruppenfremd'));
+  if (konflikte.hinweisIds.has(entry.id)) merke('konflikt', t('schedule.konfliktHinweis'));
+  if (konflikte.angenommenIds.has(entry.id)) merke('konflikt', t('schedule.konfliktKennzeichen'));
+  if (laeuft) merke('laeuft', t('schedule.laeuftGerade'));
+
+  const eigeneAngaben = kennzeichen.filter((k) => k.schluss === null).map((k) => k.text);
+  const schluesse = kennzeichen.flatMap((k) =>
+    k.schluss === null ? [] : [{ symbol: SCHLUSS_SYMBOL[k.schluss], text: k.text }],
+  );
+  const nurSymbole =
+    platz !== undefined &&
+    (platz.spalten >= KACHEL_SCHMAL_AB_SPALTEN ||
+      platz.hoeheDp <
+        KACHEL_MIT_SCHLUSSZEILE_DP +
+          (entry.kind === 'offiziell' ? KACHEL_ZEILE_DP : 0) +
+          (eigeneAngaben.length > 0 ? KACHEL_ZEILE_DP : 0));
 
   const zeitraum = `${formatZeit(entry.timeBeginMin)}–${formatZeit(entry.timeEndMin)}`;
 
@@ -992,7 +1030,7 @@ export function TerminKachel({
     <Pressable
       testID={`kachel-${entry.id}`}
       accessibilityRole="button"
-      accessibilityLabel={[zeitraum, titel, ...kennzeichen].join(' · ')}
+      accessibilityLabel={[zeitraum, titel, ...kennzeichen.map((k) => k.text)].join(' · ')}
       onPress={() => onOeffne(entry.id)}
       style={[
         styles.kachel,
@@ -1006,19 +1044,33 @@ export function TerminKachel({
         entry.einblendung !== undefined && [styles.kachelEingeblendet, { borderColor: farbe }],
       ]}
     >
-      <Text style={[styles.kachelZeit, { color: textfarbe }]} numberOfLines={1}>
-        {zeitraum}
-      </Text>
+      <View style={styles.kachelZeitZeile}>
+        <Text style={[styles.kachelZeit, { color: textfarbe }]} numberOfLines={1}>
+          {zeitraum}
+        </Text>
+        {nurSymbole && schluesse.length > 0 ? (
+          <Text style={[styles.kachelZeit, styles.kachelSymbole, { color: textfarbe }]} numberOfLines={1}>
+            {[...new Set(schluesse.map((s) => s.symbol))].join(' ')}
+          </Text>
+        ) : null}
+      </View>
       <KachelTitel titel={titel} farbe={textfarbe} />
       {entry.kind === 'offiziell' ? (
         <Text style={[styles.kachelZeile, { color: textfarbe }]} numberOfLines={1}>
           {`${entry.courseType} · ${entry.roomId}`}
         </Text>
       ) : null}
-      {kennzeichen.length > 0 ? (
+      {eigeneAngaben.length > 0 ? (
         <Text style={[styles.kachelZeile, { color: textfarbe }]} numberOfLines={2}>
-          {kennzeichen.join(' · ')}
+          {eigeneAngaben.join(' · ')}
         </Text>
+      ) : null}
+      {!nurSymbole && schluesse.length > 0 ? (
+        <SchlussZeile>
+          <Text style={[styles.kachelZeile, styles.kachelSymbole, { color: textfarbe }]} numberOfLines={2}>
+            {schluesse.map((s) => `${s.symbol} ${s.text}`).join(' · ')}
+          </Text>
+        </SchlussZeile>
       ) : null}
     </Pressable>
   );
@@ -1093,6 +1145,8 @@ const styles = StyleSheet.create({
   kachelDeaktiviert: { opacity: 0.55 },
   kachelEingeblendet: { borderWidth: 2, borderStyle: 'dashed' },
   kachelZeit: { fontSize: 12, fontWeight: '600' },
+  kachelZeitZeile: { flexDirection: 'row', gap: 4 },
+  kachelSymbole: { flexShrink: 1 },
   kachelTitel: { fontSize: 14, fontWeight: '700' },
   kachelTitelZeile: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
   kachelTitelStamm: { flexShrink: 1 },

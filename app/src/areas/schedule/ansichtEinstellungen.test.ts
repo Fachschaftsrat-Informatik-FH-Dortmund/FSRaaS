@@ -123,3 +123,42 @@ describe('Sprung zum aktuellen Wochentag', () => {
     expect(neu.result.current.zuletztBetrachtet).toEqual(zuvor);
   });
 });
+
+// Ladewettlauf: eine Änderung vor dem Ladeende darf weder vom Laden
+// überschrieben werden noch die übrigen gespeicherten Werte verwerfen.
+describe('Ansichts- und Verwaltungsblatt in der Kopfzeile: Umschalten vor dem Ladeende', () => {
+  it('behält die frühe Umschaltung und übernimmt die übrigen Werte aus dem Speicher', async () => {
+    await AsyncStorage.setItem(
+      'fb4:scheduleViewSettings',
+      JSON.stringify({ farbautomatik: false, hervorhebungKonflikte: true }),
+    );
+    const { result } = renderHook(() => useAnsichtEinstellungen());
+
+    expect(result.current.loaded).toBe(false);
+    act(() => result.current.toggleZeitachse());
+
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    const erwartet = { zeitachse: false, farbautomatik: false, hervorhebungKonflikte: true };
+    expect(result.current.einstellungen).toMatchObject(erwartet);
+    await waitFor(async () => expect(await readAnsichtEinstellungen()).toMatchObject(erwartet));
+  });
+});
+
+describe('Sprung zum aktuellen Wochentag: Blättern vor dem Ladeende', () => {
+  it('behält den zuletzt betrachteten Stand, den das Laden sonst überschriebe', async () => {
+    await AsyncStorage.setItem(
+      'fb4:scheduleLastViewed',
+      JSON.stringify({ wochenanfang: '2026-08-31', wochentag: 'Fri' }),
+    );
+    const neu = { wochenanfang: '2026-09-07', wochentag: 'Wed' } as const;
+    const { result } = renderHook(() => useAnsichtsstand());
+
+    expect(result.current.loaded).toBe(false);
+    act(() => result.current.merkeStand(neu));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+
+    expect(result.current.zuletztBetrachtet).toEqual(neu);
+  });
+});

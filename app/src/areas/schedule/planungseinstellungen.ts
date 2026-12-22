@@ -239,6 +239,9 @@ export function parameterAus(e: PlanungsEinstellungen): KriterienParameter {
 let snapshot: PlanungsEinstellungen = STANDARD_PLANUNG;
 let geladen = false;
 let ladeGestartet = false;
+type Aenderung = (stand: PlanungsEinstellungen) => PlanungsEinstellungen;
+/** Vor dem Ladeende vorgenommene Änderungen; sie werden auf den gespeicherten Stand angewandt. */
+let vorLadeende: Aenderung[] = [];
 const hoerer = new Set<() => void>();
 
 function melden() {
@@ -251,15 +254,18 @@ function subscribe(cb: () => void): () => void {
     ladeGestartet = true;
     readJson<unknown>(KEY, STANDARD_PLANUNG)
       .then((v) => {
-        // Eine Änderung, die vor dem Ladeende geschrieben wurde, gewinnt: Sie
-        // ist neuer als der gespeicherte Stand und schon auf dem Weg in den
-        // Speicher (DATA-F-020, keine Eingabe geht verloren).
-        if (!geladen) snapshot = bereinige(v);
+        // Frühe Änderungen gelten auf dem gespeicherten Stand, nicht auf den
+        // Vorgaben — sonst gingen die übrigen gespeicherten Werte verloren
+        // (DATA-F-020).
+        snapshot = vorLadeende.reduce((stand, aenderung) => aenderung(stand), bereinige(v));
       })
       .catch((error) => logError('planungseinstellungen.load', error))
       .finally(() => {
         geladen = true;
-        melden();
+        const nachzutragen = vorLadeende.length > 0;
+        vorLadeende = [];
+        if (nachzutragen) schreiben(snapshot);
+        else melden();
       });
   }
   return () => {
@@ -269,9 +275,19 @@ function subscribe(cb: () => void): () => void {
 
 function schreiben(next: PlanungsEinstellungen) {
   snapshot = next;
-  geladen = true;
   melden();
   writeJson(KEY, next).catch((error) => logError('planungseinstellungen.save', error));
+}
+
+/** Wendet eine Änderung an; vor dem Ladeende wird sie gemerkt und erst danach geschrieben. */
+function aendern(aenderung: Aenderung) {
+  if (geladen) {
+    schreiben(aenderung(snapshot));
+    return;
+  }
+  vorLadeende.push(aenderung);
+  snapshot = aenderung(snapshot);
+  melden();
 }
 
 export function readPlanungsEinstellungen(): Promise<PlanungsEinstellungen> {
@@ -283,6 +299,7 @@ export function __resetPlanungsEinstellungenForTest(): void {
   snapshot = STANDARD_PLANUNG;
   geladen = false;
   ladeGestartet = false;
+  vorLadeende = [];
   hoerer.clear();
 }
 
@@ -291,48 +308,54 @@ export function usePlanungsEinstellungen() {
   const loaded = useSyncExternalStore(subscribe, () => geladen);
 
   const voreinstellungSetzen = useCallback((voreinstellung: Voreinstellung) => {
-    schreiben({ ...snapshot, rangfolge: [...VOREINSTELLUNGEN[voreinstellung]] });
+    aendern((s) => ({ ...s, rangfolge: [...VOREINSTELLUNGEN[voreinstellung]] }));
   }, []);
 
   const kriteriumSchalten = useCallback((kriterium: Kriterium) => {
-    schreiben({ ...snapshot, rangfolge: kriteriumUmschalten(snapshot.rangfolge, kriterium) });
+    const rangfolge = kriteriumUmschalten(snapshot.rangfolge, kriterium);
+    aendern((s) => ({ ...s, rangfolge }));
   }, []);
 
   const kriteriumBewegen = useCallback((kriterium: Kriterium, richtung: -1 | 1) => {
-    schreiben({ ...snapshot, rangfolge: kriteriumVerschieben(snapshot.rangfolge, kriterium, richtung) });
+    const rangfolge = kriteriumVerschieben(snapshot.rangfolge, kriterium, richtung);
+    aendern((s) => ({ ...s, rangfolge }));
   }, []);
 
   /** `null` nimmt das Zeitfenster zurück; ein ungültiges Fenster (Beginn nicht vor dem Ende) wird nicht übernommen. */
   const zeitfensterSetzen = useCallback((zeitfenster: Zeitfenster | null) => {
     if (zeitfenster !== null && !zeitfensterGueltig(zeitfenster)) return;
-    schreiben({ ...snapshot, zeitfenster });
+    aendern((s) => ({ ...s, zeitfenster }));
   }, []);
 
   const pflichtUmschalten = useCallback((modulKey: string) => {
-    const pflichtModule = snapshot.pflichtModule.includes(modulKey)
-      ? snapshot.pflichtModule.filter((k) => k !== modulKey)
-      : [...snapshot.pflichtModule, modulKey];
-    schreiben({ ...snapshot, pflichtModule });
+    const alsPflicht = !snapshot.pflichtModule.includes(modulKey);
+    aendern((s) => {
+      const uebrige = s.pflichtModule.filter((k) => k !== modulKey);
+      return { ...s, pflichtModule: alsPflicht ? [...uebrige, modulKey] : uebrige };
+    });
   }, []);
 
   const zeitachseUmschalten = useCallback(() => {
-    schreiben({ ...snapshot, zeitachse: !snapshot.zeitachse });
+    const zeitachse = !snapshot.zeitachse;
+    aendern((s) => ({ ...s, zeitachse }));
   }, []);
 
   const vorbereitungAllgemeinSetzen = useCallback((minuten: number) => {
-    schreiben({ ...snapshot, vorbereitungAllgemeinMin: begrenzt(minuten, VORBEREITUNG_MAX_MIN) });
+    aendern((s) => ({ ...s, vorbereitungAllgemeinMin: begrenzt(minuten, VORBEREITUNG_MAX_MIN) }));
   }, []);
 
   /** `null` nimmt die Abweichung zurück — die Art fällt auf den allgemeinen Wert. */
   const vorbereitungFuerArtSetzen = useCallback((art: string, minuten: number | null) => {
-    const naechste = { ...snapshot.vorbereitungJeArt };
-    if (minuten === null) delete naechste[art];
-    else naechste[art] = begrenzt(minuten, VORBEREITUNG_MAX_MIN);
-    schreiben({ ...snapshot, vorbereitungJeArt: naechste });
+    aendern((s) => {
+      const naechste = { ...s.vorbereitungJeArt };
+      if (minuten === null) delete naechste[art];
+      else naechste[art] = begrenzt(minuten, VORBEREITUNG_MAX_MIN);
+      return { ...s, vorbereitungJeArt: naechste };
+    });
   }, []);
 
   const abstandVorlesungUebungSetzen = useCallback((minuten: number) => {
-    schreiben({ ...snapshot, abstandVorlesungUebungMin: begrenzt(minuten, ABSTAND_MAX_MIN) });
+    aendern((s) => ({ ...s, abstandVorlesungUebungMin: begrenzt(minuten, ABSTAND_MAX_MIN) }));
   }, []);
 
   return {
