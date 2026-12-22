@@ -1191,3 +1191,34 @@ describe('Fehlerzustand bei nicht abrufbarem Bestand des Lehrangebots', () => {
     expect(screen.queryByText('Keine Module gewählt')).toBeNull();
   });
 });
+
+// Issue #122: Sichtbarer Hinweis mit Grund bei automatischer Vorbelegung eindeutiger Termine.
+describe('Hinweis auf automatisch vorbelegte Termine', () => {
+  it('zeigt einen schließbaren Hinweis mit Anzahl und Grund, wenn Termine automatisch vorbelegt wurden', () => {
+    renderScreen();
+    const hinweis = screen.getByTestId('planung-vorbelegt-hinweis');
+    expect(hinweis).toBeTruthy();
+    expect(
+      within(hinweis).getByText(
+        '1 Termin wurde automatisch ausgewählt, weil es für diese Veranstaltungsart nur einen Termin gibt.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('zeigt keinen Hinweis, wenn keine Termine automatisch vorbelegt wurden', () => {
+    mockEntries = [offiziellerEintrag({})];
+    renderScreen();
+    expect(screen.queryByTestId('planung-vorbelegt-hinweis')).toBeNull();
+  });
+
+  it('Schließen des Hinweises blendet ihn aus, ohne den vorbelegten Termin abzuwählen', () => {
+    renderScreen();
+    const montagVorlesung = () => screen.getByLabelText(/08:00–09:30 Mathematik für Informatik 3 V/);
+    expect(gewaehlt(montagVorlesung())).toBe(true);
+    fireEvent.press(
+      within(screen.getByTestId('planung-vorbelegt-hinweis')).getByRole('button', { name: 'Hinweis schließen' }),
+    );
+    expect(screen.queryByTestId('planung-vorbelegt-hinweis')).toBeNull();
+    expect(gewaehlt(montagVorlesung())).toBe(true);
+  });
+});
