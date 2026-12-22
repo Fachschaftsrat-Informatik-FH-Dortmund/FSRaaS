@@ -965,15 +965,15 @@ Quelle: `resources/pplan.xlsx`, `resources/pplan(1).xlsx` bis `resources/pplan(4
 
 | ID | System | Status | Risiko | Abhängige Feature-Capabilities |
 |---|---|---|---|---|
-| INT-001 | FBWS Studiengänge (`/timetable/`) | ausgefallen seit 2026-11-27, Zugang offen | mittel | schedule, room-finder |
-| INT-002 | FBWS Termine (`/timetable/`) | ausgefallen seit 2026-11-27, Zugang offen | mittel | schedule, room-finder |
+| INT-001 | FBWS Studiengänge | nur noch über den Abrufdienst (ADR 0022) | mittel | schedule, room-finder |
+| INT-002 | FBWS Termine | nur noch über den Abrufdienst (ADR 0022) | mittel | schedule, room-finder |
 | INT-003 | News-Feed (hemacode.de) | aktiv, Ablöserisiko | hoch | news |
 | INT-004 | Mensa-Speisepläne (hemacode.de) | **abgelöst durch INT-015** (seither weiter durch INT-020) | – | – |
 | INT-005 | Push-Benachrichtigungen (Android: UnifiedPush, iOS: FCM) | aktiv | mittel | news, settings |
 | INT-006 | HISinOne (Notenübersicht) | offen | offen / hoch am Altverfahren | grades |
 | INT-007 | BookStack (FSR-Wiki) | Kernzugriff bestätigt, Berechtigungsmodell offen | mittel | wiki |
 | INT-008 | Eigenes Backend | Betreiber geklärt (FSR FB4, Hetzner-VPS), Vorgänger `app.fsrfb4.de` abzulösen | eigener Verantwortungsbereich | canteen-ratings, events, event-volunteers, news, canteen, room-finder, e-key, admin |
-| INT-009 | FBWS Raumplan (Wildcard `Room/*/AllEvents`) | ausgefallen seit 2026-11-27, Zugang offen | mittel | room-finder |
+| INT-009 | FBWS Raumplan | nur noch über den Abrufdienst (ADR 0022) | mittel | room-finder |
 | INT-010 | Fachbereichs-Aktuelles (aktuelles-ni) | geklärt: HTML-Auswertung | mittel | news |
 | INT-011 | FSR-Event-Kalender (ICS) | Dienst geklärt (Google Calendar) | gering bis mittel | events |
 | INT-012 | Authentik (Identitätsanbieter) | Anbieter entschieden, FH-Federation ausstehend | gering bis mittel | canteen-ratings, e-key, admin |
@@ -983,5 +983,5 @@ Quelle: `resources/pplan.xlsx`, `resources/pplan(1).xlsx` bis `resources/pplan(4
 | INT-016 | Nachrichten des Fachbereichs Wirtschaft (FB9) | bestätigt, nicht im Umfang | mittel | – |
 | INT-017 | HIS-Portal (Semesterticket-Bezug) | Verfahren bekannt, Nutzung ausgeschlossen | hoch | semester-ticket |
 | INT-018 | GlitchTip (Fehlertelemetrie) | geplant | gering | – |
-| INT-019 | FBWS Gruppenkennung zur Matrikelnummer | bestätigt, live erprobt | mittel (unauthentifiziert, personenbeziehbar) | schedule |
+| ~~INT-019~~ | ~~FBWS Gruppenkennung zur Matrikelnummer~~ | entfallen 2026-12-22 (ADR 0022) | – | – |
 | INT-020 | Mensa-API des FSR (`mensa.fb4.it`) | bestätigt, live erprobt | eigener Verantwortungsbereich | canteen, canteen-ratings |

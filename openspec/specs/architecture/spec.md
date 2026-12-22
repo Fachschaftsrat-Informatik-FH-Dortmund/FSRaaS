@@ -180,13 +180,13 @@ Das System muss den Quellcode nach fachlichen Bereichen schneiden, sodass Modell
 
 | Datenfluss | Weg | Begründung |
 |---|---|---|
-| Stundenplan | App → FBWS, direkt | rein lesend, keine Aggregation nötig |
+| Stundenplan | App → Backend ← Abrufdienst → FBWS | nur für Berechtigte, Quelle nur im Hochschulnetz erreichbar (ADR 0022) |
 | Notenübersicht | App → HISinOne, direkt | rein lesend, personenbezogen je Nutzer |
 | Wiki | App → BookStack, direkt | rein lesend, änderungsarm |
 | Push-Abo | App → UnifiedPush-Distributor bzw. FCM, direkt | Geräte-Abo, kein Nutzerinhalt |
 | Mensa-Bewertung | App → Backend | Schreibpfad: Persistenz, Identitätsprüfung, Moderation |
 | Helfer-Anmeldung | App → Backend | Schreibpfad: Persistenz, Identitätsprüfung |
-| Raumbelegung | App → Backend → Hochschulsystem | Zwischenspeicher; ein Platzhalter-Aufruf liefert alle Raumtermine, keine Aggregation nötig |
+| Raumbelegung | App → Backend ← Abrufdienst → FBWS | wie Stundenplan |
 | News (FSR-News) | App → Backend → Fremdquelle | Ablösung privater Infrastruktur |
 | News (FB-Aktuelles) | App → Backend → Fachbereichsseite | Zwischenspeicher, keine direkte App-Abhängigkeit von der Fachbereichsseite |
 | Mensa-Speiseplan | App → Backend → Mensa-Feed | Zwischenspeicher, Ausfallpuffer; Ablösung privater Infrastruktur |

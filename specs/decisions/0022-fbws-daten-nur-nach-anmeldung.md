@@ -46,11 +46,11 @@ Der bisherige Aufbau verträgt sich damit nicht: Die App ruft Stundenplandaten u
 
 - ADR 0010 stellte fest, ein Ausfall von Authentik lasse Lesefunktionen unberührt. Das gilt für die genannten Daten nicht mehr: Neue Abrufe scheitern dann, der Bestand auf dem Gerät bleibt nutzbar.
 - Eigene Authentik-Konten mit E-Mail-Bestätigung (Übergangslösung aus ADR 0010) reichen für diese Daten nicht aus.
+- Die Ermittlung der Gruppenkennung über die Matrikelnummer (INT-019) entfällt: Sie setzte den unmittelbaren Zugriff der App auf den FBWS voraus, und über das Backend müssten Matrikelnummern laufen. Die Gruppe wird von Hand eingegeben.
 - Studierende anderer Fachbereiche und Lehrende haben keinen Zugriff, solange die App-Registrierung auf Studierende des FB4 beschränkt ist.
 - Das Feld `raeume` entfällt aus der öffentlichen Antwort von `/stammdaten`, und die betroffenen Endpunkte verlangen ein Zugriffstoken. Beides bricht die Schnittstelle im Sinne von ADR 0016. Eine neue Hauptversion entsteht trotzdem nicht: Die alte weiterzubetreiben, hielte genau den offenen Zugang aufrecht, der geschlossen werden soll, und die App ist noch in keinem Store veröffentlicht.
 - Die Raumliste steht als Erstbefüllung im öffentlichen Quellcode und seiner Historie. Der Zugriffsschutz des Backends ändert daran nichts.
 
 ## Offene Punkte
 
-- Ermittlung der Gruppenkennung über die Matrikelnummer (INT-019): Sie setzte den unmittelbaren Zugriff der App auf den FBWS voraus und ist über den Abrufdienst nicht abbildbar.
 - Kennzeichnung von Prüfungen in der neuen Raum-Schnittstelle.
