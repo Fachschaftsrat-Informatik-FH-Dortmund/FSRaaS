@@ -46,9 +46,13 @@ public static class RaumplanEndpoints
             // Gültige Besetzt-Meldungen zum Bezugszeitpunkt (Requirements „Anzahl
             // der Besetzt-Meldungen anzeigen", „Gültigkeitsdauer einer
             // Besetzt-Meldung"). Ergänzt den offiziellen Zustand, ändert ihn nicht.
-            var fensterBeginn = t - BesetztMeldung.Gueltigkeit;
+            // Liegt der angefragte Zeitpunkt zurück (die App hält den Beginn der
+            // Suche fest), zählt jetzt: sonst fehlten danach eingegangene Meldungen.
+            var jetzt = zeit.GetUtcNow();
+            var bezug = t > jetzt ? t : jetzt;
+            var fensterBeginn = bezug - BesetztMeldung.Gueltigkeit;
             var meldungen = (await db.BesetztMeldungen.AsNoTracking()
-                    .Where(m => m.ZurueckgezogenAm == null && m.GemeldetAm <= t && m.GemeldetAm > fensterBeginn)
+                    .Where(m => m.ZurueckgezogenAm == null && m.GemeldetAm <= bezug && m.GemeldetAm > fensterBeginn)
                     .Select(m => m.RoomId)
                     .ToListAsync(ct))
                 .GroupBy(r => r, StringComparer.Ordinal)
