@@ -204,6 +204,22 @@ Wenn eine Nutzerin oder ein Nutzer die Löschung des eigenen Kontos beantragt, m
 - **WHEN** eine Person die Löschung ihres Kontos beantragt
 - **THEN** löscht das System alle ihre personenbezogenen Daten außer bereits entkoppelten Bewertungsinhalten
 
+### Requirement: Berechtigung „FB4-Angehörige" aus dem Identitätsanbieter
+
+Das System muss die Berechtigung „FB4-Angehörige" aus der Gruppenzugehörigkeit im Identitätsanbieter ableiten. Eine Anmeldung ohne diese Gruppe darf nicht genügen, weil eigene Authentik-Konten keine Zugehörigkeit zum Fachbereich belegen. Die Rollen FSR-Redaktion und Moderation müssen die Berechtigung einschließen. Herkunft: NEU, Change `fbws-daten-nur-nach-anmeldung`, 2026-12-22 (ADR 0022).
+
+#### Scenario: Konto mit Gruppe
+- **WHEN** ein Zugriffstoken die Gruppe der FB4-Studierenden trägt
+- **THEN** gilt die Person als berechtigt
+
+#### Scenario: Eigenes Konto ohne Gruppe
+- **WHEN** sich eine Person mit einem eigenen Authentik-Konto ohne diese Gruppe anmeldet
+- **THEN** gilt sie als angemeldet, aber nicht als berechtigt
+
+#### Scenario: Verwaltungsrolle
+- **WHEN** ein Zugriffstoken nur eine Verwaltungsrolle trägt
+- **THEN** gilt die Person ebenfalls als berechtigt
+
 ## Zielkonflikt
 
 Der Fachbereich wünscht ausdrücklich eine „einfache Möglichkeit für Studierende, sich als Helfer einzutragen“ — jede Anmeldehürde arbeitet dagegen. Gleichzeitig sind Bewertungen ohne jede Identität nicht gegen Mehrfach- und Spam-Abgabe zu schützen, eine Helferliste ohne verlässliche Zuordnung ist für den FSR wertlos, und die E-Key-Verwaltung (Capability `e-key`) braucht ein über Semestergrenzen hinweg wiedererkennbares Konto für die semesterweise Bestätigung. Diese Capability löst den Konflikt nicht durch eine einheitliche Lösung, sondern durch Abstufung je Funktion (Abschnitt „Entscheidung“).
@@ -214,7 +230,8 @@ Entschieden 2026-08-25 in `specs/decisions/0004-identitaet-und-anmeldung.md`:
 
 | Funktion | Identitätsstufe | Hürde |
 |---|---|---|
-| Alle Lesefunktionen (Stundenplan, Mensaplan, News, Raumsuche, Wiki, Event-Kalender, Notenübersicht), Mensa-Bewertungen lesen | keine — vollständig kontofrei | keine |
+| Lesefunktionen (Mensaplan, News, Wiki, Event-Kalender, Notenübersicht), Mensa-Bewertungen lesen | keine — vollständig kontofrei | keine |
+| Stundenplan- und Raumdaten abrufen, Raum als besetzt melden | Konto mit der Berechtigung „FB4-Angehörige" (ADR 0022); Abrufe werden keiner Person zugeordnet | mittel |
 | Helfer-Anmeldung | Name + ein Kontaktweg, kein Konto | niedrig |
 | Mensa-Bewertung verfassen | Konto erforderlich | mittel |
 | E-Key-Verwaltung | Konto erforderlich | mittel |

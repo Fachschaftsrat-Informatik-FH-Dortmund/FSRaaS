@@ -18,7 +18,7 @@ info:
   # unabhängig vom Wire-Versionssegment /v1 in der Server-URL unten. Ein Anstieg hier
   # begleitet jede inhaltliche Änderung dieses Vertrags; /v1 ändert sich nur bei einer
   # brechenden Schnittstellenänderung. Siehe decisions/0016-api-versionierung-und-deprecation.md.
-  version: 0.13.0
+  version: 0.14.0
   description: |
     Schreibpfade, Zwischenspeicher und Stammdaten der FB4-App.
     Aufgabenschnitt und Prinzipien: specs/platform/backend-and-api.md.
@@ -49,6 +49,8 @@ tags:
   - name: verwaltung
     description: Rollen und Protokoll (ADMIN)
 
+# Ohne eigene Angabe gilt die Anmeldung. Die Endpunkte unter /raeume, /raumplan und
+# /stundenplan verlangen zusätzlich die Berechtigung „FB4-Angehörige" (ADR 0022).
 security:
   - authentik: []
 
@@ -63,7 +65,8 @@ paths:
       description: |
         Erfüllt API-F-230. Die App hält das Ergebnis lokal vor (DATA, Abschnitt 4) und
         fällt bei Nichterreichbarkeit auf den im Anwendungspaket mitgelieferten
-        Ausgangsbestand zurück (API-F-235).
+        Ausgangsbestand zurück (API-F-235). Die Raumliste ist nicht enthalten, sie
+        steht nur Berechtigten unter `/raeume` zur Verfügung (ADR 0022).
       security: []
       parameters:
         - $ref: "#/components/parameters/IfNoneMatch"
@@ -75,7 +78,7 @@ paths:
           description: Stammdatenbestand
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Stammdaten" }
+              schema: { $ref: "#/components/schemas/OeffentlicheStammdaten" }
         "304": { $ref: "#/components/responses/NichtGeaendert" }
         "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
         default: { $ref: "#/components/responses/Fehler" }
@@ -227,7 +230,6 @@ paths:
       tags: [raum]
       summary: Vom FSR gepflegte Raumliste
       description: Erfüllt RAUM-F-100, RAUM-F-110 und RAUM-F-120.
-      security: []
       parameters:
         - $ref: "#/components/parameters/IfNoneMatch"
       responses:
@@ -243,6 +245,8 @@ paths:
                 items: { $ref: "#/components/schemas/Raum" }
         "304": { $ref: "#/components/responses/NichtGeaendert" }
         "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
+        "401": { $ref: "#/components/responses/Unauthentifiziert" }
+        "403": { $ref: "#/components/responses/NichtBerechtigt" }
         default: { $ref: "#/components/responses/Fehler" }
 
   /raeume/laufwege:
@@ -252,11 +256,10 @@ paths:
       tags: [raum]
       summary: Laufwege für die Nähe-Suche
       description: |
-        Erfüllt das Requirement „Kontofreie Auslieferung der Laufwege" (Capability
+        Erfüllt das Requirement „Auslieferung der Laufwege an Berechtigte" (Capability
         `backend-and-api`); Grundlage für RAUM-F-060. Liefert alle gepflegten
         Einträge; jeder gilt in beide Richtungen. Gepflegt werden sie über
         `/verwaltung/laufwege`.
-      security: []
       parameters:
         - $ref: "#/components/parameters/IfNoneMatch"
       responses:
@@ -272,6 +275,8 @@ paths:
                 items: { $ref: "#/components/schemas/Laufweg" }
         "304": { $ref: "#/components/responses/NichtGeaendert" }
         "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
+        "401": { $ref: "#/components/responses/Unauthentifiziert" }
+        "403": { $ref: "#/components/responses/NichtBerechtigt" }
         default: { $ref: "#/components/responses/Fehler" }
 
   /raeume/frei:
@@ -283,7 +288,6 @@ paths:
       description: |
         Erfüllt RAUM-F-020, RAUM-F-030, RAUM-F-045 und RAUM-F-090. Grundlage ist der
         Zwischenspeicher der Raumtermine aus INT-009 (Platzhalter-Form, API-F-045).
-      security: []
       parameters:
         - name: von
           in: query
@@ -316,6 +320,8 @@ paths:
                     type: array
                     items: { $ref: "#/components/schemas/FreierRaum" }
                   standAlter: { $ref: "#/components/schemas/StandAlter" }
+        "401": { $ref: "#/components/responses/Unauthentifiziert" }
+        "403": { $ref: "#/components/responses/NichtBerechtigt" }
         default: { $ref: "#/components/responses/Fehler" }
 
   /raeume/{roomId}/belegung:
@@ -331,7 +337,6 @@ paths:
         Termine des Raums, die den Tag (Ortszeit Europe/Berlin) berühren, nach
         Beginn sortiert. Ohne `datum` gilt der heutige Ortstag. Vor dem ersten
         erfolgreichen Raumplan-Abruf 503 mit Code `raumplan_nicht_verfuegbar`.
-      security: []
       parameters:
         - name: roomId
           in: path
@@ -367,6 +372,8 @@ paths:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Fehler" }
         "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
+        "401": { $ref: "#/components/responses/Unauthentifiziert" }
+        "403": { $ref: "#/components/responses/NichtBerechtigt" }
         default: { $ref: "#/components/responses/Fehler" }
 
   /raeume/{roomId}/besetzt-meldungen:
@@ -377,8 +384,8 @@ paths:
       summary: Raum als besetzt melden
       description: |
         Erfüllt RAUM-F-070 und API-F-210 sowie die Requirements „Gültigkeitsdauer
-        einer Besetzt-Meldung" und „Idempotente Besetzt-Meldung". Kontofrei (IDENT);
-        Missbrauchsschutz über Ratenbegrenzung je Quelle (API-N-015). Gespeichert
+        einer Besetzt-Meldung" und „Idempotente Besetzt-Meldung". Nur für Berechtigte
+        (ADR 0022), ohne Bezug zum Konto; Ratenbegrenzung je Quelle (API-N-015). Gespeichert
         werden nur Meldungskennung (= Idempotenz-Schlüssel), Raum und
         Auslösezeitpunkt, keine Netzadresse. `gemeldetAm` ist der Zeitpunkt der
         Auslösung auf dem Gerät; ein Wert in der Zukunft gilt als Eingangszeitpunkt.
@@ -387,7 +394,6 @@ paths:
         erneute Meldung mit demselben Schlüssel für denselben Raum liefert dieselbe
         Quittung, ohne doppelt zu zählen oder eine zurückgezogene Meldung wieder
         in Kraft zu setzen.
-      security: []
       parameters:
         - name: roomId
           in: path
@@ -431,6 +437,8 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Fehler" }
+        "401": { $ref: "#/components/responses/Unauthentifiziert" }
+        "403": { $ref: "#/components/responses/NichtBerechtigt" }
         default: { $ref: "#/components/responses/Fehler" }
 
   /raeume/{roomId}/besetzt-meldungen/{meldungId}:
@@ -446,7 +454,6 @@ paths:
         anderen Raum zugeordnet ist — der Zielzustand „nicht aktiv" ist erreicht,
         und die Antwort verrät nicht, ob eine Kennung existiert.
         Ratenbegrenzung wie beim Melden (API-N-015).
-      security: []
       parameters:
         - name: roomId
           in: path
@@ -459,6 +466,8 @@ paths:
       responses:
         "204": { description: Meldung ist nicht (mehr) aktiv }
         "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
+        "401": { $ref: "#/components/responses/Unauthentifiziert" }
+        "403": { $ref: "#/components/responses/NichtBerechtigt" }
         default: { $ref: "#/components/responses/Fehler" }
 
   /raeume/uebersicht:
@@ -473,7 +482,6 @@ paths:
         (Platzhalter-Form, API-F-045) — nicht auf die kuratierte Raumliste
         (RAUM-F-120) beschränkt. Die Ansicht laufender Veranstaltungen (RAUM-F-200)
         ist die clientseitig nach Veranstaltung gruppierte Sicht auf diese Antwort.
-      security: []
       parameters:
         - name: zeitpunkt
           in: query
@@ -502,6 +510,8 @@ paths:
                   standAlter: { $ref: "#/components/schemas/StandAlter" }
         "304": { $ref: "#/components/responses/NichtGeaendert" }
         "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
+        "401": { $ref: "#/components/responses/Unauthentifiziert" }
+        "403": { $ref: "#/components/responses/NichtBerechtigt" }
         default: { $ref: "#/components/responses/Fehler" }
 
   /raumplan/termine:
@@ -515,7 +525,6 @@ paths:
         Raumplan-Termine aus INT-009; die App gleicht sie lokal gegen ihren
         ausschließlich gerätegespeicherten Stundenplan ab (SCHED-F-410), sodass
         API-F-100 ohne Ausnahme gewahrt bleibt.
-      security: []
       parameters:
         - name: studiengang
           in: query
@@ -541,6 +550,8 @@ paths:
                   standAlter: { $ref: "#/components/schemas/StandAlter" }
         "304": { $ref: "#/components/responses/NichtGeaendert" }
         "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
+        "401": { $ref: "#/components/responses/Unauthentifiziert" }
+        "403": { $ref: "#/components/responses/NichtBerechtigt" }
         default: { $ref: "#/components/responses/Fehler" }
 
   # ---------------------------------------------------------------------- News
@@ -744,7 +755,6 @@ paths:
       description: |
         Erfüllt API-F-240 und SCHED-F-254. Wird nur verwendet, wenn INT-001 nicht
         erreichbar ist; im Regelfall spricht die App INT-001 unmittelbar an (ARCH-F-020).
-      security: []
       parameters:
         - $ref: "#/components/parameters/IfNoneMatch"
       responses:
@@ -760,6 +770,8 @@ paths:
                 items: { $ref: "#/components/schemas/Studiengang" }
         "304": { $ref: "#/components/responses/NichtGeaendert" }
         "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
+        "401": { $ref: "#/components/responses/Unauthentifiziert" }
+        "403": { $ref: "#/components/responses/NichtBerechtigt" }
         default: { $ref: "#/components/responses/Fehler" }
 
   /stundenplan/pruefungsplan:
@@ -779,7 +791,6 @@ paths:
         `vollstaendigkeit`, den die App ausweisen muss. Vor dem ersten
         erfolgreichen Abruf antwortet der Endpunkt mit 503 und dem Code
         `pruefungsbestand_nicht_verfuegbar` statt mit einer leeren Liste.
-      security: []
       parameters:
         - $ref: "#/components/parameters/IfNoneMatch"
       responses:
@@ -801,6 +812,8 @@ paths:
                   standAlter: { $ref: "#/components/schemas/StandAlter" }
         "304": { $ref: "#/components/responses/NichtGeaendert" }
         "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
+        "401": { $ref: "#/components/responses/Unauthentifiziert" }
+        "403": { $ref: "#/components/responses/NichtBerechtigt" }
         default: { $ref: "#/components/responses/Fehler" }
 
   /stundenplan/pruefungsplan/stand:
@@ -815,7 +828,6 @@ paths:
         sodass API-F-100 ohne Ausnahme gewahrt bleibt. `null`, solange noch kein
         Prüfungsbestand abgeleitet wurde. Eine Prüfung, die nur wegfällt, weil
         ihr Termin vorüber ist, schreibt den Zeitpunkt nicht fort.
-      security: []
       parameters:
         - $ref: "#/components/parameters/IfNoneMatch"
       responses:
@@ -835,6 +847,8 @@ paths:
                     format: date-time
         "304": { $ref: "#/components/responses/NichtGeaendert" }
         "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
+        "401": { $ref: "#/components/responses/Unauthentifiziert" }
+        "403": { $ref: "#/components/responses/NichtBerechtigt" }
         default: { $ref: "#/components/responses/Fehler" }
 
   # ----------------------------------------------------------------- Bewertung
@@ -1050,8 +1064,8 @@ paths:
       tags: [verwaltung]
       summary: Ferngepflegte Stammdaten zur Bearbeitung
       description: |
-        Erfüllt ADMIN-F-180 und ADMIN-F-190. Liefert denselben Bestand wie
-        `GET /stammdaten`, hier jedoch nur für die Rolle FSR-Redaktion und mit
+        Erfüllt ADMIN-F-180 und ADMIN-F-190. Liefert den Bestand von
+        `GET /stammdaten` samt Raumliste, hier jedoch nur für die Rolle FSR-Redaktion und mit
         `ETag` für die optimistische Nebenläufigkeitskontrolle beim Ersetzen.
       responses:
         "200":
@@ -1127,8 +1141,9 @@ components:
     ImmerNachfragen:
       description: >-
         `no-cache`: Die Antwort darf gespeichert, muss aber vor jeder Verwendung
-        beim Backend bestätigt werden.
-      schema: { type: string, const: no-cache }
+        beim Backend bestätigt werden. Die nur Berechtigten zugänglichen Endpunkte
+        senden `private, no-cache` (ADR 0022).
+      schema: { type: string, enum: [no-cache, "private, no-cache"] }
 
   parameters:
     IfNoneMatch:
@@ -1222,6 +1237,13 @@ components:
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Fehler" }
+    NichtBerechtigt:
+      description: |
+        Angemeldet, aber ohne die Berechtigung „FB4-Angehörige" (`nicht_berechtigt`);
+        Requirement „Zugriff auf Stundenplan- und Raumdaten nur für Berechtigte".
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Fehler" }
     ZuVieleAnfragen:
       description: Ratenbegrenzung greift (API-N-010, API-N-015, API-N-017)
       headers:
@@ -1287,9 +1309,24 @@ components:
             (Capability `data-and-storage`). `null`, wenn die Quelle keinen Stand
             meldet.
 
+    OeffentlicheStammdaten:
+      type: object
+      description: Erfüllt API-F-230, ohne die Raumliste (ADR 0022).
+      required: [mensen, links, semestertermine]
+      properties:
+        mensen:
+          type: array
+          items: { $ref: "#/components/schemas/Mensa" }
+        links:
+          type: array
+          items: { $ref: "#/components/schemas/Link" }
+        semestertermine: { $ref: "#/components/schemas/Semestertermine" }
+        ticketBildausschnitt:
+          $ref: "#/components/schemas/Bildausschnitt"
+
     Stammdaten:
       type: object
-      description: Erfüllt API-F-230.
+      description: Vollständiger Bestand zur Pflege in der Verwaltung.
       required: [mensen, raeume, links, semestertermine]
       properties:
         mensen:

@@ -3,6 +3,7 @@ nummer: 0004
 titel: Identität und Anmeldung
 status: angenommen
 datum: 2026-08-25
+zuletzt_ergaenzt: 2026-12-22
 betrifft:
   - ../../openspec/specs/identity-and-moderation/spec.md
   - ../../openspec/specs/integrations/spec.md
@@ -18,6 +19,8 @@ betrifft:
 `platform/identity-and-moderation.md` beschreibt einen Zielkonflikt: Der Fachbereich wünscht eine niedrigschwellige Möglichkeit für Studierende, sich als Helfer einzutragen und Mensa-Gerichte zu bewerten, während Bewertungen ohne jede Identität nicht gegen Mehrfach- und Spam-Abgabe zu schützen sind. Mit der Einführung von E-Key (`features/e-key/spec.md`) kam eine dritte, andersartige Anforderung hinzu: Die semesterweise Bestätigung eines ausgeliehenen physischen Schlüssels braucht ein über Semestergrenzen hinweg wiedererkennbares Konto — ein reines gerätegebundenes Pseudonym (Option (c)/(d) aus der bisherigen Optionstabelle) kann bei GeräteWechsel oder Neuinstallation unbemerkt umgangen werden, was bei einem Sicherheits-Schlüssel schwerer wiegt als bei einer Mensa-Bewertung.
 
 ## Entscheidung
+
+**Eingeschränkt durch ADR 0022 (2026-12-22):** Stundenplan, Raumsuche und Prüfungstermine sind nicht mehr kontofrei. Der folgende Text gibt den Stand von 2026-08-25 wieder.
 
 Die App ist ohne Konto vollständig nutzbar für alle Lesefunktionen (Stundenplan, Mensaplan, News, Raumsuche, Wiki, Event-Kalender, Notenübersicht) sowie für die Helfer-Anmeldung (Name + ein Kontaktweg reichen weiterhin, kein Konto nötig). Ein Konto ist ausschließlich für zwei Funktionen erforderlich: das **Verfassen** einer Mensa-Bewertung (Lesen bleibt kontofrei) und die **E-Key-Verwaltung** (Verknüpfung, Status, semesterweise Bestätigung).
 

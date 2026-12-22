@@ -3,6 +3,7 @@ nummer: 0010
 titel: Authentik als Identitätsanbieter mit Federation zur FH
 status: angenommen
 datum: 2026-08-25
+zuletzt_ergaenzt: 2026-12-22
 betrifft:
   - ../../openspec/specs/identity-and-moderation/spec.md
   - ../../openspec/specs/integrations/spec.md
@@ -12,6 +13,7 @@ betrifft:
   - ../../openspec/specs/e-key/spec.md
   - ../../openspec/specs/admin/spec.md
   - 0004-identitaet-und-anmeldung.md
+  - 0022-fbws-daten-nur-nach-anmeldung.md
 ---
 
 # ADR 0010: Authentik als Identitätsanbieter mit Federation zur FH
@@ -29,6 +31,8 @@ Die App und die Admin-Oberfläche sprechen ausschließlich mit einer selbstbetri
 Die Anbindung an die Hochschule erfolgt **nicht** direkt aus der App, sondern als Upstream-Federation innerhalb von Authentik: Authentik meldet sich seinerseits per OAuth gegen den Microsoft-Mandanten der FH Dortmund an, wofür dort eine App-Registrierung beantragt wird. Für die App ist dieser Upstream unsichtbar — sie sieht in jedem Fall nur Authentik.
 
 Solange die App-Registrierung bei der FH nicht erteilt ist, betreibt Authentik eigene Konten mit E-Mail-Verifizierung als Anmeldeweg. Der Wechsel auf die Federation ist danach eine Konfigurationsänderung in Authentik und erfordert weder eine Änderung an der App noch am Backend noch an einer Anforderung dieses Spec-Bestands.
+
+**Ergänzung 2026-12-22:** Für Stundenplan- und Raumdaten genügt ein eigenes Konto nicht. Sie verlangen die Berechtigung „FB4-Angehörige", die eigene Konten nur im Einzelfall erhalten (ADR 0022).
 
 ## Alternativen mit Konsequenzen
 
@@ -50,7 +54,7 @@ Solange die App-Registrierung bei der FH nicht erteilt ist, betreibt Authentik e
 - Rollen (FSR-Redaktion, Moderation) werden als Authentik-Gruppen geführt und als Claim im Token übertragen; das Backend wertet sie aus, statt eine eigene Rollentabelle zu pflegen. Das löst IDENT-F-040 ohne zusätzliche Datenhaltung.
 - `platform/security-and-privacy.md` Abschnitt 3 erhält Authentik als verarbeitende Stelle im Verarbeitungsverzeichnis; bei aktiver Federation kommt der Microsoft-Mandant der FH als weiterer Empfänger hinzu.
 - Der Betrieb von Authentik fällt unter dieselben Betriebsanforderungen wie das Backend (API-N-070 Sicherungen, API-N-090 Überwachung).
-- Ein Ausfall von Authentik betrifft alle kontogebundenen Funktionen gleichzeitig. Lesefunktionen bleiben davon unberührt, da sie kontofrei sind (IDENT-F-012) — die Bereichsisolation aus NFR-N-080 bleibt damit gewahrt.
+- Ein Ausfall von Authentik betrifft alle kontogebundenen Funktionen gleichzeitig. Lesefunktionen bleiben davon unberührt, da sie kontofrei sind (IDENT-F-012) — die Bereichsisolation aus NFR-N-080 bleibt damit gewahrt. Seit ADR 0022 gilt das nicht mehr für Stundenplan- und Raumdaten: Neue Abrufe scheitern dann, der Bestand auf dem Gerät bleibt nutzbar.
 
 ## Offene Punkte
 
