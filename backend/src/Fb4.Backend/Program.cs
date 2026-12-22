@@ -104,6 +104,7 @@ app.UseStatusCodePages();
 app.UseExceptionHandler();
 
 app.UseAuthentication();
+app.UseBeispieldatenFuerTestkonto();
 app.UseAuthorization();
 app.UseRateLimiter();
 app.UseLeseCache();

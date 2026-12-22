@@ -220,6 +220,18 @@ Das System muss die Berechtigung „FB4-Angehörige" aus der Gruppenzugehörigke
 - **WHEN** ein Zugriffstoken nur eine Verwaltungsrolle trägt
 - **THEN** gilt die Person ebenfalls als berechtigt
 
+### Requirement: Testkonto der Store-Prüfung
+
+Das System muss Konten, die im Identitätsanbieter der Gruppe für die Store-Prüfung angehören, in der App wie berechtigte Konten behandeln, ihnen aber keine andere Berechtigung einräumen. Das gilt auch, wenn das Konto zusätzlich eine Gruppe der Studierenden oder der Verwaltung trägt. Herkunft: NEU, Change `store-testkonto`, 2026-12-22 (ADR 0022).
+
+#### Scenario: Anmeldung mit dem Testkonto
+- **WHEN** sich eine prüfende Person mit dem Testkonto anmeldet
+- **THEN** sind Stundenplan und Raumsuche in der App nutzbar
+
+#### Scenario: Testkonto mit weiterer Gruppe
+- **WHEN** das Testkonto versehentlich auch eine Verwaltungsgruppe trägt
+- **THEN** verweigert das Backend ihm die Verwaltung
+
 ## Zielkonflikt
 
 Der Fachbereich wünscht ausdrücklich eine „einfache Möglichkeit für Studierende, sich als Helfer einzutragen“ — jede Anmeldehürde arbeitet dagegen. Gleichzeitig sind Bewertungen ohne jede Identität nicht gegen Mehrfach- und Spam-Abgabe zu schützen, eine Helferliste ohne verlässliche Zuordnung ist für den FSR wertlos, und die E-Key-Verwaltung (Capability `e-key`) braucht ein über Semestergrenzen hinweg wiedererkennbares Konto für die semesterweise Bestätigung. Diese Capability löst den Konflikt nicht durch eine einheitliche Lösung, sondern durch Abstufung je Funktion (Abschnitt „Entscheidung“).

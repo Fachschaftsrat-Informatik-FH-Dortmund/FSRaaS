@@ -45,6 +45,8 @@ function groupList(claims: TokenClaims | null): string[] {
 /** ADMIN-F-020 / ADMIN-F-010 (App-Seite): welche Verwaltungsrollen trägt das Konto? */
 export function rolesFromClaims(claims: TokenClaims | null): AdminRole[] {
   const groups = new Set(groupList(claims));
+  // Das Testkonto der Store-Prüfung hat nie eine Verwaltungsrolle; das Backend sieht das genauso.
+  if (groups.has(config.authTestkontoGruppe)) return [];
   const roles: AdminRole[] = [];
   if (groups.has(config.authRedaktionGruppe)) roles.push('fsr-redaktion');
   if (groups.has(config.authModerationGruppe)) roles.push('moderation');
@@ -57,7 +59,12 @@ export function hasAnyAdminRole(claims: TokenClaims | null): boolean {
 
 /** Berechtigung „FB4-Angehörige" (ADR 0022); die Verwaltungsrollen schließen sie ein. */
 export function istFb4AngehoerigAusClaims(claims: TokenClaims | null): boolean {
-  return hasAnyAdminRole(claims) || groupList(claims).includes(config.authStudierendeGruppe);
+  const gruppen = groupList(claims);
+  return (
+    hasAnyAdminRole(claims) ||
+    gruppen.includes(config.authStudierendeGruppe) ||
+    gruppen.includes(config.authTestkontoGruppe)
+  );
 }
 
 export function displayNameFromClaims(claims: TokenClaims | null): string | undefined {

@@ -67,3 +67,15 @@ describe('Berechtigung „FB4-Angehörige" aus dem Identitätsanbieter', () => {
     expect(hasAnyAdminRole(decodeJwt(token({ groups: ['FB4-Studierende'] })))).toBe(false);
   });
 });
+
+describe('Testkonto der Store-Prüfung', () => {
+  const claims = (groups: string[]) => decodeJwt(token({ groups }));
+
+  it('Anmeldung mit dem Testkonto: Stundenplan und Raumsuche sind nutzbar', () => {
+    expect(istFb4AngehoerigAusClaims(claims(['Store-Pruefung']))).toBe(true);
+  });
+
+  it('Testkonto mit weiterer Gruppe: keine Verwaltungsrolle', () => {
+    expect(rolesFromClaims(claims(['Store-Pruefung', 'FSR-Redaktion', 'Moderation']))).toEqual([]);
+  });
+});

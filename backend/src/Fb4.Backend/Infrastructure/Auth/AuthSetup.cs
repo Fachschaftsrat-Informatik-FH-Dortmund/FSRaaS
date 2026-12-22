@@ -31,6 +31,12 @@ public static class AuthSetup
     /// </summary>
     public const string KontoPolicy = "konto";
 
+    /// <summary>
+    /// Rolle des Testkontos der Store-Prüfung. Bewusst keine Richtlinie: Sie öffnet
+    /// keinen Endpunkt, siehe <see cref="Beispieldaten"/>.
+    /// </summary>
+    public const string TestkontoRolle = "testkonto";
+
     public static IServiceCollection AddFb4Authentication(this IServiceCollection services, IConfiguration config)
     {
         var section = config.GetSection(AuthentikOptions.Section);
@@ -109,6 +115,14 @@ public static class AuthSetup
         if (principal?.Identity is not ClaimsIdentity identity) return;
 
         var groups = identity.FindAll(options.GroupsClaim).Select(c => c.Value).ToHashSet(StringComparer.Ordinal);
+
+        // Vor allen anderen Gruppen: Das Testkonto darf auch dann keine echten Daten
+        // erreichen, wenn es versehentlich eine weitere Gruppe trägt.
+        if (groups.Contains(options.TestkontoGruppe))
+        {
+            identity.AddClaim(new Claim(ClaimTypes.Role, TestkontoRolle));
+            return;
+        }
 
         if (groups.Contains(options.RedaktionGruppe) && !identity.HasClaim(ClaimTypes.Role, RedaktionPolicy))
             identity.AddClaim(new Claim(ClaimTypes.Role, RedaktionPolicy));
