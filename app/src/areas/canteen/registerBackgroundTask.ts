@@ -114,3 +114,10 @@ export async function lieblingsgerichtAbgleichRegistrieren(): Promise<void> {
     logError('mensa.registerBackgroundTask', error);
   }
 }
+
+/** Meldet den Weckruf ab (Teil von „Alle lokalen Daten löschen"). Wirft bei Fehler. */
+export async function lieblingsgerichtAbgleichAbmelden(): Promise<void> {
+  if (await TaskManager.isTaskRegisteredAsync(TASK)) {
+    await BackgroundFetch.unregisterTaskAsync(TASK);
+  }
+}

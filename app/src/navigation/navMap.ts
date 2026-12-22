@@ -27,6 +27,7 @@ export const navAreas: readonly NavArea[] = [
   { key: 'news', titleKey: 'nav.news', href: '/news', group: 'tab' },
   { key: 'rooms', titleKey: 'nav.rooms', href: '/rooms', group: 'tab' },
   { key: 'ticket', titleKey: 'more.ticket', href: '/more/ticket', group: 'more', moreGroup: 'studium' },
+  { key: 'links', titleKey: 'more.links', href: '/more/links', group: 'more', moreGroup: 'app' },
   { key: 'settings', titleKey: 'more.settings', href: '/more/settings', group: 'more', moreGroup: 'app' },
   { key: 'admin', titleKey: 'more.admin', href: '/more/admin', group: 'more', moreGroup: 'verwaltung' },
 ];

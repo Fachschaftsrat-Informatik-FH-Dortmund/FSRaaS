@@ -26,6 +26,13 @@ jest.mock('expo-system-ui', () => ({
   setBackgroundColorAsync: jest.fn(() => Promise.resolve()),
 }));
 
+// Version und Build-Nummer kommen aus dem installierten Build (natives Modul).
+jest.mock('expo-application', () => ({
+  __esModule: true,
+  nativeApplicationVersion: '0.2.0',
+  nativeBuildVersion: '4',
+}));
+
 // AccessibilityInfo: „Bewegung reduzieren" und „Transparenz reduzieren" standardmäßig aus, überschreibbar.
 jest.spyOn(require('react-native').AccessibilityInfo, 'isReduceMotionEnabled')
   .mockResolvedValue(false);
@@ -178,6 +185,7 @@ jest.mock('@notifee/react-native', () => ({
     requestPermission: jest.fn(() => Promise.resolve({ authorizationStatus: 1 })),
     getNotificationSettings: jest.fn(() => Promise.resolve({ authorizationStatus: 1 })),
     displayNotification: jest.fn(() => Promise.resolve('id')),
+    cancelAllNotifications: jest.fn(() => Promise.resolve()),
   },
   AndroidImportance: { DEFAULT: 3 },
   AuthorizationStatus: { DENIED: 0, AUTHORIZED: 1, PROVISIONAL: 2 },

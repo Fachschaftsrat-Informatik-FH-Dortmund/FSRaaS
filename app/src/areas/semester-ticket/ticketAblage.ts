@@ -5,6 +5,8 @@ import { File, Paths } from 'expo-file-system';
 import * as SecureStore from 'expo-secure-store';
 
 import { AppError, logError } from '@/errors/AppError';
+import { schreibenGesperrt } from '@/storage/loeschsperre';
+import { SECURE_SCHLUESSEL } from '@/storage/secureSchluessel';
 
 // Requirements „Lokale Speicherung des importierten Tickets" und „Verschlüsselte
 // Ablage des Tickets" (Capability `semester-ticket`, DATA-F-030/040).
@@ -19,7 +21,7 @@ import { AppError, logError } from '@/errors/AppError';
 // über die alte Datei. Scheitert das Schreiben (etwa bei vollem Speicher),
 // bleibt das bisherige Ticket unberührt.
 
-const SCHLUESSEL_ID = 'fb4.ticket.key';
+const SCHLUESSEL_ID = SECURE_SCHLUESSEL.ticket;
 const DATEINAME = 'ticket.bin';
 const DATEINAME_NEU = 'ticket.bin.neu';
 const FASSUNG = 1;
@@ -77,7 +79,7 @@ async function schluesselFuerSchreiben(): Promise<AESEncryptionKey> {
   const vorhanden = await vorhandenerSchluessel();
   if (vorhanden) return vorhanden;
   const neu = await AESEncryptionKey.generate(AESKeySize.AES256);
-  await SecureStore.setItemAsync(SCHLUESSEL_ID, await neu.encoded('base64'), SECURE_OPTIONEN);
+  await SecureStore.setItemAsync(SECURE_SCHLUESSEL.ticket, await neu.encoded('base64'), SECURE_OPTIONEN);
   return neu;
 }
 
@@ -92,6 +94,7 @@ export function ticketVorhanden(): boolean {
 
 /** Speichert ein Ticket verschlüsselt und ersetzt ein vorhandenes erst nach vollständigem Schreiben. */
 export async function ticketSpeichern(meta: TicketMeta, bild: Uint8Array): Promise<void> {
+  if (schreibenGesperrt()) throw logError('ticket.save', new Error('local data is being deleted'));
   const schluessel = await schluesselFuerSchreiben();
   const metaVersiegelt = await aesEncryptAsync(jsonAlsBase64(meta), schluessel);
   const bildVersiegelt = await aesEncryptAsync(bild, schluessel);
@@ -148,7 +151,7 @@ export async function ticketLaden(): Promise<GeladenesTicket | null> {
 
 /**
  * Requirement „Löschen des hinterlegten Tickets": entfernt Datei und Schlüssel.
- * Auch der Baustein für „Alle lokalen Daten löschen" (DATA-F-160, Schritt 10).
+ * Auch Teil von „Alle lokalen Daten löschen".
  */
 export async function ticketLoeschen(): Promise<void> {
   try {

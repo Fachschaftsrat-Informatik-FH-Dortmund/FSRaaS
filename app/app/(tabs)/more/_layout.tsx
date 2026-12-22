@@ -28,6 +28,8 @@ export default function MoreLayout() {
       />
       <Stack.Screen name="ticket" options={{ title: t('more.ticket') }} />
       <Stack.Screen name="settings" options={{ title: t('more.settings') }} />
+      <Stack.Screen name="bibliotheken" options={{ title: t('bibliotheken.titel') }} />
+      <Stack.Screen name="links" options={{ title: t('more.links') }} />
       {/* Verwaltung ist ein eigener verschachtelter Stack mit eigenen Kopfzeilen. */}
       <Stack.Screen name="admin" options={{ title: t('more.admin'), headerShown: false }} />
     </Stack>

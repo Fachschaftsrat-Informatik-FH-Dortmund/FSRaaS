@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import * as Application from 'expo-application';
 import { useTranslation } from 'react-i18next';
 
 import { useLanguage } from '@/i18n/LanguageProvider';
@@ -14,11 +15,14 @@ import { useHelligkeitEinstellung } from '@/areas/semester-ticket/helligkeitEins
 import { useAppearanceMode, useTheme, appearanceModes, type AppearanceMode } from '@/theme';
 import { RadioList, SegmentedControl } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
+import { DatenLoeschen } from '../ui/DatenLoeschen';
+import { Datenschutz } from '../ui/Datenschutz';
 
 // Einstellungen — Teilumfang von Roadmap-Schritt 2: Erscheinungsbild (SET-F-020),
 // Oberflächensprache (SET-F-100/110) und Startansicht (SET-F-160); mit Schritt 8
 // die Ticket-Helligkeit (SET-F-050). Alle wirken sofort, ohne separaten
-// Speichern-Schritt.
+// Speichern-Schritt. Darunter Datenschutz, Angaben zur App und „Alle lokalen
+// Daten löschen".
 export function SettingsScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -115,7 +119,32 @@ export function SettingsScreen() {
         </View>
       </View>
 
-      <Text style={[styles.hint, { color: colors.textMuted }]}>{t('settings.moreSoon')}</Text>
+      <View style={styles.group}>
+        <Text style={labelStyle}>{t('datenschutz.titel')}</Text>
+        <Datenschutz />
+      </View>
+
+      <View style={styles.group}>
+        <Text style={labelStyle}>{t('settings.appLabel')}</Text>
+        {/* Aus dem installierten Build, nie aus dem JavaScript-Paket. */}
+        <Text style={[styles.rowText, { color: colors.text }]}>
+          {t('settings.version', { version: Application.nativeApplicationVersion ?? t('settings.nichtVerfuegbar') })}
+        </Text>
+        <Text style={[styles.rowText, { color: colors.text }]}>
+          {t('settings.build', { build: Application.nativeBuildVersion ?? t('settings.nichtVerfuegbar') })}
+        </Text>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={t('bibliotheken.titel')}
+          onPress={() => router.push('/more/bibliotheken')}
+          style={rowStyle}
+        >
+          <Text style={[styles.rowText, { color: colors.text }]}>{t('bibliotheken.titel')}</Text>
+          <Text style={[styles.rowText, { color: colors.textMuted }]}>›</Text>
+        </Pressable>
+      </View>
+
+      <DatenLoeschen />
     </Screen>
   );
 }
@@ -125,7 +154,6 @@ const styles = StyleSheet.create({
   label: { fontSize: 13, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
   labelIos: { paddingLeft: 4 },
   card: { borderRadius: 16, paddingHorizontal: 14, overflow: 'hidden' },
-  hint: { fontSize: 13 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

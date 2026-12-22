@@ -7,7 +7,14 @@ type Inhalt = string | Uint8Array;
 export const __dateien = new Map<string, Inhalt>();
 export const __stoerung = { schreiben: false };
 
-export const Paths = { document: 'file:///dokumente', cache: 'file:///cache' };
+export const Paths = {
+  document: 'file:///dokumente',
+  cache: {
+    uri: 'file:///cache',
+    list: (): File[] =>
+      [...__dateien.keys()].filter((k) => k.startsWith('file:///cache/')).map((k) => new File(k)),
+  },
+};
 
 function pfad(teile: (string | { uri: string })[]): string {
   return teile.map((t) => (typeof t === 'string' ? t : t.uri)).join('/');

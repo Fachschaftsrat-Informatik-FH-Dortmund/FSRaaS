@@ -1,4 +1,8 @@
-import { Text } from 'react-native';
+/* eslint-disable @typescript-eslint/no-require-imports -- jest.mock-Fabriken laden die Testersatzmodule */
+import { Linking, Text } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { reloadAppAsync } from 'expo';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
 
 import i18n from '@/i18n';
@@ -6,10 +10,25 @@ import { LanguageProvider } from '@/i18n/LanguageProvider';
 import { readJson, clearAll } from '@/storage/kv';
 import { __resetPriceGroupForTest } from '@/areas/canteen/priceGroup';
 import { __resetTicketHelligkeitForTest } from '@/areas/semester-ticket/helligkeitEinstellung';
+import { useAuth } from '@/auth/AuthProvider';
+import { ConsentProvider } from '@/consent/ConsentProvider';
+import { writeConsent } from '@/consent/consentStore';
+import { privacyPolicy } from '@/consent/privacyPolicy';
+import { __hebeSchreibsperreAufFuerTest } from '@/storage/loeschsperre';
 import { ThemeProvider, useTheme } from '@/theme';
 import { SettingsScreen } from './SettingsScreen';
 
+jest.mock('expo', () => ({ ...jest.requireActual('expo'), reloadAppAsync: jest.fn(() => Promise.resolve()) }));
+jest.mock('expo-file-system', () => require('@/areas/semester-ticket/testing/fakeFileSystem'));
+jest.mock('expo-secure-store', () => require('@/areas/semester-ticket/testing/fakeSecureStore'));
+jest.mock('@/auth/AuthProvider', () => ({ useAuth: jest.fn() }));
+
+const signOut = jest.fn(() => Promise.resolve());
+
 beforeEach(async () => {
+  __hebeSchreibsperreAufFuerTest();
+  jest.clearAllMocks();
+  (useAuth as jest.Mock).mockReturnValue({ status: 'signed-out', signOut });
   await clearAll();
   __resetPriceGroupForTest();
   __resetTicketHelligkeitForTest();
@@ -27,12 +46,16 @@ function SchemeProbe() {
 
 function Harness() {
   return (
-    <ThemeProvider>
-      <LanguageProvider>
-        <SchemeProbe />
-        <SettingsScreen />
-      </LanguageProvider>
-    </ThemeProvider>
+    <QueryClientProvider client={new QueryClient()}>
+      <ThemeProvider>
+        <LanguageProvider>
+          <ConsentProvider>
+            <SchemeProbe />
+            <SettingsScreen />
+          </ConsentProvider>
+        </LanguageProvider>
+      </ThemeProvider>
+    </QueryClientProvider>
   );
 }
 
@@ -106,5 +129,93 @@ describe('Erhöhte Bildschirmhelligkeit in der Ticketansicht', () => {
 
     await waitFor(async () => expect(await readJson('ticketBrightness', true)).toBe(false));
     expect(screen.getByLabelText('Bildschirmhelligkeit in der Ticketansicht erhöhen').props.value).toBe(false);
+  });
+});
+
+describe('Version und Build-Nummer aus dem Build', () => {
+  it('zeigt die Werte des installierten Builds', () => {
+    render(<Harness />);
+    expect(screen.getByText('Version: 0.2.0')).toBeTruthy();
+    expect(screen.getByText('Build-Nummer: 4')).toBeTruthy();
+  });
+
+  it('sagt „nicht verfügbar", wenn kein installierter Build die Werte liefert', () => {
+    const application = jest.requireMock('expo-application');
+    const vorher = { ...application };
+    application.nativeApplicationVersion = null;
+    application.nativeBuildVersion = null;
+    try {
+      render(<Harness />);
+      expect(screen.getByText('Version: nicht verfügbar')).toBeTruthy();
+      expect(screen.getByText('Build-Nummer: nicht verfügbar')).toBeTruthy();
+    } finally {
+      Object.assign(application, vorher);
+    }
+  });
+});
+
+describe('Datenschutzerklärung und Einwilligungsstatus anzeigen', () => {
+  it('zeigt Zeitpunkt und Fassung der erteilten Einwilligung', async () => {
+    await writeConsent('accepted');
+    render(<Harness />);
+    expect(await screen.findByText(new RegExp(`^Einwilligung erteilt am .+, Fassung ${privacyPolicy.version}$`))).toBeTruthy();
+  });
+
+  it('sagt ohne Einwilligung, dass keine erteilt wurde, und verweist auf die Erklärung', async () => {
+    const oeffnen = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    render(<Harness />);
+    expect(screen.getByText('Du hast keine Einwilligung erteilt.')).toBeTruthy();
+
+    fireEvent.press(screen.getByRole('link', { name: 'Datenschutzerklärung öffnen' }));
+
+    expect(oeffnen).toHaveBeenCalledWith(privacyPolicy.url);
+    oeffnen.mockRestore();
+  });
+});
+
+describe('Alle lokalen Daten löschen', () => {
+  const ausloesen = () =>
+    fireEvent.press(screen.getByRole('button', { name: 'Alle lokalen Daten löschen' }));
+
+  it('nennt in der Rückfrage den Verlust und lässt beim Abbrechen alles stehen', async () => {
+    await writeConsent('accepted');
+    render(<Harness />);
+    ausloesen();
+    for (const teil of [/Stundenplan/, /• Semesterticket/, /angepinnte News/, /Anmeldung/]) {
+      expect(screen.getByText(new RegExp(`Auf diesem Gerät gehen verloren[\\s\\S]*${teil.source}`))).toBeTruthy();
+    }
+
+    fireEvent.press(screen.getByRole('button', { name: 'Abbrechen' }));
+
+    expect(await readJson('privacyPolicyConsent', null)).not.toBeNull();
+    expect(reloadAppAsync).not.toHaveBeenCalled();
+  });
+
+  it('löscht nach Bestätigung, meldet ab und startet neu', async () => {
+    (useAuth as jest.Mock).mockReturnValue({ status: 'signed-in', signOut });
+    await writeConsent('accepted');
+    render(<Harness />);
+    ausloesen();
+
+    fireEvent.press(screen.getByRole('button', { name: 'Alles löschen' }));
+
+    await waitFor(() => expect(reloadAppAsync).toHaveBeenCalled());
+    expect(signOut).toHaveBeenCalled();
+    expect(await AsyncStorage.getAllKeys()).toEqual([]);
+  });
+
+  it('nennt den gescheiterten Teil, startet nicht selbst neu und bietet Wiederholen an', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    (AsyncStorage.multiRemove as jest.Mock).mockRejectedValueOnce(new Error('voll'));
+    await writeConsent('accepted');
+    render(<Harness />);
+    ausloesen();
+
+    fireEvent.press(screen.getByRole('button', { name: 'Alles löschen' }));
+
+    expect(await screen.findByText(/Nicht alles wurde gelöscht[\s\S]*übrige[n]? App-Daten/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Erneut versuchen' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'App neu starten' })).toBeTruthy();
+    expect(reloadAppAsync).not.toHaveBeenCalled();
   });
 });

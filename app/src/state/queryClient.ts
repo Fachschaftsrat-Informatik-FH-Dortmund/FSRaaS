@@ -5,6 +5,7 @@ import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persi
 
 import { PERSIST_MAX_AGE } from '@/cache/ttl';
 import { AppError } from '@/errors/AppError';
+import { schreibenGesperrt } from '@/storage/loeschsperre';
 
 // Server-Zustandsschicht (ADR 0013): TanStack Query mit AsyncStorage-Persister
 // für den Neustart-Fall (ARCH-F-100) und NetInfo als Netzstatus-Quelle.
@@ -44,7 +45,15 @@ export function createQueryClient(): QueryClient {
 }
 
 export const queryPersister = createAsyncStoragePersister({
-  storage: AsyncStorage,
+  // Der Persister schreibt gedrosselt und damit auch nach dem Löschen noch;
+  // die Sperre hält das auf (storage/loeschsperre.ts).
+  storage: {
+    getItem: (key) => AsyncStorage.getItem(key),
+    setItem: async (key, value) => {
+      if (!schreibenGesperrt()) await AsyncStorage.setItem(key, value);
+    },
+    removeItem: (key) => AsyncStorage.removeItem(key),
+  },
   key: 'fb4:query-cache',
   throttleTime: 1_000,
 });

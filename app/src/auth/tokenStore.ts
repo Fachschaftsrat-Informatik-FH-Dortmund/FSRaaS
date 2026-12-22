@@ -8,10 +8,12 @@
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 
-import { logError } from '@/errors/AppError';
+import { logDatenhinweis, logError } from '@/errors/AppError';
+import { schreibenGesperrt } from '@/storage/loeschsperre';
+import { SECURE_SCHLUESSEL } from '@/storage/secureSchluessel';
 import type { StoredSession } from './session';
 
-const KEY = 'fb4.session';
+const KEY = SECURE_SCHLUESSEL.sitzung;
 const isWeb = Platform.OS === 'web';
 
 async function readRaw(): Promise<string | null> {
@@ -43,6 +45,10 @@ export async function loadSession(): Promise<StoredSession | null> {
 }
 
 export async function saveSession(session: StoredSession): Promise<void> {
+  if (schreibenGesperrt()) {
+    logDatenhinweis('tokenStore.write', 'während des Löschens verworfen', 1);
+    return;
+  }
   const raw = JSON.stringify(session);
   if (isWeb) {
     try {
@@ -53,7 +59,7 @@ export async function saveSession(session: StoredSession): Promise<void> {
     return;
   }
   try {
-    await SecureStore.setItemAsync(KEY, raw, {
+    await SecureStore.setItemAsync(SECURE_SCHLUESSEL.sitzung, raw, {
       keychainAccessible: SecureStore.WHEN_UNLOCKED,
     });
   } catch (error) {

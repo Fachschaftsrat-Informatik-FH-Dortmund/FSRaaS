@@ -27,7 +27,8 @@
     "groupStudium": "My studies",
     "groupFachschaft": "Student council",
     "groupApp": "App",
-    "groupVerwaltung": "Administration"
+    "groupVerwaltung": "Administration",
+    "links": "Links and downloads"
   },
   "areas": {
     "comingSoonTitle": "Coming soon",
@@ -107,9 +108,12 @@
     "startViewLast": "Last used",
     "priceGroupLabel": "Price group",
     "canteenSelection": "Choose canteens",
-    "moreSoon": "More settings will arrive together with the respective features.",
     "ticketLabel": "Semester ticket",
-    "ticketBrightness": "Increase screen brightness in the ticket view"
+    "ticketBrightness": "Increase screen brightness in the ticket view",
+    "appLabel": "About the app",
+    "version": "Version: {{version}}",
+    "build": "Build number: {{build}}",
+    "nichtVerfuegbar": "not available"
   },
   "ticket": {
     "leerTitel": "No ticket stored yet",
@@ -909,5 +913,44 @@
     "fehlgeschlagenHinweis": "Sending failed repeatedly. Retry or discard it.",
     "erneutVersuchen": "Retry",
     "verwerfen": "Discard"
+  },
+  "links": {
+    "leerTitel": "No links yet",
+    "leerHinweis": "The student council has not added anything yet. Check back later.",
+    "ohneGruppe": "Other",
+    "unsicher": "Not a secure address (https), will not be opened",
+    "oeffnenFehler": "Could not open “{{bezeichnung}}”.",
+    "ausgangsbestand": "Server unreachable, showing the bundled list."
+  },
+  "datenschutz": {
+    "titel": "Privacy",
+    "erteilt": "Consent given on {{zeitpunkt}}, version {{fassung}}",
+    "keine": "You have not given consent.",
+    "veraltet": "The privacy policy has changed since (version {{fassung}}).",
+    "oeffnenFehler": "Could not open the privacy policy."
+  },
+  "bibliotheken": {
+    "titel": "Open-source libraries",
+    "hinweis": "npm packages in use. Native libraries added only at build time are not listed.",
+    "ohneKennung": "No license stated",
+    "ohneText": "The package does not include a license text."
+  },
+  "datenLoeschen": {
+    "aktion": "Delete all local data",
+    "frage": "You will lose on this device:\n• timetable including your own entries and exams\n• semester ticket\n• settings\n• pinned news\n• privacy consent\n• sign-in\n• reports not yet sent\nData on the server is kept. This cannot be undone.",
+    "bestaetigen": "Delete everything",
+    "laeuft": "Deleting data …",
+    "fertig": "The data has been deleted. If the app does not restart, close it and open it again.",
+    "neustart": "Restart app",
+    "teilweise": "Not everything was deleted. Still present:\n{{bereiche}}",
+    "bereich": {
+      "ticket": "Semester ticket",
+      "zwischendateien": "Temporary files",
+      "anmeldung": "Sign-in",
+      "appDaten": "Timetable, settings and other app data",
+      "zwischenspeicher": "Cache",
+      "benachrichtigungen": "Notifications",
+      "hintergrundaufgabe": "Background check"
+    }
   }
 }

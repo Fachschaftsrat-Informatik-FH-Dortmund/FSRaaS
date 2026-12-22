@@ -27,7 +27,8 @@
     "groupStudium": "Mein Studium",
     "groupFachschaft": "Fachschaft",
     "groupApp": "App",
-    "groupVerwaltung": "Verwaltung"
+    "groupVerwaltung": "Verwaltung",
+    "links": "Links und Downloads"
   },
   "areas": {
     "comingSoonTitle": "Folgt in Kürze",
@@ -107,9 +108,12 @@
     "startViewLast": "Zuletzt genutzt",
     "priceGroupLabel": "Preisgruppe",
     "canteenSelection": "Mensen auswählen",
-    "moreSoon": "Weitere Einstellungen folgen mit den jeweiligen Funktionen.",
     "ticketLabel": "Semesterticket",
-    "ticketBrightness": "Bildschirmhelligkeit in der Ticketansicht erhöhen"
+    "ticketBrightness": "Bildschirmhelligkeit in der Ticketansicht erhöhen",
+    "appLabel": "Über die App",
+    "version": "Version: {{version}}",
+    "build": "Build-Nummer: {{build}}",
+    "nichtVerfuegbar": "nicht verfügbar"
   },
   "ticket": {
     "leerTitel": "Noch kein Ticket hinterlegt",
@@ -909,5 +913,44 @@
     "fehlgeschlagenHinweis": "Die Übertragung ist wiederholt gescheitert. Versuch es erneut oder verwirf den Vorgang.",
     "erneutVersuchen": "Erneut versuchen",
     "verwerfen": "Verwerfen"
+  },
+  "links": {
+    "leerTitel": "Noch keine Links",
+    "leerHinweis": "Der Fachschaftsrat hat noch nichts hinterlegt. Schau später noch einmal vorbei.",
+    "ohneGruppe": "Weitere",
+    "unsicher": "Keine sichere Adresse (https), wird nicht geöffnet",
+    "oeffnenFehler": "„{{bezeichnung}}“ ließ sich nicht öffnen.",
+    "ausgangsbestand": "Server nicht erreichbar, angezeigt wird der mitgelieferte Stand."
+  },
+  "datenschutz": {
+    "titel": "Datenschutz",
+    "erteilt": "Einwilligung erteilt am {{zeitpunkt}}, Fassung {{fassung}}",
+    "keine": "Du hast keine Einwilligung erteilt.",
+    "veraltet": "Die Datenschutzerklärung wurde seitdem geändert (Fassung {{fassung}}).",
+    "oeffnenFehler": "Die Datenschutzerklärung ließ sich nicht öffnen."
+  },
+  "bibliotheken": {
+    "titel": "Open-Source-Bibliotheken",
+    "hinweis": "Verwendete npm-Pakete. Native Bibliotheken, die erst beim Bauen hinzukommen, sind nicht aufgeführt.",
+    "ohneKennung": "Lizenz nicht angegeben",
+    "ohneText": "Das Paket enthält keinen Lizenztext."
+  },
+  "datenLoeschen": {
+    "aktion": "Alle lokalen Daten löschen",
+    "frage": "Auf diesem Gerät gehen verloren:\n• Stundenplan samt eigener Termine und Prüfungen\n• Semesterticket\n• Einstellungen\n• angepinnte News\n• Einwilligung zum Datenschutz\n• Anmeldung\n• noch nicht übertragene Meldungen\nDaten auf dem Server bleiben erhalten. Das lässt sich nicht rückgängig machen.",
+    "bestaetigen": "Alles löschen",
+    "laeuft": "Daten werden gelöscht …",
+    "fertig": "Die Daten sind gelöscht. Startet die App nicht neu, schließe sie und öffne sie erneut.",
+    "neustart": "App neu starten",
+    "teilweise": "Nicht alles wurde gelöscht. Noch vorhanden:\n{{bereiche}}",
+    "bereich": {
+      "ticket": "Semesterticket",
+      "zwischendateien": "Zwischendateien",
+      "anmeldung": "Anmeldung",
+      "appDaten": "Stundenplan, Einstellungen und übrige App-Daten",
+      "zwischenspeicher": "Zwischenspeicher",
+      "benachrichtigungen": "Benachrichtigungen",
+      "hintergrundaufgabe": "Hintergrundabgleich"
+    }
   }
 }
