@@ -378,7 +378,7 @@ Wenn das Backend eine Aktualisierung des Prüfungsbestands meldet und mindestens
 
 ### Requirement: Konflikthinweis bei überschneidenden Terminen
 
-Wenn sich zwei aktive Termine des persönlichen Plans zeitlich überschneiden, muss das System beide Termine mit einem sichtbaren Konflikthinweis darstellen, unabhängig davon, ob sie offiziell oder eigen sind. Hat die Nutzerin die Überschneidung nach der Anforderung zur bewussten Übernahme trotz Konflikt angenommen, darf das System keinen wiederkehrenden Konflikthinweis mehr erzeugen; das Terminpaar trägt dann allein die Kennzeichnung „angenommener Konflikt". Die Annahme gilt ausschließlich für dieses Paar: Überschneidet sich einer der beiden Termine mit einem dritten, für den keine Annahme vorliegt, muss das System dafür einen Konflikthinweis erzeugen. Ist mindestens einer der beiden Termine deaktiviert, entsteht kein Konflikthinweis. Herkunft: NEU, entschieden 2026-09-06, Bindung der Annahme an das Terminpaar entschieden 2026-09-07, Bezug vom Status „fest" auf den aktiven Zustand umgestellt 2026-09-08; vormals SCHED-F-230 und „Konflikthinweis bei festen Terminen". Ohne die Ausnahme für den angenommenen Konflikt entstünde eine Dauerwarnung für etwas, das die Nutzerin bewusst so will. Ohne die Bindung an das Paar entstünde die umgekehrte Fehlerart: Wird ein angenommener Gegenpart entfernt und ein anderer Termin tritt an dieselbe Stelle, bliebe die neue, nie angenommene Kollision stumm — ein stillschweigend verschluckter Befund, den die Capability `security-and-privacy` untersagt. Die Umstellung folgt dem Entfall des Status „fest"/„vorgemerkt": Wer sich zwei zeitgleiche Angebote offenhalten will, deaktiviert eines davon und bekommt damit dieselbe Ruhe, die zuvor die Vormerkung gab.
+Wenn sich zwei aktive Termine des persönlichen Plans zeitlich überschneiden, muss das System beide Termine mit einem sichtbaren Konflikthinweis darstellen, unabhängig davon, ob sie offiziell oder eigen sind. Hat die Nutzerin die Überschneidung nach der Anforderung zur bewussten Übernahme trotz Konflikt angenommen, darf das System keinen wiederkehrenden Konflikthinweis mehr erzeugen; das Terminpaar trägt dann allein die Kennzeichnung „Konflikt" nach dem Requirement „Bewusste Übernahme trotz Konflikt". Die Annahme gilt ausschließlich für dieses Paar: Überschneidet sich einer der beiden Termine mit einem dritten, für den keine Annahme vorliegt, muss das System dafür einen Konflikthinweis erzeugen. Ist mindestens einer der beiden Termine deaktiviert, entsteht kein Konflikthinweis. Herkunft: NEU, entschieden 2026-09-06, Bindung der Annahme an das Terminpaar entschieden 2026-09-07, Bezug vom Status „fest" auf den aktiven Zustand umgestellt 2026-09-08; Beschriftung der Kennzeichnung an das Requirement „Bewusste Übernahme trotz Konflikt" angeglichen 2026-12-22; vormals SCHED-F-230 und „Konflikthinweis bei festen Terminen". Ohne die Ausnahme für den angenommenen Konflikt entstünde eine Dauerwarnung für etwas, das die Nutzerin bewusst so will. Ohne die Bindung an das Paar entstünde die umgekehrte Fehlerart: Wird ein angenommener Gegenpart entfernt und ein anderer Termin tritt an dieselbe Stelle, bliebe die neue, nie angenommene Kollision stumm — ein stillschweigend verschluckter Befund, den die Capability `security-and-privacy` untersagt. Die Umstellung folgt dem Entfall des Status „fest"/„vorgemerkt": Wer sich zwei zeitgleiche Angebote offenhalten will, deaktiviert eines davon und bekommt damit dieselbe Ruhe, die zuvor die Vormerkung gab.
 
 #### Scenario: Zwei aktive Termine überschneiden sich
 - **WHEN** zwei aktive Termine zeitlich überschneidend sind
@@ -386,7 +386,7 @@ Wenn sich zwei aktive Termine des persönlichen Plans zeitlich überschneiden, m
 
 #### Scenario: Konflikt wurde bewusst angenommen
 - **WHEN** die Nutzerin die Überschneidung zweier aktiver Termine bewusst angenommen hat
-- **THEN** zeigt das System keinen Konflikthinweis mehr, sondern allein die Kennzeichnung „angenommener Konflikt"
+- **THEN** zeigt das System keinen Konflikthinweis mehr, sondern allein die Kennzeichnung „Konflikt"
 
 #### Scenario: Angenommener Gegenpart wird durch einen anderen Termin ersetzt
 - **WHEN** die Nutzerin eine Überschneidung zweier aktiver Termine angenommen hat, einen der beiden Termine entfernt und einen anderen aktiven Termin anlegt, der sich mit dem verbliebenen überschneidet
@@ -394,7 +394,7 @@ Wenn sich zwei aktive Termine des persönlichen Plans zeitlich überschneiden, m
 
 #### Scenario: Dritter Termin überschneidet sich zusätzlich
 - **WHEN** ein aktiver Termin eine angenommene Überschneidung mit einem zweiten und zusätzlich eine nicht angenommene mit einem dritten aktiven Termin hat
-- **THEN** zeigt das System für das angenommene Paar allein die Kennzeichnung „angenommener Konflikt" und für das dritte Paar einen Konflikthinweis
+- **THEN** zeigt das System für das angenommene Paar allein die Kennzeichnung „Konflikt" und für das dritte Paar einen Konflikthinweis
 
 #### Scenario: Einer der Termine ist deaktiviert
 - **WHEN** sich zwei Termine überschneiden und mindestens einer davon deaktiviert ist
@@ -1469,7 +1469,7 @@ Das System muss eine gesetzte Gruppenkennung verlangen, bevor der Planungsmodus 
 
 ### Requirement: Wiederkehrend oder einmalig bei eigenen Terminen
 
-Das System muss beim Anlegen eines eigenen Eintrags die Wahl ermöglichen, ob er wöchentlich wiederkehrt oder einmalig an einem bestimmten Datum stattfindet. Wird der Eintrag aus dem Planungsmodus heraus angelegt, ist er stets wöchentlich wiederkehrend und liegt auf dem dort gerade sichtbaren Wochentag; das System bietet in diesem Fall weder die Wahl der Wiederholung noch die des Wochentags an. Herkunft: Recherche: Rücksprache Studierender, 2026-09-04, Festlegung für den Planungsmodus ergänzt 2026-09-08 aus Issue #62; vormals SCHED-F-730. Der Planungsmodus stellt einen Wochenstundenplan zusammen; ein einmaliges Ereignis gehört dort nicht hin, und der Wochentag steht durch den sichtbaren Tag bereits fest. Die bisherige Umsetzung gab den Wochentag als Vorgabe mit, ließ das Auswahlfeld aber bedienbar — eine Änderung dort hätte den Termin aus dem gerade bearbeiteten Tag herausfallen lassen.
+Das System muss beim Anlegen eines eigenen Eintrags die Wahl ermöglichen, ob er wöchentlich wiederkehrt oder einmalig an einem bestimmten Datum stattfindet. Wird der Eintrag aus dem Planungsmodus heraus angelegt, ist er stets wöchentlich wiederkehrend und liegt auf dem dort gerade sichtbaren Wochentag; das System bietet in diesem Fall weder die Wahl der Wiederholung noch die des Wochentags an. Der Wochentag eines einmaligen eigenen Eintrags muss aus seinem Datum in der lokalen Zeitzone folgen; das System bietet für ihn keine Wahl des Wochentags an. Das gilt auch, wenn ein eigener Termin nachträglich über seinen Gültigkeitszeitraum auf genau einen Tag eingeschränkt wird, und für bereits gespeicherte widersprüchliche Einträge: Das Datum gewinnt, kein Eintrag wird verworfen. Offizielle Termine behalten ihren Wochentag. Herkunft: Recherche: Rücksprache Studierender, 2026-09-04, Festlegung für den Planungsmodus ergänzt 2026-09-08 aus Issue #62; vormals SCHED-F-730. Der Planungsmodus stellt einen Wochenstundenplan zusammen; ein einmaliges Ereignis gehört dort nicht hin, und der Wochentag steht durch den sichtbaren Tag bereits fest. Die bisherige Umsetzung gab den Wochentag als Vorgabe mit, ließ das Auswahlfeld aber bedienbar — eine Änderung dort hätte den Termin aus dem gerade bearbeiteten Tag herausfallen lassen. Entschieden 2026-12-22.
 
 #### Scenario: Wöchentlich wiederkehrender Eintrag
 - **WHEN** die Nutzerin einen eigenen Eintrag als wöchentlich wiederkehrend anlegt
@@ -1482,6 +1482,10 @@ Das System muss beim Anlegen eines eigenen Eintrags die Wahl ermöglichen, ob er
 #### Scenario: Eintrag aus dem Planungsmodus
 - **WHEN** die Nutzerin einen eigenen Termin aus dem Planungsmodus heraus anlegt
 - **THEN** bietet das System weder die Wahl der Wiederholung noch die des Wochentags an, und der Eintrag ist wöchentlich wiederkehrend auf dem dort sichtbaren Wochentag
+
+#### Scenario: Wochentag eines einmaligen Eintrags
+- **WHEN** die Nutzerin im Editor Montag gewählt hat, den Eintrag dann auf einmalig stellt und ein Datum wählt, das auf einen Mittwoch fällt
+- **THEN** blendet das System das Wochentagsfeld aus, speichert Mittwoch als Wochentag und zeigt den Eintrag am Mittwoch der Woche dieses Datums
 
 ### Requirement: Fehlerzustand bei nicht abrufbarem Bestand des Lehrangebots
 
@@ -2091,7 +2095,7 @@ Nutzt INT-001 (FBWS Studiengänge) für die Studiengangs-/Semesterauswahl, INT-0
 | Angezeigte Woche außerhalb der Vorlesungszeit | Woche als vorlesungsfrei gekennzeichnet, Plan nicht als regulär dargestellt; Rückweg zur laufenden Woche angeboten |
 | Wochentag ohne Termine, ohne aktive Gruppenfilterung | Tag als frei gekennzeichnet — abzugrenzen vom Fall der Gruppenfilterung, der diese als Grund nennt |
 | Zwei feste Termine überschneiden sich | Beide nebeneinander dargestellt, beide mit Konflikthinweis; kein Termin wird verschoben oder ausgeblendet |
-| Überschneidung wurde bewusst angenommen | Beide nebeneinander dargestellt, kein Konflikthinweis, stattdessen die Kennzeichnung „angenommener Konflikt" |
+| Überschneidung wurde bewusst angenommen | Beide nebeneinander dargestellt, kein Konflikthinweis, stattdessen die Kennzeichnung „Konflikt" |
 | Aktiver und deaktivierter Termin überschneiden sich | Beide nebeneinander dargestellt, kein Konflikthinweis |
 | Kursauswahl: Suche oder Filter ohne Treffer | Leerzustand mit Nennung des wirksamen Filters und einem Weg, ihn zurückzunehmen (UX-F-110) |
 | Gruppenkennung schließt keinen einzigen Termin ein | Rückmeldung „0 von N Terminen" unmittelbar bei der Eingabe, Eingabe wird nicht verworfen |
@@ -2135,7 +2139,7 @@ Diese Capability führt keine eigenen nicht-funktionalen Anforderungen mehr. Es 
 - Kalenderübertragung und Datei-Export stehen gleichrangig zur Wahl; bei verweigerter Berechtigung bricht der Vorgang nicht ab, sondern bietet den Weg in die Systemeinstellungen und den Datei-Export an.
 - Gruppenfremde Termine sind standardmäßig sichtbar und als solche erkennbar; der Schalter blendet sie aus und wieder ein.
 - Der Schalter „Alle anzeigen" schaltet sämtliche Filter zugleich ab und zeigt alle Termine des Plans; nach dem Zurücknehmen wirken die vorherigen Filtereinstellungen unverändert weiter.
-- Ein bewusst angenommener Konflikt erzeugt keinen wiederkehrenden Warnhinweis mehr, sondern trägt allein die Kennzeichnung „angenommener Konflikt".
+- Ein bewusst angenommener Konflikt erzeugt keinen wiederkehrenden Warnhinweis mehr, sondern trägt allein die Kennzeichnung „Konflikt".
 - Beim Anlegen des offiziellen Stundenplans lässt sich auswählen, welche Termine übernommen werden.
 - Eine Nutzerin kann für eine Pflichtveranstaltung den Termin einer anderen Gruppe einsehen und anstelle des eigenen Gruppentermins übernehmen, weiterhin als offizieller Termin erkennbar.
 - Für ein gewähltes Wahlpflichtmodul mit mehreren parallelen Terminen zeigt das System korrekt an, welche Termine konfliktfrei sind und welche nicht.

@@ -1,15 +1,19 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@/theme';
-import { AppButton } from '@/ui/primitives';
+import { AppButton, MessageView } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 import { AsyncStates } from '@/ui/state/AsyncStates';
-import { useAngepinnt, ordnen } from '../angepinnt';
+import { useAngepinnt } from '../angepinnt';
 import { useMeldungen, type Meldung } from '../api';
+import { Einschraenkungen } from '../ui/Einschraenkungen';
 import { MeldungKarte, ZurueckgezogeneKarte } from '../ui/MeldungBausteine';
+import { useEinschraenkung, type Einschraenkung } from '../ui/useEinschraenkung';
+
+const KEINE_MELDUNGEN: Meldung[] = [];
 
 // News-Tab (Capability `news`, Change `news-redaktion`): Meldungen absteigend
 // chronologisch mit Klassifizierung, angepinnte dauerhaft oben, Nachladen
@@ -22,6 +26,8 @@ export function NewsScreen() {
   const router = useRouter();
   const query = useMeldungen();
   const { pins, istAngepinnt, umschalten, loesen, abgleichen } = useAngepinnt();
+  // Hier gehalten, damit die Einschränkung Zustandswechsel der Abfrage übersteht.
+  const stand = useEinschraenkung(query.data?.meldungen ?? KEINE_MELDUNGEN, pins);
 
   // Kopien angepinnter Meldungen auffrischen und Rückzüge kennzeichnen (design.md D4).
   useEffect(() => {
@@ -44,10 +50,9 @@ export function NewsScreen() {
           <AppButton label={t('common.refresh')} variant="secondary" onPress={() => void query.refetch()} />
         }
       >
-        {(bestand) => (
+        {() => (
           <Liste
-            meldungen={bestand.meldungen}
-            pins={pins}
+            stand={stand}
             istAngepinnt={istAngepinnt}
             onPin={umschalten}
             onLoesen={loesen}
@@ -75,8 +80,7 @@ interface Nachladen {
 }
 
 function Liste({
-  meldungen,
-  pins,
+  stand,
   istAngepinnt,
   onPin,
   onLoesen,
@@ -85,8 +89,7 @@ function Liste({
   onAktualisieren,
   nachladen,
 }: {
-  meldungen: Meldung[];
-  pins: ReturnType<typeof useAngepinnt>['pins'];
+  stand: Einschraenkung;
   istAngepinnt: (id: string) => boolean;
   onPin: (m: Meldung) => void;
   onLoesen: (id: string) => void;
@@ -97,7 +100,9 @@ function Liste({
 }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const { angepinnt, uebrige } = useMemo(() => ordnen(meldungen, pins), [meldungen, pins]);
+  const { angepinnt, uebrige, aktiv } = stand;
+  // „Keine Treffer" ist ein anderer Zustand als der leere Bestand.
+  const ohneTreffer = aktiv && !stand.laeuft && angepinnt.length === 0 && uebrige.length === 0;
 
   const kopf =
     angepinnt.length > 0 ? (
@@ -127,29 +132,47 @@ function Liste({
     ) : null;
 
   return (
-    <FlatList
-      testID="meldungsliste"
-      data={uebrige}
-      keyExtractor={(m) => m.id}
-      contentContainerStyle={styles.liste}
-      ListHeaderComponent={kopf}
-      renderItem={({ item }) => (
-        <MeldungKarte
-          meldung={item}
-          angepinnt={istAngepinnt(item.id)}
-          onOeffnen={() => onOeffnen(item)}
-          onPin={() => onPin(item)}
-        />
-      )}
-      ItemSeparatorComponent={Abstand}
-      refreshControl={<RefreshControl refreshing={aktualisiertGerade} onRefresh={onAktualisieren} />}
-      // Requirement „Nachladen älterer Meldungen": beim Blättern ans Ende.
-      onEndReached={() => {
-        if (nachladen.hatMehr && !nachladen.laedt && !nachladen.fehler) nachladen.laden();
-      }}
-      onEndReachedThreshold={0.5}
-      ListFooterComponent={<Fuss {...nachladen} />}
-    />
+    <View style={styles.inhalt}>
+      <Einschraenkungen stand={stand} hatMehr={nachladen.hatMehr} />
+      <FlatList
+        testID="meldungsliste"
+        data={uebrige}
+        keyExtractor={(m) => m.id}
+        contentContainerStyle={styles.liste}
+        ListHeaderComponent={kopf}
+        keyboardShouldPersistTaps="handled"
+        ListEmptyComponent={
+          ohneTreffer ? (
+            <MessageView
+              symbol="—"
+              title={t(stand.abgebrochen ? 'news.suche.keineTrefferAbbruch' : 'news.suche.keineTreffer')}
+              body={t(nachladen.hatMehr ? 'news.suche.keineTrefferNachladen' : 'news.suche.keineTrefferHinweis')}
+              action={
+                <AppButton label={t('news.einschraenkung.zuruecksetzen')} onPress={stand.zuruecksetzen} />
+              }
+            />
+          ) : null
+        }
+        renderItem={({ item }) => (
+          <MeldungKarte
+            meldung={item}
+            angepinnt={istAngepinnt(item.id)}
+            onOeffnen={() => onOeffnen(item)}
+            onPin={() => onPin(item)}
+          />
+        )}
+        ItemSeparatorComponent={Abstand}
+        refreshControl={<RefreshControl refreshing={aktualisiertGerade} onRefresh={onAktualisieren} />}
+        // Requirement „Nachladen älterer Meldungen": beim Blättern ans Ende.
+        // Bei Einschränkung nur über den Knopf: Eine kurze gefilterte Liste stünde
+        // sonst ständig am Ende und löste eine Abrufschleife aus.
+        onEndReached={() => {
+          if (!aktiv && nachladen.hatMehr && !nachladen.laedt && !nachladen.fehler) nachladen.laden();
+        }}
+        onEndReachedThreshold={0.5}
+        ListFooterComponent={<Fuss {...nachladen} />}
+      />
+    </View>
   );
 }
 
@@ -198,6 +221,7 @@ function FehlerHinweis({ text, onRetry }: { text: string; onRetry: () => void })
 }
 
 const styles = StyleSheet.create({
+  inhalt: { flex: 1, gap: 8 },
   liste: { paddingBottom: 24 },
   abschnitt: { gap: 8, marginBottom: 8 },
   abschnittTitel: { fontSize: 13, fontWeight: '600', textTransform: 'uppercase', marginTop: 4 },
