@@ -72,7 +72,7 @@ describe('Status der Offline-Warteschlange einsehbar', () => {
     await act(async () => {
       onlineManager.setOnline(true);
     });
-    await waitFor(() => expect(screen.queryByText('Noch nicht übertragen')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Noch nicht übertragen') === null).toBe(true));
   });
 });
 
@@ -103,6 +103,6 @@ describe('Manuelle Entscheidung bei dauerhaft fehlgeschlagenem Schreibvorgang', 
       reiheEin(client, vorgang, { text: 'C' });
     });
     fireEvent.press(await screen.findByRole('button', { name: 'Verwerfen' }));
-    await waitFor(() => expect(screen.queryByText('Noch nicht übertragen')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Noch nicht übertragen') === null).toBe(true));
   });
 });
