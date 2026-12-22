@@ -52,8 +52,6 @@ public sealed class BesetztMeldungUmgebung : IDisposable
         db.RaumplanStand.Add(new RaumplanStand
         {
             AbgerufenAm = Start.AddMinutes(-30),
-            LetzterVersuchAm = Start.AddMinutes(-30),
-            LetzterVersuchErfolgreich = true,
         });
         db.RaumplanRaeume.AddRange(new RaumplanRaum { RoomId = "A.E.01" }, new RaumplanRaum { RoomId = "B.1.01" });
         db.SaveChanges();

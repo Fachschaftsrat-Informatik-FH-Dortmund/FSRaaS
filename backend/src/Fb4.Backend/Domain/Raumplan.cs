@@ -1,10 +1,9 @@
 namespace Fb4.Backend.Domain;
 
 /// <summary>
-/// Ein zwischengespeicherter Einzeltermin aus INT-009 (<c>Room/*/AllEvents</c>),
-/// je aufgelöstem Raum ein Eintrag. Ein Termin mit Pseudo-Raumkennung <c>*</c>,
-/// dessen Name mehrere Räume nennt, ergibt mehrere Einträge. <c>description</c>
-/// wird bewusst nicht übernommen: Es kann Klarnamen tragen (INT-009).
+/// Ein zwischengespeicherter Einzeltermin aus INT-009, je aufgelöstem Raum ein
+/// Eintrag. Ein Termin mit Pseudo-Raumkennung <c>*</c>, dessen Name mehrere Räume
+/// nennt, ergibt mehrere Einträge.
 /// </summary>
 public class RaumplanTerminEintrag
 {
@@ -13,25 +12,19 @@ public class RaumplanTerminEintrag
     /// <summary>Aufgelöster Raum; <c>*</c>, wenn auch das Namensfeld keinen nennt.</summary>
     public string RoomId { get; set; } = "";
 
-    /// <summary>Raumkennung, wie die Quelle sie liefert (ggf. <c>*</c>).</summary>
-    public string RoomIdQuelle { get; set; } = "";
-
-    public string? QuellId { get; set; }
     public string Name { get; set; } = "";
-    public string EventType { get; set; } = "";
     public DateTimeOffset Beginn { get; set; }
     public DateTimeOffset Ende { get; set; }
     public string Weekday { get; set; } = "";
 
-    /// <summary>HHmm, linksseitig auf vier Stellen aufgefüllt.</summary>
+    /// <summary>HHmm in Ortszeit, vierstellig.</summary>
     public string TimeBegin { get; set; } = "";
 
-    /// <summary>HHmm, linksseitig auf vier Stellen aufgefüllt.</summary>
+    /// <summary>HHmm in Ortszeit, vierstellig.</summary>
     public string TimeEnd { get; set; } = "";
 
     public string? StudentSet { get; set; }
-    public string? CourseOfStudy { get; set; }
-    public string? LecturerId { get; set; }
+    public string? Lehrende { get; set; }
     public string? Note { get; set; }
 }
 
@@ -51,14 +44,8 @@ public class RaumplanStand
 
     public int Id { get; set; } = EinzigeId;
 
-    /// <summary>Zeitpunkt des letzten erfolgreichen Abrufs — das Alter des Bestands.</summary>
+    /// <summary>Abrufzeitpunkt der letzten angenommenen Lieferung — das Alter des Bestands.</summary>
     public DateTimeOffset? AbgerufenAm { get; set; }
-
-    public DateTimeOffset? Von { get; set; }
-    public DateTimeOffset? Bis { get; set; }
-
-    public DateTimeOffset? LetzterVersuchAm { get; set; }
-    public bool LetzterVersuchErfolgreich { get; set; }
 }
 
 /// <summary>
@@ -93,15 +80,9 @@ public class PruefungsbestandStand
 
     public int Id { get; set; } = EinzigeId;
 
-    /// <summary>Zeitpunkt des letzten erfolgreichen Abrufs — das Alter des Bestands.</summary>
+    /// <summary>Abrufzeitpunkt der letzten angenommenen Lieferung — das Alter des Bestands.</summary>
     public DateTimeOffset? AbgerufenAm { get; set; }
 
     /// <summary>Zeitpunkt, zu dem der abgeleitete Bestand zuletzt vom vorigen abwich.</summary>
     public DateTimeOffset? GeaendertAm { get; set; }
-
-    public DateTimeOffset? Von { get; set; }
-    public DateTimeOffset? Bis { get; set; }
-
-    public DateTimeOffset? LetzterVersuchAm { get; set; }
-    public bool LetzterVersuchErfolgreich { get; set; }
 }

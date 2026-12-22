@@ -6,7 +6,7 @@ namespace Fb4.Backend.Endpoints;
 
 /// <summary>
 /// Auslieferung der ferngepflegten Stammdaten an die App (API-F-230): kontofrei,
-/// Raumliste, Laufwege und Studiengänge nur für Berechtigte (ADR 0022). Die App
+/// Raumliste und Laufwege nur für Berechtigte (ADR 0022). Die App
 /// hält das Ergebnis lokal vor und fällt bei Nichterreichbarkeit auf den im
 /// Anwendungspaket mitgelieferten Ausgangsbestand zurück (API-F-235).
 /// </summary>
@@ -45,14 +45,6 @@ public static class PublicEndpoints
             var (wege, _) = await store.LaufwegeAsync(ct);
             return Results.Ok(wege);
         }).FuerBerechtigteLesen().WithTags("raum");
-
-        // API-F-240: Rückfallliste der Studiengänge; im Regelfall spricht die App
-        // INT-001 unmittelbar an (ARCH-F-020).
-        app.MapGet("/stundenplan/studiengaenge", async (Fb4DbContext db, CancellationToken ct) =>
-        {
-            var liste = await db.StudiengangRueckfall.AsNoTracking().OrderBy(s => s.Kurzname).ToListAsync(ct);
-            return Results.Ok(liste.Select(s => s.ToDto()).ToList());
-        }).FuerBerechtigteLesen().WithTags("stundenplan");
 
         return app;
     }

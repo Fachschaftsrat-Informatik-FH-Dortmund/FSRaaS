@@ -16,7 +16,8 @@ public class Fb4DbContext(DbContextOptions<Fb4DbContext> options) : DbContext(op
     public DbSet<RaumEintrag> Raeume => Set<RaumEintrag>();
     public DbSet<LinkEintrag> Links => Set<LinkEintrag>();
     public DbSet<SemesterKalender> SemesterKalender => Set<SemesterKalender>();
-    public DbSet<StudiengangRueckfall> StudiengangRueckfall => Set<StudiengangRueckfall>();
+    public DbSet<StundenplanStudiengang> StundenplanStudiengaenge => Set<StundenplanStudiengang>();
+    public DbSet<StundenplanStand> StundenplanStand => Set<StundenplanStand>();
     public DbSet<LaufwegEintrag> Laufwege => Set<LaufwegEintrag>();
     public DbSet<SammlungsRevision> Revisionen => Set<SammlungsRevision>();
     public DbSet<Verwaltungsprotokoll> Verwaltungsprotokolle => Set<Verwaltungsprotokoll>();
@@ -41,7 +42,6 @@ public class Fb4DbContext(DbContextOptions<Fb4DbContext> options) : DbContext(op
         });
         b.Entity<LinkEintrag>().HasKey(x => x.Id);
         b.Entity<SemesterKalender>().HasKey(x => x.Id);
-        b.Entity<StudiengangRueckfall>().HasKey(x => x.Kurzname);
         b.Entity<LaufwegEintrag>().HasKey(x => x.Id);
         b.Entity<SammlungsRevision>(e =>
         {
@@ -58,7 +58,21 @@ public class Fb4DbContext(DbContextOptions<Fb4DbContext> options) : DbContext(op
             e.HasIndex(x => x.ZeitpunktUtc);
         });
 
-        // Raumplan-Zwischenspeicher (INT-009): wird je Abruf vollständig ersetzt.
+        // Stundenplan (INT-001, INT-002): wird je Lieferung vollständig ersetzt.
+        b.Entity<StundenplanStudiengang>(e =>
+        {
+            e.ToTable("StundenplanStudiengaenge");
+            e.HasKey(x => x.Kurzname);
+            e.Property(x => x.Termine).HasColumnType("jsonb");
+        });
+        b.Entity<StundenplanStand>(e =>
+        {
+            e.ToTable("StundenplanStand");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+        });
+
+        // Raumplan-Zwischenspeicher (INT-009): wird je Lieferung vollständig ersetzt.
         b.Entity<RaumplanTerminEintrag>(e =>
         {
             e.ToTable("RaumplanTermine");
@@ -95,7 +109,7 @@ public class Fb4DbContext(DbContextOptions<Fb4DbContext> options) : DbContext(op
             e.HasIndex(x => new { x.Zustand, x.VeroeffentlichtAm });
         });
 
-        // Prüfungsbestand, aus dem Raumplan abgeleitet: wird je Abruf vollständig ersetzt.
+        // Prüfungsbestand, aus dem Raumplan abgeleitet: wird je Lieferung vollständig ersetzt.
         b.Entity<PruefungsterminEintrag>(e =>
         {
             e.ToTable("Pruefungstermine");

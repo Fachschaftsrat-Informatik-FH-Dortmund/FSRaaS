@@ -35,15 +35,4 @@ public class StammdatenEndpointTests(TestAppFactory factory) : IClassFixture<Tes
         Assert.Equal(mensen!.OrderBy(m => m.Reihenfolge).Select(m => m.Id), mensen.Select(m => m.Id));
     }
 
-    [Fact]
-    public async Task API_F_240_Studiengang_Rueckfallliste_ist_abrufbar()
-    {
-        var client = factory.CreateClientBerechtigt();
-
-        var response = await client.GetAsync("/v1/stundenplan/studiengaenge");
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var liste = await response.Content.ReadFromJsonAsync<List<Studiengang>>();
-        Assert.NotNull(liste);
-    }
 }

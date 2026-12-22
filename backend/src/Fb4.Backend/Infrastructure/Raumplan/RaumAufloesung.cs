@@ -34,7 +34,4 @@ public static partial class RaumAufloesung
         return ausName.Count > 0 ? ausName : [Pseudoraum];
     }
 
-    /// <summary>Auffüllregel aus INT-002: <c>800</c> wird <c>0800</c>.</summary>
-    public static string Uhrzeit(string? hhmm) =>
-        string.IsNullOrWhiteSpace(hhmm) ? "" : hhmm.Trim().PadLeft(4, '0');
 }

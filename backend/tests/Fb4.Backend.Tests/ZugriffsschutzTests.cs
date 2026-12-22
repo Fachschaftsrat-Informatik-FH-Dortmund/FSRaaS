@@ -4,6 +4,7 @@ using System.Text.Json;
 using Fb4.Backend.Contract.Generated;
 using Fb4.Backend.Domain;
 using Fb4.Backend.Infrastructure;
+using Fb4.Backend.Infrastructure.Annahme;
 using Fb4.Backend.Infrastructure.Auth;
 using Fb4.Backend.Tests.Infrastruktur;
 using Microsoft.AspNetCore.Authorization;
@@ -34,7 +35,8 @@ public class ZugriffAufStundenplanUndRaumdatenNurFuerBerechtigte(TestAppFactory 
         ("GET", "/v1/raeume/uebersicht", "/v1/raeume/uebersicht", HttpStatusCode.ServiceUnavailable, "raumplan_nicht_verfuegbar"),
         ("GET", "/v1/raeume/{roomId}/belegung", "/v1/raeume/A.E.01/belegung", HttpStatusCode.ServiceUnavailable, "raumplan_nicht_verfuegbar"),
         ("GET", "/v1/raumplan/termine", "/v1/raumplan/termine", HttpStatusCode.ServiceUnavailable, "raumplan_nicht_verfuegbar"),
-        ("GET", "/v1/stundenplan/studiengaenge", "/v1/stundenplan/studiengaenge", HttpStatusCode.OK, null),
+        ("GET", "/v1/stundenplan/studiengaenge", "/v1/stundenplan/studiengaenge", HttpStatusCode.ServiceUnavailable, "stundenplan_nicht_verfuegbar"),
+        ("GET", "/v1/stundenplan/studiengaenge/{kurzname}/termine", "/v1/stundenplan/studiengaenge/INPBPI/termine", HttpStatusCode.ServiceUnavailable, "stundenplan_nicht_verfuegbar"),
         ("GET", "/v1/stundenplan/pruefungsplan", "/v1/stundenplan/pruefungsplan", HttpStatusCode.ServiceUnavailable, "pruefungsbestand_nicht_verfuegbar"),
         ("GET", "/v1/stundenplan/pruefungsplan/stand", "/v1/stundenplan/pruefungsplan/stand", HttpStatusCode.OK, null),
         ("POST", "/v1/raeume/{roomId}/besetzt-meldungen", Meldung, HttpStatusCode.ServiceUnavailable, "raumplan_nicht_verfuegbar"),
@@ -101,6 +103,28 @@ public class ZugriffAufStundenplanUndRaumdatenNurFuerBerechtigte(TestAppFactory 
         if (code is not null) Assert.Contains(code, await antwort.Content.ReadAsStringAsync());
     }
 
+    [Theory]
+    [MemberData(nameof(Anfragen))]
+    public async Task Der_Schluessel_des_Abrufdienstes_oeffnet_keinen_Endpunkt(string methode, string pfad)
+    {
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add(AnnahmeSchluessel.Kopf, Lieferungen.Schluessel);
+
+        await Abgewiesen(await Senden(client, methode, pfad), HttpStatusCode.Unauthorized, "unauthenticated");
+    }
+
+    [Theory]
+    [InlineData("/v1/verwaltung/stammdaten")]
+    [InlineData("/v1/verwaltung/rollen")]
+    [InlineData("/v1/verwaltung/laufwege")]
+    public async Task Der_Schluessel_des_Abrufdienstes_oeffnet_keine_Verwaltung(string pfad)
+    {
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add(AnnahmeSchluessel.Kopf, Lieferungen.Schluessel);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(pfad)).StatusCode);
+    }
+
     [Fact]
     public async Task Verwaltungs_Endpunkte_behalten_ihren_Code()
     {
@@ -164,6 +188,13 @@ public class ZugriffAufStundenplanUndRaumdatenNurFuerBerechtigte(TestAppFactory 
                 "GET /v1/stammdaten",
             ],
             endpunkte.Where(e => e.Anonym).Select(e => e.Name).Order(StringComparer.Ordinal));
+
+        // Die Annahme verlangt allein den Schlüssel des Abrufdienstes, und dieser
+        // öffnet sonst nichts.
+        Assert.Equal(
+            ["PUT /v1/annahme/raumplan", "PUT /v1/annahme/stundenplan"],
+            endpunkte.Where(e => e.Richtlinien.Contains(AnnahmeSchluessel.Schema))
+                .Select(e => e.Name).Order(StringComparer.Ordinal));
 
         // Bloß angemeldet zu sein genügt nirgends: jede Richtlinie ist benannt.
         Assert.All(endpunkte.Where(e => !e.Anonym), e => Assert.All(e.Richtlinien, r => Assert.NotNull(r)));

@@ -1189,6 +1189,11 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Fehler" }
+        "413":
+          description: Lieferung größer als 10 MB (`lieferung_zu_gross`)
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Fehler" }
         "422":
           description: |
             Lieferung unplausibel (`lieferung_unplausibel`); der bisherige Bestand bleibt.
@@ -1220,6 +1225,11 @@ paths:
         "400": { $ref: "#/components/responses/Fehler" }
         "401":
           description: Schlüssel fehlt oder ist falsch (`schluessel_ungueltig`)
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Fehler" }
+        "413":
+          description: Lieferung größer als 10 MB (`lieferung_zu_gross`)
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Fehler" }
@@ -1730,7 +1740,9 @@ components:
         art:
           type: string
           enum: [lehrveranstaltung, pruefung, sonstiges]
-          description: Beide Arten machen den Raum belegt (RAUM-F-030).
+          description: |
+            Alle Arten machen den Raum belegt (RAUM-F-030). Abgeleitet: `pruefung` am
+            Namen, `lehrveranstaltung` an einer genannten Gruppe, sonst `sonstiges`.
         note:
           type: [string, "null"]
           description: Freitext aus INT-009, sofern gesetzt (RAUM-F-220).

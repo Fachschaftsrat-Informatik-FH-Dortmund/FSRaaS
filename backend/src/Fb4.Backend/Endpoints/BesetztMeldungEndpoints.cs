@@ -34,7 +34,7 @@ public static class BesetztMeldungEndpoints
 
             // Ohne Raumplan-Bestand lässt sich die Kennung nicht prüfen: 503 wie
             // bei den Lese-Endpunkten, die Warteschlange der App wiederholt.
-            await RaumplanEndpoints.StandAlterAsync(db, ct);
+            await RaumplanEndpoints.StandAlterAsync(db, zeit, ct);
             await RaumplanEndpoints.PruefeRaumBekanntAsync(db, roomId, ct);
 
             var vorhanden = await db.BesetztMeldungen.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id, ct);
@@ -43,7 +43,8 @@ public static class BesetztMeldungEndpoints
             var jetzt = zeit.GetUtcNow();
             // Maßgeblich ist die Auslösung auf dem Gerät; eine vorgehende Geräteuhr
             // kann die Meldung nicht über den Eingang hinaus verlängern.
-            var gemeldetAm = eingabe.GemeldetAm > jetzt ? jetzt : eingabe.GemeldetAm;
+            // In UTC: PostgreSQL nimmt für timestamptz nichts anderes.
+            var gemeldetAm = eingabe.GemeldetAm > jetzt ? jetzt : eingabe.GemeldetAm.ToUniversalTime();
             var meldung = new BesetztMeldung { Id = id, RoomId = roomId, GemeldetAm = gemeldetAm };
 
             // Beim Eingang schon abgelaufen (lange in der Offline-Warteschlange):

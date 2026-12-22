@@ -25,6 +25,12 @@ public static class Ratenbegrenzung
     public const int StandardAnzahl = 30;
     public const int StandardFensterSekunden = 600;
 
+    /// <summary>
+    /// Annahme des Abrufdienstes: Grenzwerte wie beim kontofreien Schreiben, aber
+    /// eigener Zähler, damit Meldungen aus demselben Netz ihn nicht aufbrauchen.
+    /// </summary>
+    public const string Annahme = "annahme";
+
     public const string KontofreiLesen = "kontofrei-lesen";
     public const string AbschnittLesen = "Ratenbegrenzung:KontofreiLesen";
 
@@ -39,6 +45,7 @@ public static class Ratenbegrenzung
             o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             o.AddPolicy(KontofreiSchreiben, http => Partition(http, config, KontofreiSchreiben));
             o.AddPolicy(KontofreiLesen, http => Partition(http, config, KontofreiLesen));
+            o.AddPolicy(Annahme, http => Partition(http, config, Annahme));
             o.OnRejected = async (ctx, ct) =>
             {
                 var http = ctx.HttpContext;

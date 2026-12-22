@@ -18,7 +18,7 @@ namespace Fb4.Backend.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.11")
+                .HasAnnotation("ProductVersion", "9.0.20")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -176,19 +176,7 @@ namespace Fb4.Backend.Migrations
                     b.Property<DateTimeOffset?>("AbgerufenAm")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTimeOffset?>("Bis")
-                        .HasColumnType("timestamp with time zone");
-
                     b.Property<DateTimeOffset?>("GeaendertAm")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTimeOffset?>("LetzterVersuchAm")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<bool>("LetzterVersuchErfolgreich")
-                        .HasColumnType("boolean");
-
-                    b.Property<DateTimeOffset?>("Von")
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
@@ -268,18 +256,6 @@ namespace Fb4.Backend.Migrations
                     b.Property<DateTimeOffset?>("AbgerufenAm")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTimeOffset?>("Bis")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTimeOffset?>("LetzterVersuchAm")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<bool>("LetzterVersuchErfolgreich")
-                        .HasColumnType("boolean");
-
-                    b.Property<DateTimeOffset?>("Von")
-                        .HasColumnType("timestamp with time zone");
-
                     b.HasKey("Id");
 
                     b.ToTable("RaumplanStand", (string)null);
@@ -294,17 +270,10 @@ namespace Fb4.Backend.Migrations
                     b.Property<DateTimeOffset>("Beginn")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("CourseOfStudy")
-                        .HasColumnType("text");
-
                     b.Property<DateTimeOffset>("Ende")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("EventType")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("LecturerId")
+                    b.Property<string>("Lehrende")
                         .HasColumnType("text");
 
                     b.Property<string>("Name")
@@ -314,14 +283,7 @@ namespace Fb4.Backend.Migrations
                     b.Property<string>("Note")
                         .HasColumnType("text");
 
-                    b.Property<string>("QuellId")
-                        .HasColumnType("text");
-
                     b.Property<string>("RoomId")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("RoomIdQuelle")
                         .IsRequired()
                         .HasColumnType("text");
 
@@ -398,22 +360,42 @@ namespace Fb4.Backend.Migrations
                     b.ToTable("SemesterKalender");
                 });
 
-            modelBuilder.Entity("Fb4.Backend.Domain.StudiengangRueckfall", b =>
+            modelBuilder.Entity("Fb4.Backend.Domain.StundenplanStand", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("AbgerufenAm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("StundenplanStand", (string)null);
+                });
+
+            modelBuilder.Entity("Fb4.Backend.Domain.StundenplanStudiengang", b =>
                 {
                     b.Property<string>("Kurzname")
                         .HasColumnType("text");
 
-                    b.PrimitiveCollection<List<int>>("Fachsemester")
+                    b.PrimitiveCollection<List<string>>("Fachsemester")
                         .IsRequired()
-                        .HasColumnType("integer[]");
+                        .HasColumnType("text[]");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("Po")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Termine")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
                     b.HasKey("Kurzname");
 
-                    b.ToTable("StudiengangRueckfall");
+                    b.ToTable("StundenplanStudiengaenge", (string)null);
                 });
 
             modelBuilder.Entity("Fb4.Backend.Domain.Verwaltungsprotokoll", b =>

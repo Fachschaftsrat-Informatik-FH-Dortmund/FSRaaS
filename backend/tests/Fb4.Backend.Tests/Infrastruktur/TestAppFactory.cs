@@ -3,10 +3,12 @@ using System.Security.Claims;
 using Fb4.Backend.Contract.Generated;
 using Fb4.Backend.Endpoints;
 using Fb4.Backend.Infrastructure;
+using Fb4.Backend.Infrastructure.Annahme;
 using Fb4.Backend.Infrastructure.Audit;
 using Fb4.Backend.Infrastructure.Auth;
 using Fb4.Backend.Infrastructure.Mensa;
 using Fb4.Backend.Infrastructure.Raumplan;
+using Fb4.Backend.Infrastructure.Stundenplan;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -42,6 +44,9 @@ public sealed class TestAppFactory : WebApplicationFactory<Program>
     public MensaQuelleStub Quelle { get; } = new();
 
     public IServiceScope NewScope() => Services.CreateScope();
+
+    /// <summary>Uhr des Backends; ohne gesetzten Zeitpunkt läuft sie mit der echten.</summary>
+    public TestUhr Uhr { get; } = new();
 
     public HttpClient CreateClientAls(params Rolle[] rollen) => CreateClientMitGruppen(
         rollen.Select(r => r == Rolle.FsrRedaktion ? "FSR-Redaktion" : "Moderation").ToArray());
@@ -95,7 +100,7 @@ public sealed class TestAppFactory : WebApplicationFactory<Program>
         // Zielsystem der Mensa-Schnittstelle kommt ausschliesslich aus der
         // Konfiguration; im Test zeigt es ins Leere und wird abgefangen.
         builder.UseSetting(MensaQuelleOptions.BasisadresseSchluessel, "https://mensa.test.invalid/");
-        builder.UseSetting(RaumplanQuelleOptions.BasisadresseSchluessel, "https://fbws.test.invalid/rest/");
+        builder.UseSetting(AnnahmeSchluessel.HashSchluessel, Lieferungen.Hash(Lieferungen.Schluessel));
 
         builder.ConfigureTestServices(services =>
         {
@@ -108,8 +113,10 @@ public sealed class TestAppFactory : WebApplicationFactory<Program>
             services.AddScoped<MeldungenStore>();
             services.AddScoped<AuditLog>();
             services.AddScoped<MensaQuelle>();
-            services.AddScoped<RaumplanAbruf>();
-            services.AddScoped<PruefungsbestandAbruf>();
+            services.AddScoped<RaumplanAnnahme>();
+            services.AddScoped<PruefungsbestandAbleitung>();
+            services.AddScoped<StundenplanAnnahme>();
+            services.AddSingleton<TimeProvider>(Uhr);
 
             // Die Mensa-Schnittstelle wird durch den Stub ersetzt. Resilienz aus:
             // Wiederholungsversuche wuerden die Abrufzaehlung verfaelschen, an der

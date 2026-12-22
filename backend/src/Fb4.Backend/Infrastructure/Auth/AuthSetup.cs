@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using Fb4.Backend.Infrastructure.Annahme;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 
@@ -74,12 +76,18 @@ public static class AuthSetup
                         return Task.CompletedTask;
                     },
                 };
-            });
+            })
+            // Zweites Verfahren allein für die Annahme-Endpunkte (ADR 0022).
+            .AddScheme<AuthenticationSchemeOptions, AnnahmeSchluessel>(AnnahmeSchluessel.Schema, null);
 
         services.AddAuthorizationBuilder()
             .AddPolicy(RedaktionPolicy, p => p.RequireRole(RedaktionPolicy))
             .AddPolicy(ModerationPolicy, p => p.RequireRole(ModerationPolicy))
-            .AddPolicy(Fb4AngehoerigePolicy, p => p.RequireRole(Fb4AngehoerigePolicy));
+            .AddPolicy(Fb4AngehoerigePolicy, p => p.RequireRole(Fb4AngehoerigePolicy))
+            // Nennt genau dieses Verfahren: Ein JWT-Konto zählt hier nicht.
+            .AddPolicy(AnnahmeSchluessel.Schema, p => p
+                .AddAuthenticationSchemes(AnnahmeSchluessel.Schema)
+                .RequireAuthenticatedUser());
 
         return services;
     }

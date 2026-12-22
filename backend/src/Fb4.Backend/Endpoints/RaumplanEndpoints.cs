@@ -2,6 +2,7 @@ using System.Globalization;
 using Fb4.Backend.Contract.Generated;
 using Fb4.Backend.Domain;
 using Fb4.Backend.Infrastructure;
+using Fb4.Backend.Infrastructure.Annahme;
 using Fb4.Backend.Infrastructure.Raumplan;
 using Microsoft.EntityFrameworkCore;
 
@@ -29,7 +30,9 @@ public static class RaumplanEndpoints
                 !DateTimeOffset.TryParse(zeitpunkt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out t))
                 throw ApiException.BadRequest("zeitpunkt_ungueltig", "Der Zeitpunkt muss als ISO-8601-Zeitangabe angegeben sein.");
 
-            var standAlter = await StandAlterAsync(db, ct);
+            var standAlter = await StandAlterAsync(db, zeit, ct);
+            // PostgreSQL nimmt für timestamptz nur UTC.
+            t = t.ToUniversalTime();
 
             var termine = await db.RaumplanTermine.AsNoTracking()
                 .Where(x => x.RoomId != RaumAufloesung.Pseudoraum && x.Ende > t)
@@ -91,7 +94,7 @@ public static class RaumplanEndpoints
             else if (!DateOnly.TryParseExact(datum, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out tag))
                 throw ApiException.BadRequest("datum_ungueltig", "Das Datum muss im Format JJJJ-MM-TT angegeben sein.");
 
-            var standAlter = await StandAlterAsync(db, ct);
+            var standAlter = await StandAlterAsync(db, zeit, ct);
 
             await PruefeRaumBekanntAsync(db, roomId, ct);
 
@@ -107,16 +110,13 @@ public static class RaumplanEndpoints
         }).FuerBerechtigteLesen().WithTags("raum");
 
         app.MapGet("/raumplan/termine", async (
-            string? studiengang, Fb4DbContext db, CancellationToken ct) =>
+            Fb4DbContext db, TimeProvider zeit, CancellationToken ct) =>
         {
-            var standAlter = await StandAlterAsync(db, ct);
+            var standAlter = await StandAlterAsync(db, zeit, ct);
 
-            var abfrage = db.RaumplanTermine.AsNoTracking()
-                .Where(x => x.RoomId != RaumAufloesung.Pseudoraum && Werktage.Contains(x.Weekday));
-            if (!string.IsNullOrWhiteSpace(studiengang))
-                abfrage = abfrage.Where(x => x.CourseOfStudy == studiengang);
-
-            var termine = (await abfrage.ToListAsync(ct))
+            var termine = (await db.RaumplanTermine.AsNoTracking()
+                    .Where(x => x.RoomId != RaumAufloesung.Pseudoraum && Werktage.Contains(x.Weekday))
+                    .ToListAsync(ct))
                 .Select(x => new RaumplanTermin
                 {
                     RoomId = x.RoomId,
@@ -125,7 +125,7 @@ public static class RaumplanEndpoints
                     Ende = x.TimeEnd,
                     Bezeichnung = x.Name,
                     StudentSet = x.StudentSet,
-                    LecturerId = x.LecturerId,
+                    Lehrende = x.Lehrende,
                     Note = x.Note,
                 })
                 .Distinct()
@@ -157,35 +157,25 @@ public static class RaumplanEndpoints
     }
 
     /// <summary>
-    /// Alter des Bestands. Vor dem ersten erfolgreichen Abruf gibt es keinen Bestand —
+    /// Alter des Bestands. Vor der ersten Lieferung gibt es keinen Bestand —
     /// dann 503 statt einer leeren Liste, die sich von „kein Raum bekannt" nicht
     /// unterscheiden ließe (SEC-F-060).
     /// </summary>
-    internal static async Task<StandAlter> StandAlterAsync(Fb4DbContext db, CancellationToken ct)
+    internal static async Task<StandAlter> StandAlterAsync(Fb4DbContext db, TimeProvider zeit, CancellationToken ct)
     {
         var stand = await db.RaumplanStand.AsNoTracking()
             .FirstOrDefaultAsync(s => s.Id == RaumplanStand.EinzigeId, ct);
         if (stand?.AbgerufenAm is not { } abgerufenAm)
             throw new ApiException(503, "raumplan_nicht_verfuegbar",
-                "Der Raumplan wurde noch nicht abgerufen; bitte später erneut versuchen.");
+                "Der Raumplan wurde noch nicht geliefert; bitte später erneut versuchen.");
 
-        return new StandAlter
-        {
-            AbgerufenAm = abgerufenAm,
-            QuelleErreichbar = stand.LetzterVersuchErfolgreich,
-            QuelleStand = null,
-        };
+        return Aktualitaet.StandAlter(abgerufenAm, zeit.GetUtcNow());
     }
 
     /// <summary>Beginn und Ende eines Kalendertags in Ortszeit Europe/Berlin, als UTC-Zeitpunkte.</summary>
     static (DateTimeOffset Von, DateTimeOffset Bis) Ortstag(DateOnly tag)
     {
-        DateTimeOffset Mitternacht(DateOnly d)
-        {
-            var lokal = d.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
-            return new DateTimeOffset(lokal, Ortszeit.GetUtcOffset(lokal));
-        }
-        return (Mitternacht(tag), Mitternacht(tag.AddDays(1)));
+        return (RaumplanAnnahme.Tagesbeginn(tag), RaumplanAnnahme.Tagesbeginn(tag.AddDays(1)));
     }
 
     static Raumtermin Raumtermin(RaumplanTerminEintrag x) => new()
@@ -195,7 +185,7 @@ public static class RaumplanEndpoints
         Ende = x.Ende,
         Bezeichnung = x.Name,
         Art = x.Name.StartsWith("Prüfung", StringComparison.Ordinal) ? "pruefung"
-            : x.EventType == "Course" ? "lehrveranstaltung"
+            : x.StudentSet is not null ? "lehrveranstaltung"
             : "sonstiges",
         Note = x.Note,
     };
