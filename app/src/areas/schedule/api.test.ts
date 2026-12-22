@@ -226,3 +226,16 @@ describe('SCHED-F-710 Matrikelnummer geht an kein anderes Ziel als INT-019', () 
     expect(api.POST).not.toHaveBeenCalled();
   });
 });
+
+describe('Rückfallliste bei Studiengangsabruf', () => {
+  it('meldet einen Fehler statt einer leeren Liste, wenn INT-001 fehlschlägt und die Rückfallliste leer ist', async () => {
+    (holeStudiengaenge as jest.Mock).mockRejectedValue(new Error('FBWS nicht erreichbar'));
+    (api.GET as jest.Mock).mockResolvedValue({ data: [] });
+
+    const { result } = renderHook(() => useStudiengaenge(), { wrapper: wrapper() });
+    await waitFor(() => expect(result.current.zustand.isError).toBe(true));
+
+    expect(result.current.zustand.data).toBeUndefined();
+    expect(result.current.istRueckfall).toBe(false);
+  });
+});

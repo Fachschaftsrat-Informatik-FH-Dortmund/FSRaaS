@@ -224,6 +224,50 @@ Das System muss die Systemeinstellung „Bewegung reduzieren" respektieren und �
 - **WHEN** die Systemeinstellung „Bewegung reduzieren" aktiviert ist und ein Bildschirmwechsel stattfindet
 - **THEN** reduziert oder unterlässt das System die Übergangsanimation
 
+### Requirement: Einheitliche Blätter-Symbole
+
+Wo das System ein Bedienelement zum Blättern zum vorigen oder nächsten Zeitraum anbietet — etwa zum vorigen oder nächsten Tag im Mensaplan oder zur vorigen oder nächsten Woche im Stundenplan —, muss es dafür in allen Bereichen dasselbe Symbolpaar aus dem Symbolsystem der App in derselben Gestalt verwenden. Ein nicht auslösbares Blätter-Element muss dabei erkennbar abgeblendet sein. Herkunft: Recherche: Issue #121, 2026-11-26. Der Mensaplan zeigte Dreiecke in Textfarbe, der Stundenplan Winkel in Akzentfarbe; beide waren Schriftzeichen statt Symbole des Symbolsystems.
+
+#### Scenario: Blättern in zwei Bereichen
+- **WHEN** die Nutzerin im Mensaplan zwischen Tagen und im Stundenplan zwischen Wochen blättern kann
+- **THEN** zeigen beide Bedienelemente dasselbe Symbolpaar in derselben Gestalt
+
+#### Scenario: Blättern nicht möglich
+- **WHEN** ein Blätter-Element nicht auslösbar ist, etwa das Zurückblättern vor den aktuellen Tag im Mensaplan
+- **THEN** zeigt das System dasselbe Symbol abgeblendet
+
+### Requirement: Bestätigungsdialoge als Pop-up
+
+Wenn das System vor der Ausführung einer Aktion eine Entscheidung der Nutzerin einholt, dann muss es die Rückfrage als Pop-up über der Ansicht darstellen, nicht als Abschnitt am Seitenende und nicht als eingeschobenen Bereich innerhalb des Inhalts. Solange die Rückfrage offen steht, darf der auslösende Bedienweg nicht erneut auslösbar sein. Die Festlegung gilt für alle Bereiche der Anwendung und für die Verwaltungsoberfläche, und sie gilt auch für Rückfragen, die nichts zerstören. Herkunft: Recherche: Gerätetest, 2026-09-09 (Issue #68), Entscheidung 2026-09-11. Aufgefallen an der Rückfrage nach dem Geltungsbereich einer Farbwahl, die am Seitenende erschien: Eine Rückfrage im Seiteninhalt kann übersehen werden, während der auslösende Bedienweg weiterhin bedienbar aussieht — der Bildschirm zeigt dann zwei Zustände gleichzeitig.
+
+#### Scenario: Rückfrage vor einer zerstörenden Aktion
+- **WHEN** die Nutzerin eine Aktion auslöst, für die das System eine Bestätigung einholt
+- **THEN** erscheint die Rückfrage als Pop-up über der Ansicht
+
+#### Scenario: Rückfrage ohne zerstörende Wirkung
+- **WHEN** das System eine Entscheidung erfragt, die nichts zerstört — etwa den Geltungsbereich einer Farbwahl
+- **THEN** erscheint die Rückfrage ebenfalls als Pop-up über der Ansicht
+
+#### Scenario: Auslösender Bedienweg während der Rückfrage
+- **WHEN** eine Rückfrage offen steht
+- **THEN** lässt sich der Bedienweg, der sie ausgelöst hat, nicht erneut auslösen
+
+### Requirement: Plattformübliche iOS-Oberfläche mit Liquid Glass
+
+Auf iOS-Geräten mit Systemunterstützung für Liquid Glass (ab iOS 26) muss das System Navigationsleisten (Tab-Leiste, Stack-Kopfzeilen, modale Blätter inklusive des Stundenplan-Verwaltungsblatts) sowie schwebende Bedien- und Hinweiskomponenten (Rückfrage-Pop-ups, Segmentauswahl, Datums- und Wochen-Blätterleisten, Wochentagsleiste, Planungs-Werkzeugzeile sowie Einführungs-, Alters-, Warteschlangen- und Semesterwechsel-Hinweise) mit nativem Liquid Glass darstellen, die Akzentfarbe `#FF6600` für aktive Navigationselemente beibehalten und dem wirksamen hellen oder dunklen Erscheinungsbild folgen. Bei aktivierter Systemeinstellung „Transparenz reduzieren", auf älteren iOS-Ständen sowie auf Android und im Web-Export muss das System stattdessen opake Flächen des Farbsystems verwenden. Kontrastkritische Inhaltsflächen — insbesondere Stundenplan-Kacheln und der weiße Untergrund des Semestertickets — müssen plattformübergreifend opak bleiben. Herkunft: NEU.
+
+#### Scenario: iOS mit aktivem Liquid Glass
+- **WHEN** die App auf iOS mit verfügbarer Liquid-Glass-Schnittstelle und deaktivierter Option „Transparenz reduzieren" läuft
+- **THEN** nutzt das System natives Liquid Glass für Navigationselemente und schwebende Bedienelemente und passt deren Erscheinungsbild an die wirksame Hell-/Dunkel-Darstellung an
+
+#### Scenario: Rückfall bei reduzierter Transparenz oder auf Android/Web
+- **WHEN** die Systemeinstellung „Transparenz reduzieren" aktiv ist oder die App auf Android, im Web oder auf älterem iOS läuft
+- **THEN** stellt das System Bedienelemente mit opaken Flächen des Farbsystems dar
+
+#### Scenario: Kontrastkritische Inhaltsflächen bleiben opak
+- **WHEN** Stundenplan-Kacheln oder das Semesterticket auf iOS dargestellt werden
+- **THEN** bleiben deren Flächen opak, sodass Mindestkontrast und Lesbarkeit durch Kontrollgeräte gewahrt sind
+
 ## Befunde aus der Alt-App
 
 | Befund | Quelle | Konsequenz |
@@ -255,11 +299,11 @@ Das Navigations-Werkzeug (Expo Router / React Navigation) führt über einen int
 
 **Zu Gestensteuerung.** Langes Drücken hat in mobilen Betriebssystemen keine einheitliche Entdeckungsmethode; es gibt keinen visuellen Hinweis darauf, dass eine Aktion dahinter verborgen ist. Sowohl das Ändern der Farbe/Entfernen von Stundenplan-Einträgen als auch das Anpinnen/Ablösen von News sind dadurch in der Alt-App nur durch Ausprobieren oder Weitergabe von Wissen auffindbar.
 
-**Zu Plattformtreue (entschieden).** Eigenständige, plattformübergreifende Gestaltung statt getrennter nativer Gestaltungssprachen je Plattform — Entscheidung FSR FB4, 2026-08-25, wie empfohlen. Begründung: Die Alt-App bildet ohnehin nur die iOS-Sprache nach, unabhängig von der Zielplattform — es gibt also kein etabliertes Android-Vorbild, das fortgeführt werden müsste. Eine einheitliche Gestaltung senkt zudem den Pflegeaufwand für ein kleines, ehrenamtlich getragenes Projekt und stärkt die Wiedererkennbarkeit der FSR-Marke unabhängig vom Gerät.
+**Zu Plattformtreue (entschieden).** Eigenständige, plattformübergreifende Gestaltung statt getrennter nativer Gestaltungssprachen je Plattform — entschieden 2026-08-25, wie empfohlen. Begründung: Die Alt-App bildet ohnehin nur die iOS-Sprache nach, unabhängig von der Zielplattform — es gibt also kein etabliertes Android-Vorbild, das fortgeführt werden müsste. Eine einheitliche Gestaltung senkt zudem den Pflegeaufwand für ein kleines, ehrenamtlich getragenes Projekt und stärkt die Wiedererkennbarkeit der FSR-Marke unabhängig vom Gerät.
 
 **Zu manueller Aktualisierungsgeste.** Die Flutter-Alt-App bot Pull-to-Refresh (`specs/product/legacy-inventory.md`, L-034); für die Neuentwicklung war dafür bislang keine Anforderung mehr formuliert, obwohl mehrere Ansichten (NEWS, MENSA, EVENT) direkt abrufbare entfernte Daten zeigen. Ergänzt das bisher nur im Fehlerzustand vorgesehene „Wiederholen" (siehe jeweilige Feature-Capability) um eine reguläre, jederzeit verfügbare Aktualisierungsmöglichkeit.
 
-**Zu einheitlichem Symbolsystem (entschieden und begonnen).** Bestehende Open-Source-Icon-Bibliothek statt eigener Schriftart oder eigenem SVG-Set — Entscheidung FSR FB4, 2026-08-25. Konkrete Wahl der technischen Leitung, 2026-09-04: **Ionicons**, seit 2026-09-10 über die Pakete `@react-native-vector-icons/*` (dynamischer Standard-Import, Laufzeitregistrierung über die `expo`-Module-Bridge — kein manuell im Repo gepflegter Font mehr). Begründung, Fehlerhistorie und Migrationsablauf (zuvor `@expo/vector-icons` mit fest eingebetteter `.ttf`-Kopie) im archivierten Change `openspec/changes/archive/2026-09-10-vector-icons-native-migration/`. Erste Nutzung: die Tab-Leiste (Symboltabelle in `app/src/navigation/tabIcons.tsx`, eingebunden in `app/app/(tabs)/_layout.tsx`) und der Zugang zum Filtermenü des Mensaplans (`funnel`); fachliche Symbole (Essen, Vegetarisch u. a.) folgen mit den jeweiligen Features aus derselben Bibliothek.
+**Zu einheitlichem Symbolsystem (entschieden und begonnen).** Bestehende Open-Source-Icon-Bibliothek statt eigener Schriftart oder eigenem SVG-Set — entschieden 2026-08-25. Konkrete Wahl der technischen Leitung, 2026-09-04: **Ionicons**, seit 2026-09-10 über die Pakete `@react-native-vector-icons/*` (dynamischer Standard-Import, Laufzeitregistrierung über die `expo`-Module-Bridge — kein manuell im Repo gepflegter Font mehr). Begründung, Fehlerhistorie und Migrationsablauf (zuvor `@expo/vector-icons` mit fest eingebetteter `.ttf`-Kopie) im archivierten Change `openspec/changes/archive/2026-09-10-vector-icons-native-migration/`. Erste Nutzung: die Tab-Leiste (Symboltabelle in `app/src/navigation/tabIcons.tsx`, eingebunden in `app/app/(tabs)/_layout.tsx`) und der Zugang zum Filtermenü des Mensaplans (`funnel`); fachliche Symbole (Essen, Vegetarisch u. a.) folgen mit den jeweiligen Features aus derselben Bibliothek.
 
 Fachliche Symbolzuordnung der Tab-Leiste (Bedeutung, dahinter die umgesetzte Ionicons-Glyphe — `specs/features/app-shell/nutzerfuehrung-konzept.md` Abschnitt 3.1, künftig Capability `app-shell`):
 
@@ -273,7 +317,7 @@ Fachliche Symbolzuordnung der Tab-Leiste (Bedeutung, dahinter die umgesetzte Ion
 
 Der aktive Tab ist zusätzlich zur Akzentfarbe durch das gefüllte (statt umrissene) Symbol markiert (Requirement „Bedeutung nicht allein über Farbe"). Die Beschriftung bleibt immer sichtbar (kein reines Icon-Tab). Ebenfalls aus Ionicons: der Zugang zum Filtermenü des Mensaplans (`funnel` / `funnel-outline`, Capability `canteen`, MENSA-F-170).
 
-**Zu Bildschirmtitel, Primäraktion, Einführungshinweis, Vorlesefokus, Anrede, reduzierte Bewegung (Nutzerführung).** Diese Anforderungen entstammen dem Konzept `specs/features/app-shell/nutzerfuehrung-konzept.md` Abschnitt 12 (2026-09-02) und ergänzen die Führung im Rahmen der App: ein Bildschirm ist an seinem Titel wiedererkennbar, trägt höchstens eine hervorgehobene Aktion, und eine zerstörende Aktion wird nie hervorgehoben, damit sie nicht versehentlich als der erwartete nächste Schritt wirkt (verwandt mit Requirement „Bestätigung vor zerstörender Aktion"). Statt eines Onboarding-Karussells — das in beiden Alt-Apps fehlte bzw. übersprungen worden wäre — erklärt die App eine Funktion höchstens mit einem einzigen, schließbaren Hinweis im Bereich selbst. Vorlesefokus auf den neuen Titel und „Bewegung reduzieren" sind Barrierefreiheits-Anforderungen, die das Navigations-Werkzeug (Expo Router / React Navigation) weitgehend selbst erfüllt; ihre Wirkung wird per Prüfprotokoll am Gerät bestätigt (QA-F-020). Die Anrede „du" ist verbindlich festgeschrieben (Entscheidung FSR FB4, 2026-09-02, Begründung im Konzept Abschnitt 10) — im Englischen ohnehin „you", die Anforderung betrifft daher die deutschen Kataloge.
+**Zu Bildschirmtitel, Primäraktion, Einführungshinweis, Vorlesefokus, Anrede, reduzierte Bewegung (Nutzerführung).** Diese Anforderungen entstammen dem Konzept `specs/features/app-shell/nutzerfuehrung-konzept.md` Abschnitt 12 (2026-09-02) und ergänzen die Führung im Rahmen der App: ein Bildschirm ist an seinem Titel wiedererkennbar, trägt höchstens eine hervorgehobene Aktion, und eine zerstörende Aktion wird nie hervorgehoben, damit sie nicht versehentlich als der erwartete nächste Schritt wirkt (verwandt mit Requirement „Bestätigung vor zerstörender Aktion"). Statt eines Onboarding-Karussells — das in beiden Alt-Apps fehlte bzw. übersprungen worden wäre — erklärt die App eine Funktion höchstens mit einem einzigen, schließbaren Hinweis im Bereich selbst. Vorlesefokus auf den neuen Titel und „Bewegung reduzieren" sind Barrierefreiheits-Anforderungen, die das Navigations-Werkzeug (Expo Router / React Navigation) weitgehend selbst erfüllt; ihre Wirkung wird per Prüfprotokoll am Gerät bestätigt (QA-F-020). Die Anrede „du" ist verbindlich festgeschrieben (entschieden 2026-09-02, Begründung im Konzept Abschnitt 10) — im Englischen ohnehin „you", die Anforderung betrifft daher die deutschen Kataloge.
 
 **Zu Primäraktion / zerstörender Aktion (Umsetzung).** Das Bedienelement `AppButton` (`app/src/ui/primitives.tsx`) kennt die Varianten `primary` (hervorgehoben, Akzentfläche), `secondary` und `destructive` (Warnfarbe als Text, ohne Akzentfläche). Die „höchstens eine"-Regel je Ansicht ist eine Bildschirm-Gestaltungsregel und wird beim Bau der einzelnen Ansichten im Prüfprotokoll geführt; die Primitive stellt nur sicher, dass eine zerstörende Aktion nicht als `primary` darstellbar ist.
 
@@ -288,4 +332,4 @@ Der aktive Tab ist zusätzlich zur Akzentfarbe durch das gefüllte (statt umriss
 
 ## Offene Fragen
 
-- Entschieden (FSR FB4, 2026-08-25, ergänzt 2026-08-26): Für gewöhnliche Smartphones keine Ausnahmen von der Hochformat-Vorgabe (Capability `non-functional`, NFR-N-150) — breite Inhalte wie Wiki-Tabellen (WIKI) oder Raumpläne (RAUM) werden horizontal scrollbar gestaltet. Auf Bildschirmen ab 1024 px Breite (Tablets, Faltgeräte) ist seit der Ergänzung zu NFR-N-150 adaptives Layout zulässig; ob und wie davon Gebrauch gemacht wird, klärt sich im Zuge der jeweiligen Bildschirmgestaltung. Offen bleibt außerdem die konkrete Umsetzung des horizontalen Scrollens je betroffener Ansicht auf Smartphones.
+- Entschieden 2026-08-25 (ergänzt 2026-08-26): Für gewöhnliche Smartphones keine Ausnahmen von der Hochformat-Vorgabe (Capability `non-functional`, NFR-N-150) — breite Inhalte wie Wiki-Tabellen (WIKI) oder Raumpläne (RAUM) werden horizontal scrollbar gestaltet. Auf Bildschirmen ab 1024 px Breite (Tablets, Faltgeräte) ist seit der Ergänzung zu NFR-N-150 adaptives Layout zulässig; ob und wie davon Gebrauch gemacht wird, klärt sich im Zuge der jeweiligen Bildschirmgestaltung. Offen bleibt außerdem die konkrete Umsetzung des horizontalen Scrollens je betroffener Ansicht auf Smartphones.

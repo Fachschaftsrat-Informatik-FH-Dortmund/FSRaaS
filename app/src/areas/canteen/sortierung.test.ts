@@ -23,7 +23,11 @@ const g = (over: Partial<Gericht> = {}): Gericht => ({
   ...over,
 });
 
-const plan = (mensaId: string, gerichte: Gericht[]): MensaTagesplan => ({ mensaId, gerichte });
+const plan = (
+  mensaId: string,
+  gerichte: Gericht[],
+  geoeffnet?: boolean,
+): MensaTagesplan => ({ mensaId, gerichte, geoeffnet });
 
 const kontext = (over: Partial<SortierKontext> = {}): SortierKontext => ({
   preisGruppe: 'student',
@@ -78,6 +82,46 @@ describe('Wahl der Gruppierung', () => {
     // „Menü 1" bündelt Bolognese (Mensa) und Suppe (Süd).
     expect(namen(s.abschnitte[0]!.gerichte)).toEqual(['Bolognese', 'Suppe']);
   });
+
+  it('„nach CO₂-Klasse" gliedert die Liste in Abschnitte je Klasse', () => {
+    const mitKlasse = konsolidiere([
+      plan('Mensa', [
+        g({ schluessel: 'a', bezeichnung: 'Auflauf', co2Klasse: 'E' }),
+        g({ schluessel: 'b', bezeichnung: 'Bowl', co2Klasse: 'A' }),
+        g({ schluessel: 'c', bezeichnung: 'Curry', co2Klasse: 'A' }),
+      ]),
+    ]);
+    const s = wendeAn(
+      kombi({
+        gruppierung: 'co2',
+        gruppenreihenfolge: { kriterium: 'alphabetisch', richtung: 'auf' },
+      }),
+      mitKlasse,
+      kontext({ co2Name: (klasse) => `CO₂-Klasse ${klasse}` }),
+    );
+    expect(s.abschnitte.map((a) => a.titel)).toEqual(['CO₂-Klasse A', 'CO₂-Klasse E']);
+    expect(namen(s.abschnitte[0]!.gerichte)).toEqual(['Bowl', 'Curry']);
+    expect(s.gruppierungAktiv).toBe(true);
+  });
+
+  it('sammelt Gerichte ohne CO₂-Klasse ohne Überschrift am Ende', () => {
+    const gemischt = konsolidiere([
+      plan('Mensa', [
+        g({ schluessel: 'a', bezeichnung: 'Auflauf' }),
+        g({ schluessel: 'b', bezeichnung: 'Bowl', co2Klasse: 'A' }),
+      ]),
+    ]);
+    const s = wendeAn(
+      kombi({
+        gruppierung: 'co2',
+        gruppenreihenfolge: { kriterium: 'reihenfolge', richtung: 'auf' },
+      }),
+      gemischt,
+      kontext({ co2Name: (klasse) => `CO₂-Klasse ${klasse}` }),
+    );
+    expect(s.abschnitte.map((a) => a.titel)).toEqual(['CO₂-Klasse A', null]);
+    expect(namen(s.abschnitte[1]!.gerichte)).toEqual(['Auflauf']);
+  });
 });
 
 describe('Gliederung nach Mensa-Auswahlreihenfolge bei aktiver Mensa-Gruppierung', () => {
@@ -104,7 +148,7 @@ describe('Gliederung nach Mensa-Auswahlreihenfolge bei aktiver Mensa-Gruppierung
   it('führt für eine gewählte Mensa ohne Angebot einen eigenen Abschnitt an der Stelle der Gruppenreihenfolge', () => {
     const k = konsolidiere([
       plan('Mensa', [g()]),
-      plan('Sued', []), // kein Angebot am Tag
+      plan('Sued', [], false), // laut Schnittstelle geschlossen
       plan('Nord', [g({ schluessel: 'curry', bezeichnung: 'Curry' })]),
     ]);
     const s = wendeAn(
@@ -118,8 +162,24 @@ describe('Gliederung nach Mensa-Auswahlreihenfolge bei aktiver Mensa-Gruppierung
     expect(sued.gerichte).toEqual([]);
   });
 
+  it('führt eine geöffnete Mensa ohne Speiseplan als eigenen Abschnitt dieses Zustands', () => {
+    const k = konsolidiere([
+      plan('Mensa', [g()], true),
+      plan('Sued', [], true), // geöffnet, führt aber keinen Speiseplan
+      plan('Nord', [], false), // geschlossen
+    ]);
+    const s = wendeAn(
+      kombi({ gruppierung: 'mensa', gruppenreihenfolge: { kriterium: 'reihenfolge', richtung: 'auf' } }),
+      k,
+      ctx,
+    );
+    expect(s.abschnitte.map((a) => a.titel)).toEqual(['Hauptmensa', 'Mensa Süd', 'Mensa Nord']);
+    expect(s.abschnitte.find((a) => a.titel === 'Mensa Süd')!.zustand).toBe('ohneSpeiseplan');
+    expect(s.abschnitte.find((a) => a.titel === 'Mensa Nord')!.zustand).toBe('geschlossen');
+  });
+
   it('erzeugt bei Gruppierung „keine" und „nach Kategorie" keinen geschlossenen Abschnitt', () => {
-    const k = konsolidiere([plan('Mensa', [g()]), plan('Sued', [])]);
+    const k = konsolidiere([plan('Mensa', [g()]), plan('Sued', [], false)]);
     for (const gruppierung of ['keine', 'kategorie'] as const) {
       const s = wendeAn(
         kombi({ gruppierung, gruppenreihenfolge: { kriterium: 'reihenfolge', richtung: 'auf' } }),
@@ -133,7 +193,7 @@ describe('Gliederung nach Mensa-Auswahlreihenfolge bei aktiver Mensa-Gruppierung
   it('ordnet den geschlossenen Abschnitt wie einen offenen — beide Kriterien, beide Richtungen', () => {
     const k = konsolidiere([
       plan('Mensa', [g()]),
-      plan('Sued', []),
+      plan('Sued', [], false),
       plan('Nord', [g({ schluessel: 'curry', bezeichnung: 'Curry' })]),
     ]);
     const titel = (kr: 'reihenfolge' | 'alphabetisch', ri: 'auf' | 'ab') =>
@@ -188,6 +248,24 @@ describe('Sortierkriterien für Gerichte', () => {
   it('sortiert Bezeichnung lokalisiert absteigend', () => {
     const s = sortiereGerichte(eins, { kriterium: 'bezeichnung', richtung: 'ab' }, kontext());
     expect(namen(s)).toEqual(['Curry', 'Brot', 'Auflauf']);
+  });
+
+  it('sortiert nach CO₂-Klasse, beste zuerst, und stellt Gerichte ohne Klasse ans Ende', () => {
+    const mitKlasse = konsolidiere([
+      plan('Mensa', [
+        g({ schluessel: 'a', bezeichnung: 'Auflauf', co2Klasse: 'E' }),
+        g({ schluessel: 'b', bezeichnung: 'Bowl' }),
+        g({ schluessel: 'c', bezeichnung: 'Curry', co2Klasse: 'A' }),
+      ]),
+    ]);
+    const alle = mitKlasse.sektionen[0]!.gruppen.flatMap((gr) => gr.gerichte);
+
+    const auf = sortiereGerichte(alle, { kriterium: 'co2', richtung: 'auf' }, kontext());
+    expect(namen(auf)).toEqual(['Curry', 'Auflauf', 'Bowl']);
+
+    // Auch absteigend bleibt das Gericht ohne Klasse am Ende.
+    const ab = sortiereGerichte(alle, { kriterium: 'co2', richtung: 'ab' }, kontext());
+    expect(namen(ab)).toEqual(['Auflauf', 'Curry', 'Bowl']);
   });
 
   it('nutzt den Bewertungs-Resolver für eigene und Community-Bewertung', () => {

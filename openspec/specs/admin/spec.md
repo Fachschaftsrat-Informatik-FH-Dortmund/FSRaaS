@@ -30,27 +30,47 @@ Das System muss denselben fachlichen Funktionsumfang in der App und in der Webob
 
 ### Requirement: Meldungsredaktion für FSR-News
 
-Das System muss der Rolle FSR-Redaktion das Anlegen, Bearbeiten, Veröffentlichen und Zurückziehen von Meldungen der Klassifizierung „FSR-News" ermöglichen. Herkunft: NEU (vormals ADMIN-F-040).
+Das System muss der Rolle FSR-Redaktion das Anlegen, Bearbeiten, Veröffentlichen und Zurückziehen von Meldungen der Klassifizierung „FSR-News" ermöglichen. Eine Meldung befindet sich dabei in genau einem der Zustände Entwurf, veröffentlicht oder zurückgezogen. Ein Entwurf erscheint nicht in der Meldungsliste der App. Die Bearbeitung einer veröffentlichten Meldung wird mit dem Speichern in der App sichtbar; ihr Veröffentlichungszeitpunkt bleibt dabei unverändert. Eine zurückgezogene Meldung kann erneut veröffentlicht werden und erhält dann den Zeitpunkt der erneuten Veröffentlichung. Titel und Text sind Pflichtangaben; eine Meldung mit leerem Titel oder leerem Text wird abgewiesen. Herkunft: NEU (vormals ADMIN-F-040); Zustände, Bearbeiten nach Veröffentlichung, erneutes Veröffentlichen und Pflichtangaben festgelegt mit dem Change `news-redaktion`, 2026-11-26. Ein Tippfehler in einer veröffentlichten Meldung soll sich beheben lassen, ohne die Meldung zurückzuziehen und neu anzulegen; ein unveränderter Zeitpunkt verhindert, dass eine korrigierte Meldung wie eine neue nach oben springt.
 
 #### Scenario: Meldung anlegen und veröffentlichen
 - **WHEN** ein Konto mit Rolle FSR-Redaktion eine neue Meldung anlegt und veröffentlicht
 - **THEN** erscheint die Meldung als FSR-News in der Meldungsliste der App
 
+#### Scenario: Entwurf bleibt unsichtbar
+- **WHEN** ein Konto mit Rolle FSR-Redaktion eine Meldung anlegt, aber nicht veröffentlicht
+- **THEN** erscheint sie nicht in der Meldungsliste der App
+
+#### Scenario: Veröffentlichte Meldung korrigieren
+- **WHEN** ein Konto mit Rolle FSR-Redaktion den Text einer veröffentlichten Meldung ändert und speichert
+- **THEN** zeigt die Meldungsliste der App den geänderten Text mit unverändertem Veröffentlichungszeitpunkt
+
+#### Scenario: Leerer Titel
+- **WHEN** eine Meldung mit leerem Titel gespeichert werden soll
+- **THEN** weist das System den Vorgang mit einem Hinweis auf die fehlende Pflichtangabe ab
+
 ### Requirement: Entfernen zurückgezogener Meldungen aus der Liste
 
-Wenn eine Meldung zurückgezogen wird, muss das System sie aus der Meldungsliste der App entfernen und angepinnte Verweise darauf als zurückgezogen kennzeichnen. Herkunft: NEU (vormals ADMIN-F-050).
+Wenn eine Meldung zurückgezogen wird, muss das System sie aus der Meldungsliste der App entfernen und angepinnte Verweise darauf als zurückgezogen kennzeichnen. Ein als zurückgezogen gekennzeichneter Verweis zeigt nur noch den Titel, nicht mehr den Text der Meldung, und lässt sich weiterhin ablösen. Herkunft: NEU (vormals ADMIN-F-050); Anzeige des gekennzeichneten Verweises festgelegt mit dem Change `news-redaktion`, 2026-11-26. Eine Meldung wird zurückgezogen, weil ihr Inhalt nicht mehr gelten soll; der Titel genügt, um den Verweis wiederzuerkennen.
 
 #### Scenario: Angepinnte Meldung wird zurückgezogen
 - **WHEN** eine angepinnte Meldung zurückgezogen wird
 - **THEN** entfernt das System sie aus der Meldungsliste und kennzeichnet den angepinnten Verweis als zurückgezogen statt ihn kommentarlos verschwinden zu lassen
 
+#### Scenario: Gekennzeichneten Verweis ablösen
+- **WHEN** die Nutzerin einen als zurückgezogen gekennzeichneten angepinnten Verweis ablöst
+- **THEN** verschwindet der Verweis aus der Liste
+
 ### Requirement: Vorschau vor Veröffentlichung
 
-Das System muss vor dem Veröffentlichen einer Meldung eine Vorschau in der Darstellung der App anbieten. Herkunft: NEU (vormals ADMIN-F-060).
+Das System muss vor dem Veröffentlichen einer Meldung und vor dem Übernehmen von Änderungen an einer bereits veröffentlichten Meldung eine Vorschau in der Darstellung der App anbieten; ausgelöst wird beides nur aus dieser Vorschau heraus. Die Vorschau zeigt die Meldung so, wie sie in der Meldungsliste und in der Detailansicht der App erscheinen wird. Herkunft: NEU (vormals ADMIN-F-060); auf Änderungen an veröffentlichten Meldungen ausgedehnt mit dem Change `news-redaktion`, 2026-11-26, weil eine solche Änderung ebenso unmittelbar in der App sichtbar wird wie eine Erstveröffentlichung.
 
 #### Scenario: Vorschau vor dem Veröffentlichen
 - **WHEN** eine Redaktionsperson eine Meldung fertig verfasst hat und veröffentlichen will
 - **THEN** zeigt das System zunächst eine Vorschau in der App-Darstellung, bevor die Veröffentlichung ausgelöst wird
+
+#### Scenario: Vorschau vor dem Übernehmen einer Korrektur
+- **WHEN** eine Redaktionsperson eine bereits veröffentlichte Meldung geändert hat und die Änderung übernehmen will
+- **THEN** zeigt das System zunächst eine Vorschau in der App-Darstellung, bevor die Änderung in der App sichtbar wird
 
 ### Requirement: Zuweisen und Entziehen von Verwaltungsrollen
 
@@ -130,11 +150,15 @@ Das System muss der Rolle FSR-Redaktion eine Übersicht aller Rollen/Schichten e
 
 ### Requirement: Pflege der Stammdaten-Listen
 
-Das System muss der Rolle FSR-Redaktion das Anlegen, Ändern und Entfernen von Einträgen der Mensa-Liste, der Raumliste und der Links-/Downloads-Liste ermöglichen. Herkunft: NEU (vormals ADMIN-F-180). Das abgelöste Backend `app.fsrfb4.de` pflegte diese Daten über ein Formular ohne Übersicht, Validierung oder Historie und veraltete dadurch (siehe Capability `integrations`, INT-008, „Lese-/Schreibtrennung bei `/data`"). Gespeichert wird je Liste als Ganzes (vollständige Ersetzung), abgesichert gegen gleichzeitige Bearbeitung durch dieselbe optimistische Nebenläufigkeitskontrolle wie bei Meldungsentwürfen (`If-Match`, siehe Abschnitt „Fehlerfälle"). Strukturell fehlerhafte Eingaben (leere oder doppelte Kennungen) werden als `400` abgewiesen, nicht erst beim Speichern.
+Das System muss der Rolle FSR-Redaktion das Anlegen, Ändern und Entfernen von Einträgen der Mensa-Liste, der Raumliste und der Links-/Downloads-Liste ermöglichen. Zu einer Mensa sind dabei Anzeigereihenfolge und Zugehörigkeit zur Standardauswahl zu pflegen; Öffnungszeiten, Anschrift, Beschreibung und Kartenverweis sind es nicht — sie stammen aus der Mensa-Schnittstelle und dürfen in der Verwaltung nicht als pflegbare Felder erscheinen. Herkunft: NEU (vormals ADMIN-F-180), Öffnungszeiten und die aus der Schnittstelle stammenden Standortangaben am 2026-09-22 aus dem Pflegeumfang genommen. Das abgelöste Backend `app.fsrfb4.de` pflegte diese Daten über ein Formular ohne Übersicht, Validierung oder Historie und veraltete dadurch (siehe Capability `integrations`, INT-008, „Lese-/Schreibtrennung bei `/data`"). Gespeichert wird je Liste als Ganzes (vollständige Ersetzung), abgesichert gegen gleichzeitige Bearbeitung durch dieselbe optimistische Nebenläufigkeitskontrolle wie bei Meldungsentwürfen (`If-Match`, siehe Abschnitt „Fehlerfälle"). Strukturell fehlerhafte Eingaben (leere oder doppelte Kennungen) werden als `400` abgewiesen, nicht erst beim Speichern.
 
 #### Scenario: Raum-Eintrag entfernen
 - **WHEN** eine Redaktionsperson einen Eintrag aus der Raumliste entfernt
 - **THEN** speichert das System die Raumliste ohne diesen Eintrag als neue Gesamtfassung
+
+#### Scenario: Mensa-Eintrag bearbeiten
+- **WHEN** eine Redaktionsperson einen Eintrag der Mensa-Liste bearbeitet
+- **THEN** bietet das System Anzeigereihenfolge und Standardauswahl zur Bearbeitung an, aber keine Öffnungszeiten, Anschrift, Beschreibung oder Kartenverweise
 
 ### Requirement: Ändern von Semesterterminen und Ticket-Bildausschnitt
 
@@ -167,6 +191,38 @@ Das System muss Verwaltungsprotokolle mindestens zwölf Monate vorhalten, damit 
 #### Scenario: Protokoll nach Besetzungswechsel
 - **WHEN** eine neue FSR-Besetzung ein zehn Monate altes Verwaltungsprotokoll einsehen will
 - **THEN** liegt es noch vor, weil die Aufbewahrungsfrist mindestens zwölf Monate beträgt
+
+### Requirement: Auslieferung der Weboberfläche unter /admin
+
+Das System muss den Web-Export der Verwaltungsoberfläche unter dem Pfad `/admin` so ausliefern, dass jede vorhandene Datei des Exports mit dem zu ihrer Endung gehörenden Inhaltstyp ausgeliefert wird, jeder Seitenpfad ohne Dateiendung die Einstiegsseite `index.html` erhält und eine nicht vorhandene Datei mit `404` beantwortet wird statt mit der Einstiegsseite. Herkunft: Recherche: Issue #73, Browserbefund an `https://api.fb4.it/admin`, 2026-11-26. Hintergrund: Bis 2026-11-26 erhielt auch das Skriptbündel die Einstiegsseite als `text/html`; der Browser verweigerte die Ausführung, und die Oberfläche blieb weiß. Eine fehlende Datei als `404` zu melden statt als Einstiegsseite macht einen unvollständigen Export im Netzwerkprotokoll sofort sichtbar (Capability `security-and-privacy`, „keine stillen Fehler"). Die Auslieferung selbst ist in ADR 0018 entschieden.
+
+#### Scenario: Skriptbündel des Exports
+- **WHEN** der Browser `/admin/_expo/static/js/web/entry-<hash>.js` anfragt und die Datei im Export liegt
+- **THEN** liefert das System die Datei mit dem Inhaltstyp `text/javascript` aus
+
+#### Scenario: Einstiegsseite
+- **WHEN** der Browser `/admin/` anfragt
+- **THEN** liefert das System `index.html` mit dem Inhaltstyp `text/html` aus
+
+#### Scenario: Direktaufruf einer Unterseite
+- **WHEN** der Browser einen Seitenpfad ohne Dateiendung unter `/admin/` anfragt, etwa nach einem Neuladen auf einer Unterseite
+- **THEN** liefert das System `index.html` aus, damit die Oberfläche die Unterseite selbst auflöst
+
+#### Scenario: Fehlende Datei
+- **WHEN** der Browser eine Datei mit Endung unter `/admin/` anfragt, die im Export nicht liegt
+- **THEN** antwortet das System mit `404` und nicht mit der Einstiegsseite
+
+### Requirement: Ablehnung bei gleichzeitiger Änderung einer Meldung
+
+Wenn eine Meldung gespeichert oder veröffentlicht werden soll, während sie seit dem Laden durch die bearbeitende Person von einer anderen Person geändert wurde, muss das System den Vorgang ablehnen, darauf hinweisen und den neueren Stand zur erneuten Bearbeitung anbieten; die eigene, nicht gespeicherte Eingabe bleibt dabei erhalten, bis die Person den neueren Stand übernimmt. Herkunft: NEU, aus dem Fehlerfall „Zwei Personen bearbeiten denselben Meldungsentwurf gleichzeitig" dieser Capability zum Requirement erhoben mit dem Change `news-redaktion`, 2026-11-26. Dieselbe zweistufige Prüfung wie bei Stammdaten-Listen (Requirement „Ablehnung bei gleichzeitiger Änderung einer Stammdaten-Liste"). Dass auch das Veröffentlichen geprüft wird, verhindert, dass eine Person einen Stand veröffentlicht, den sie in der Vorschau nie gesehen hat.
+
+#### Scenario: Zweiter Speichervorgang
+- **WHEN** zwei Personen dieselbe Meldung geladen haben und die zweite nach der ersten speichert
+- **THEN** lehnt das System den zweiten Speichervorgang ab und bietet den neueren Stand an, ohne die Eingabe der zweiten Person zu verwerfen
+
+#### Scenario: Veröffentlichen eines überholten Stands
+- **WHEN** eine Person eine Meldung veröffentlichen will, die seit dem Öffnen ihrer Vorschau von einer anderen Person geändert wurde
+- **THEN** lehnt das System die Veröffentlichung ab und bietet den neueren Stand an
 
 ## Entfallene Anforderungen (historisch)
 
@@ -288,6 +344,6 @@ Nicht zutreffend — keine der Alt-Apps bietet Verwaltungs- oder Redaktionsfunkt
 | Pflege der Stammdaten-Listen, Ändern von Semesterterminen und Ticket-Bildausschnitt | umgesetzt (Mensa-, Raum- und Links-Liste anlegen/ändern/entfernen; Semestertermine und Ticket-Bildausschnitt änderbar; Backend- und Komponententests je Anforderung) |
 | Ablehnung bei gleichzeitiger Änderung einer Stammdaten-Liste | umgesetzt (zweistufig: `If-Match`-Prüfung und Nebenläufigkeitskennung auf Datenbankebene → `412`; die App lädt daraufhin den neueren Stand nach) |
 | Bedienbarkeit der Weboberfläche ab 1024 Pixeln | **teilweise** — Schwellwertlogik (1024 px) festgelegt und getestet; die Kartenliste ist auf breiten Bildschirmen bereits vollständig bedienbar. Das eigene **mehrspaltige Tabellen-Rendering** ab 1024 px steht noch aus (Prüfprotokoll `specs/pruefprotokolle/2026-09-02-schritt-3-verwaltung.md`). |
-| Meldungsredaktion, Entfernen zurückgezogener Meldungen, Vorschau vor Veröffentlichung | offen — News-Redaktion, Roadmap-Schritt 7 (Capability `news`) |
+| Meldungsredaktion, Entfernen zurückgezogener Meldungen, Vorschau vor Veröffentlichung, Ablehnung bei gleichzeitiger Änderung einer Meldung | umgesetzt mit dem Change `news-redaktion` (Roadmap-Schritt 7): Bereich „Meldungen“ in App und Weboberfläche mit Editor, Vorschau aus den Bausteinen des News-Tabs, Zurückziehen mit Bestätigung; Backend-Endpunkte unter `/meldungen/entwuerfe` hinter `fsr-redaktion` mit `If-Match` und Verwaltungsprotokoll. Backend- und Komponententests je Requirement. **Ausstehend:** Geräteabnahme gegen ein laufendes Backend (Change-Aufgabe 5.3). |
 | Liste gemeldeter Bewertungskommentare bis Abschluss des Imports trotz unlesbarer Zeilen | offen — zweite Ausbaustufe |
-| Web-Export-Auslieferung (`specs/decisions/0018-verwaltungsoberflaeche-react-native-web.md`) | umgesetzt — der Deploy-Workflow baut den Expo-Web-Export mit `experiments.baseUrl='/admin'` nach `wwwroot/admin`, das Backend liefert ihn unter `https://api.fb4.it/admin` aus (`Program.cs`, `deploy/nginx-fsrfb4aas.conf`). Erstmals real 2026-09-04. **Ausstehend:** `https://api.fb4.it/admin` als Redirect-URI in der Authentik-Anwendung eintragen, damit der Browser-Anmeldevorgang durchläuft (Betriebseinstellung); danach der erste schreibende Rollenwechsel über den Browser. |
+| Auslieferung der Weboberfläche unter /admin (`specs/decisions/0018-verwaltungsoberflaeche-react-native-web.md`) | umgesetzt — der Deploy-Workflow baut den Expo-Web-Export mit `experiments.baseUrl='/admin'` nach `wwwroot/admin`, das Backend liefert ihn unter `https://api.fb4.it/admin` aus (`Infrastructure/Verwaltungsoberflaeche.cs`, `deploy/nginx-fsrfb4aas.conf`). Erstmals real 2026-09-04 — bis 2026-11-26 allerdings mit weißer Seite, weil der SPA-Rückfall auch das Skriptbündel als `index.html` beantwortete (Issue #73, Change `2026-11-26-admin-weboberflaeche-auslieferung`); seither belegt durch Backend-Tests, live erst nach dem nächsten Deploy. **Ausstehend:** `https://api.fb4.it/admin` als Redirect-URI in der Authentik-Anwendung eintragen, damit der Browser-Anmeldevorgang durchläuft (Betriebseinstellung); danach der erste schreibende Rollenwechsel über den Browser. |
