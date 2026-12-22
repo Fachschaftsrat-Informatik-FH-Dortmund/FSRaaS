@@ -23,6 +23,8 @@ jest.mock('expo-secure-store', () => require('@/areas/semester-ticket/testing/fa
 async function befuellen() {
   __dateien.set('file:///dokumente/ticket.bin', 'x');
   __dateien.set('file:///cache/ticket-render-1.png', 'x');
+  // Export des Stundenplans (`schedule/exportDatei.ts`) — bleibt nach dem Teilen liegen.
+  __dateien.set('file:///cache/stundenplan.ics', 'x');
   for (const name of Object.values(SECURE_SCHLUESSEL)) __eintraege.set(name, 'geheim');
   await AsyncStorage.setItem('fb4:planStore', '[]');
   await AsyncStorage.setItem('fb4:query-cache', '{}');
