@@ -35,16 +35,16 @@ function istAngenommen(a: PlanEntry, b: PlanEntry): boolean {
 }
 
 /**
- * Eine Prüfung findet an genau einem Datum statt. Sie kollidiert nur mit einem
- * Termin, dessen Gültigkeitszeitraum dieses Datum einschließt — das
- * Termindetail vergleicht sonst allein den Wochentag. Ihr Zeitraum ist ein
- * einzelner Zeitpunkt (Mittag ihres Tages, `pruefungen.ts`).
+ * Zwei Termine kollidieren nur, wenn sich ihre Gültigkeitszeiträume
+ * überschneiden (`null` = an dieser Seite offen) — die Wochenansicht filtert
+ * nach Datum, das Termindetail vergleicht sonst allein den Wochentag. Prüfung
+ * und einmaliger Termin tragen als Zeitraum einen einzelnen Zeitpunkt
+ * (Mittag ihres Tages).
  */
 function amSelbenDatumMoeglich(a: PlanEntry, b: PlanEntry): boolean {
-  const [pruefung, anderer] = a.kind === 'pruefung' ? [a, b] : [b, a];
-  if (pruefung.kind !== 'pruefung' || pruefung.gueltigVon === null) return true;
-  const tag = pruefung.gueltigVon;
-  return (anderer.gueltigVon === null || anderer.gueltigVon <= tag) && (anderer.gueltigBis === null || anderer.gueltigBis >= tag);
+  const beginntVorEnde = (x: PlanEntry, y: PlanEntry) =>
+    x.gueltigVon === null || y.gueltigBis === null || x.gueltigVon <= y.gueltigBis;
+  return beginntVorEnde(a, b) && beginntVorEnde(b, a);
 }
 
 /**

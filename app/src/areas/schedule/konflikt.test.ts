@@ -228,3 +228,20 @@ describe('Auswahl aus dem offiziellen Prüfungsplan: Prüfung als belegte Zeit',
     expect(ermittleKonflikte([pruefung, spaeter], JETZT_SEK).offen).toEqual([]);
   });
 });
+
+describe('Konflikthinweis bei überschneidenden Terminen', () => {
+  const einmalig = (id: string, tag: number) =>
+    termin({ id, gueltigVon: tag, gueltigBis: tag, wiederkehrend: false } as Partial<PlanEntry> & { id: string });
+
+  it('Termine an verschiedenen Daten: kein Konflikt ohne gemeinsamen Gültigkeitszeitraum', () => {
+    expect(ermittleKonflikte([einmalig('a', 1000), einmalig('b', 2000)], JETZT_SEK).offen).toHaveLength(0);
+    const semester = termin({ id: 's', gueltigVon: 3000, gueltigBis: 9000 });
+    expect(ermittleKonflikte([einmalig('a', 1000), semester], JETZT_SEK).offen).toHaveLength(0);
+  });
+
+  it('meldet den Konflikt bei gemeinsamem Datum', () => {
+    const semester = termin({ id: 's', gueltigVon: 500, gueltigBis: null });
+    expect(ermittleKonflikte([einmalig('a', 1000), semester], JETZT_SEK).offen).toHaveLength(1);
+    expect(ermittleKonflikte([einmalig('a', 1000), einmalig('b', 1000)], JETZT_SEK).offen).toHaveLength(1);
+  });
+});
