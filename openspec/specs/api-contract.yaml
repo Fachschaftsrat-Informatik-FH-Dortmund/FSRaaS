@@ -478,7 +478,10 @@ paths:
         - name: zeitpunkt
           in: query
           required: false
-          description: Bezugszeitpunkt der Belegung; ohne Angabe „jetzt".
+          description: >-
+            Bezugszeitpunkt der Belegung; ohne Angabe „jetzt". Die Zahl der
+            Besetzt-Meldungen bezieht sich auf den späteren von diesem Zeitpunkt
+            und „jetzt".
           schema: { type: string, format: date-time }
         - $ref: "#/components/parameters/IfNoneMatch"
       responses:
