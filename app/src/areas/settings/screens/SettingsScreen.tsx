@@ -10,6 +10,8 @@ import { logError } from '@/errors/AppError';
 import {
   readStartView, writeStartView, startViewOptions, type StartView,
 } from '@/navigation/startView';
+import { useBenachrichtigungEinstellung } from '@/areas/canteen/benachrichtigungEinstellung';
+import { richteAbgleichFuerBestandEin } from '@/areas/canteen/registerBackgroundTask';
 import { usePriceGroup, priceGroups, type PriceGroup } from '@/areas/canteen/priceGroup';
 import { useHelligkeitEinstellung } from '@/areas/semester-ticket/helligkeitEinstellung';
 import { useAppearanceMode, useTheme, appearanceModes, type AppearanceMode } from '@/theme';
@@ -31,6 +33,17 @@ export function SettingsScreen() {
   const { preference, setPreference } = useLanguage();
   const { group, setGroup } = usePriceGroup();
   const { erhoehen: ticketHell, setErhoehen: setTicketHell } = useHelligkeitEinstellung();
+  const { ein: lieblingsHinweis, setEin: setLieblingsHinweis } = useBenachrichtigungEinstellung();
+  const [hinweisGesperrt, setHinweisGesperrt] = useState(false);
+  const schalteLieblingsHinweis = async (ein: boolean) => {
+    setHinweisGesperrt(false);
+    try {
+      await setLieblingsHinweis(ein);
+      if (ein) setHinweisGesperrt(!(await richteAbgleichFuerBestandEin({ fragen: true })));
+    } catch (error) {
+      logError('settings.lieblingsHinweis', error);
+    }
+  };
   const ios = Platform.OS === 'ios';
   const labelStyle = [styles.label, { color: ios ? colors.textMuted : colors.text }, ios && styles.labelIos];
   const rowStyle = [
@@ -105,6 +118,21 @@ export function SettingsScreen() {
           <Text style={[styles.rowText, { color: colors.text }]}>{t('settings.canteenSelection')}</Text>
           <Text style={[styles.rowText, { color: colors.textMuted }]}>›</Text>
         </Pressable>
+        <View style={rowStyle}>
+          <Text style={[styles.rowText, styles.rowLabel, { color: colors.text }]}>
+            {t('settings.favoriteDishNotification')}
+          </Text>
+          <Switch
+            value={lieblingsHinweis}
+            onValueChange={(ein) => void schalteLieblingsHinweis(ein)}
+            accessibilityLabel={t('settings.favoriteDishNotification')}
+          />
+        </View>
+        {hinweisGesperrt ? (
+          <Text accessibilityLiveRegion="polite" style={{ color: colors.textMuted }}>
+            {t('settings.favoriteDishNotificationBlocked')}
+          </Text>
+        ) : null}
       </View>
 
       <View style={styles.group}>

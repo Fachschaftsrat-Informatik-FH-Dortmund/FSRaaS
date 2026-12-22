@@ -43,7 +43,8 @@ public static class BesetztMeldungEndpoints
             var jetzt = zeit.GetUtcNow();
             // Maßgeblich ist die Auslösung auf dem Gerät; eine vorgehende Geräteuhr
             // kann die Meldung nicht über den Eingang hinaus verlängern.
-            var gemeldetAm = eingabe.GemeldetAm > jetzt ? jetzt : eingabe.GemeldetAm;
+            // Npgsql speichert nur UTC.
+            var gemeldetAm = (eingabe.GemeldetAm > jetzt ? jetzt : eingabe.GemeldetAm).ToUniversalTime();
             var meldung = new BesetztMeldung { Id = id, RoomId = roomId, GemeldetAm = gemeldetAm };
 
             // Beim Eingang schon abgelaufen (lange in der Offline-Warteschlange):

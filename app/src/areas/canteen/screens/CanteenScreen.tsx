@@ -14,12 +14,12 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 
 import { quelleMaxAlter } from '@/cache/ttl';
-import { useConsent } from '@/consent/ConsentProvider';
+import { logError } from '@/errors/AppError';
 import { useTheme } from '@/theme';
 import { BlaetterSymbol } from '@/ui/BlaetterSymbol';
-import { ConfirmDialog } from '@/ui/ConfirmDialog';
 import { GlassSurface } from '@/ui/GlassSurface';
 import { AppButton, MessageView } from '@/ui/primitives';
+import { SchreibwarteschlangeStatus } from '@/ui/SchreibwarteschlangeStatus';
 import { Screen } from '@/ui/Screen';
 import { AsyncStates, type QueryLike } from '@/ui/state/AsyncStates';
 import {
@@ -31,23 +31,23 @@ import {
   type Oeffnungsangaben,
 } from '../api';
 import { konsolidiere, type KonsolidiertesGericht } from '../consolidate';
-import { useFavorites } from '../favorites';
+import {
+  useBewertungen,
+  useEigeneBewertungenAbgleich,
+  useEigeneStufen,
+  type Bewertungsuebersicht,
+} from '../bewertungen';
+import { ART_LOESCHEN, BEWERTUNGS_ARTEN, type BewertungsAuftrag } from '../eigeneBewertungen';
+import { gerichtZiel } from '../gerichtRoute';
 import { useGerichtFilter } from '../filter';
 import { useSortierGruppierung } from '../sortierPreset';
 import { wendeAn, type SortierKontext } from '../sortierung';
-import {
-  benachrichtigungBerechtigungAnfragen,
-  benachrichtigungErlaubt,
-} from '../notifications';
 import { formatDatum } from '../datum';
 import { preisFuer, preisText } from '../preise';
+import { BewertungAnzeige } from '../ui/BewertungAnzeige';
 import { AllergeneZusatzstoffe, Co2Angabe, GerichtName } from '../ui/GerichtAngaben';
 import { usePriceGroup, type PriceGroup } from '../priceGroup';
-import {
-  fuehreLieblingsgerichtAbgleichAus,
-  lieblingsgerichtAbgleichRegistrieren,
-  nachholenBeimAppStart,
-} from '../registerBackgroundTask';
+import { nachholenBeimAppStart, richteAbgleichFuerBestandEin } from '../registerBackgroundTask';
 import { useCanteenSelection } from '../selection';
 import { AnkerListe } from '@/ui/AnkerListe';
 import { wischRichtung } from '../gesten';
@@ -67,9 +67,9 @@ import { useHeute } from '../useHeute';
 // Auswahlreihenfolge gebunden. Blättern über die Datumsauswahl (MENSA-F-045) und
 // Wischen (MENSA-F-046), begrenzt auf heute und Folgetage (MENSA-F-042),
 // geschlossene Wochenendtage übersprungen (Requirement „Überspringen
-// geschlossener Wochenendtage"). Herunterziehen lädt neu (MENSA-F-240). Der
-// Stern-Merker (MENSA-F-080, in der Spec entfallen) bleibt bewusst bis
-// Roadmap-Schritt 9 im Code — siehe canteen/spec.md „Umsetzungsstand".
+// geschlossener Wochenendtage"). Herunterziehen lädt neu (MENSA-F-240). Je
+// Gericht die Gesamtbewertung als reine Anzeige; bewertet wird in der
+// Detailansicht (Capability `canteen-ratings`).
 
 export function CanteenScreen() {
   const { t } = useTranslation();
@@ -88,6 +88,14 @@ export function CanteenScreen() {
   useEffect(() => {
     void nachholenBeimAppStart();
   }, []);
+  useEigeneBewertungenAbgleich();
+  // Lieblingsgerichte können von einem anderen Gerät stammen: ohne Rückfrage
+  // anmelden, wenn die Berechtigung schon besteht.
+  const hatLieblingsgericht = Object.values(useEigeneStufen()).includes(3);
+  useEffect(() => {
+    if (!hatLieblingsgericht) return;
+    richteAbgleichFuerBestandEin({ fragen: false }).catch((error: unknown) => logError('mensa.weckruf', error));
+  }, [hatLieblingsgericht]);
 
   // Öffnungsangaben je gewählter Mensa (Requirement „Öffnungszeiten je Mensa und
   // Wochentag"): ein Abruf je Mensa, unabhängig vom angezeigten Tag — die Antwort
@@ -194,6 +202,15 @@ export function CanteenScreen() {
         </Pressable>
       </GlassSurface>
 
+      <SchreibwarteschlangeStatus
+        arten={BEWERTUNGS_ARTEN}
+        beschreibe={(e) =>
+          t(e.art === ART_LOESCHEN ? 'bewertung.auftragLoeschen' : 'bewertung.auftragSpeichern', {
+            name: (e.auftrag.nutzdaten as BewertungsAuftrag).name,
+          })
+        }
+      />
+
       <MensaListe
         ids={ids}
         datum={datum}
@@ -299,7 +316,7 @@ function GerichtListe({
   mensen,
   oeffnungVon,
   onBlaettern,
-  onAktualisieren,
+  onAktualisieren: speiseplanNeuLaden,
   aktualisiertGerade,
 }: {
   proMensa: {
@@ -318,12 +335,16 @@ function GerichtListe({
 }) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
-  const favorites = useFavorites();
-  const consent = useConsent();
-  // Requirement „Bestätigungsdialoge als Pop-up": Rückfrage bei fehlender
-  // Zustimmung als ConfirmDialog statt `Alert.alert` (im Web-Export wirkungslos).
-  const [zustimmungFehlt, setZustimmungFehlt] = useState(false);
-  const [benachrichtigungAus, setBenachrichtigungAus] = useState(false);
+  const router = useRouter();
+  const eigeneStufen = useEigeneStufen();
+  const { karte: uebersichten, neuLaden: bewertungenNeuLaden } = useBewertungen(
+    proMensa.map((p) => p.mensaId),
+    datum,
+  );
+  const onAktualisieren = () => {
+    speiseplanNeuLaden();
+    bewertungenNeuLaden();
+  };
   const { group } = usePriceGroup();
   const { betroffen } = useGerichtFilter();
   const { aktiv: preset } = useSortierGruppierung();
@@ -354,8 +375,7 @@ function GerichtListe({
 
   // Sortier-/Gruppiermodell (Requirements „Wahl der Gruppierung" ff.): die
   // Abschnitte folgen dem aktiven Preset statt der festen Mensa-Gliederung. Die
-  // maßgebliche Mensa bleibt an die Auswahlreihenfolge gebunden. Der
-  // Bewertungs-Resolver liefert bis Roadmap-Schritt 9 immer `undefined` (D4).
+  // maßgebliche Mensa bleibt an die Auswahlreihenfolge gebunden.
   const kontext: SortierKontext = {
     preisGruppe: group,
     mensaReihenfolge: ids,
@@ -364,7 +384,10 @@ function GerichtListe({
     // Überschrift eines CO₂-Klassen-Abschnitts — derselbe Klartext wie am
     // Gericht, damit Abschnitt und Abzeichen dieselbe Sprache sprechen.
     co2Name: (klasse) => t('mensa.co2Klasse', { klasse }),
-    bewertung: () => undefined,
+    bewertung: (schluessel, art) =>
+      art === 'community'
+        ? uebersichten.get(schluessel)?.gesamt.durchschnitt
+        : eigeneStufen[schluessel],
   };
   const struktur = wendeAn(preset, konsolidierung, kontext);
   const mensaGruppierung = struktur.gruppierungAktiv && preset.gruppierung === 'mensa';
@@ -584,30 +607,6 @@ function GerichtListe({
     );
   }
 
-  async function markiere(gericht: KonsolidiertesGericht) {
-    if (!consent.personalDataAllowed) {
-      setZustimmungFehlt(true);
-      return;
-    }
-
-    const wirdMarkiert = !favorites.has(gericht.schluessel);
-    favorites.toggle({
-      schluessel: gericht.schluessel,
-      bezeichnung: gericht.massgeblich.bezeichnung,
-    });
-
-    if (wirdMarkiert) {
-      const schonErlaubt = await benachrichtigungErlaubt();
-      const erlaubt = schonErlaubt || (await benachrichtigungBerechtigungAnfragen());
-      if (!erlaubt) {
-        setBenachrichtigungAus(true);
-      } else {
-        await lieblingsgerichtAbgleichRegistrieren();
-        void fuehreLieblingsgerichtAbgleichAus();
-      }
-    }
-  }
-
   return (
     <>
       <AnkerListe
@@ -692,38 +691,17 @@ function GerichtListe({
                     zeigeAnbieter={mensaGruppierung ? g.anbieter.length > 1 : !nurEineMensa}
                     nameVon={nameVon}
                     group={group}
-                    favorit={favorites.has(g.schluessel)}
-                    onStern={() => void markiere(g)}
+                    favorit={eigeneStufen[g.schluessel] === 3}
+                    uebersicht={uebersichten.get(g.schluessel)}
+                    onOeffnen={() =>
+                      router.push(gerichtZiel(g.schluessel, g.massgeblich.mensaId, datum))
+                    }
                   />
                 ))}
               </View>
             ),
           };
         })}
-      />
-      <ConfirmDialog
-        visible={zustimmungFehlt}
-        title={t('consent.requiredTitle')}
-        message={t('consent.requiredBody')}
-        actions={[
-          {
-            label: t('consent.reviewNow'),
-            variant: 'primary',
-            onPress: () => {
-              setZustimmungFehlt(false);
-              void consent.accept();
-            },
-          },
-          { label: t('common.cancel'), onPress: () => setZustimmungFehlt(false) },
-        ]}
-        onDismiss={() => setZustimmungFehlt(false)}
-      />
-      <ConfirmDialog
-        visible={benachrichtigungAus}
-        title={t('mensa.benachrichtigungAusTitel')}
-        message={t('mensa.benachrichtigungAusHinweis')}
-        actions={[{ label: t('common.understood'), onPress: () => setBenachrichtigungAus(false) }]}
-        onDismiss={() => setBenachrichtigungAus(false)}
       />
     </>
   );
@@ -735,41 +713,37 @@ function GerichtKarte({
   nameVon,
   group,
   favorit,
-  onStern,
+  uebersicht,
+  onOeffnen,
 }: {
   eintrag: KonsolidiertesGericht;
   zeigeAnbieter: boolean;
   nameVon: (id: string) => string;
   group: PriceGroup;
   favorit: boolean;
-  onStern: () => void;
+  uebersicht: Bewertungsuebersicht | undefined;
+  onOeffnen: () => void;
 }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const g = eintrag.massgeblich;
 
   return (
-    <View
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint={t('bewertung.oeffnenHinweis')}
+      onPress={onOeffnen}
       style={[
         styles.karte,
         { borderColor: colors.border },
         favorit && { backgroundColor: colors.surface },
       ]}
     >
-      <View style={styles.kartekopf}>
-        <GerichtName gericht={g} style={styles.bezeichnungSpalte} />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ selected: favorit }}
-          accessibilityLabel={favorit ? t('mensa.lieblingEntfernen') : t('mensa.lieblingMarkieren')}
-          onPress={onStern}
-          style={styles.stern}
-        >
-          <Text style={{ color: favorit ? colors.accent : colors.textMuted, fontSize: 20 }}>
-            {favorit ? '★' : '☆'}
-          </Text>
-        </Pressable>
-      </View>
+      <GerichtName gericht={g} />
+      {favorit ? (
+        <Text style={[styles.liebling, { color: colors.text }]}>{t('mensa.lieblingsgericht')}</Text>
+      ) : null}
+      {uebersicht ? <BewertungAnzeige mittel={uebersicht.gesamt} /> : null}
 
       {zeigeAnbieter ? (
         <Text style={[styles.anbieter, { color: colors.textMuted }]}>
@@ -793,7 +767,7 @@ function GerichtKarte({
       </Text>
 
       <AllergeneZusatzstoffe gericht={g} />
-    </View>
+    </Pressable>
   );
 }
 
@@ -866,14 +840,7 @@ const styles = StyleSheet.create({
   },
   hinweisZeile: { fontSize: 13 },
   karte: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 4 },
-  kartekopf: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  bezeichnungSpalte: { flex: 1 },
-  stern: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  liebling: { fontSize: 13, fontWeight: '700' },
   anbieter: { fontSize: 13 },
   kennzeichnungen: { fontSize: 13 },
   preise: { fontSize: 14 },
