@@ -1,4 +1,5 @@
 import { Text } from 'react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react-native';
 
 import * as oidc from './oidc';
@@ -28,9 +29,11 @@ function Probe() {
 
 async function mount() {
   render(
-    <AuthProvider>
-      <Probe />
-    </AuthProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>
+    </QueryClientProvider>,
   );
   await act(async () => {});
 }

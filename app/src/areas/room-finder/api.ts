@@ -2,13 +2,14 @@ import { useQuery } from '@tanstack/react-query';
 
 import type { components } from '@/api/generated/schema';
 import { gcTime, staleTime } from '@/cache/ttl';
-import { api, unwrap } from '@/net/client';
+import { unwrap } from '@/net/client';
+import { geschuetzteApi } from '@/net/geschuetzt';
 
 // Lesezugriff des Raum-Bereichs über das eigene Backend (Capability
 // `room-finder`, Requirement „Raumtermine über den Backend-Zwischenspeicher
-// beziehen"). Kontofrei. Die App spricht INT-009 nie selbst an; alle Sichten
-// leiten sich aus dem Raumplan-Zwischenspeicher des Backends und der
-// kuratierten Raumliste aus `/stammdaten` ab (Change `raumsuche-app`).
+// beziehen"). Nur für Berechtigte (ADR 0022). Die App spricht INT-009 nie
+// selbst an; alle Sichten leiten sich aus dem Raumplan-Zwischenspeicher des
+// Backends und der kuratierten Raumliste aus `/raeume` ab.
 
 export type RaumStatus = components['schemas']['RaumStatus'];
 export type Raumtermin = components['schemas']['Raumtermin'];
@@ -45,7 +46,7 @@ export function useRaumuebersicht(zeitpunkt?: string) {
     refetchInterval: jetzt ? JETZT_TAKT_MS : false,
     queryFn: async () =>
       unwrap(
-        await api.GET('/raeume/uebersicht', {
+        await geschuetzteApi.GET('/raeume/uebersicht', {
           params: { query: zeitpunkt ? { zeitpunkt } : {} },
         }),
       ),
@@ -55,10 +56,10 @@ export function useRaumuebersicht(zeitpunkt?: string) {
 /** Kuratierte Raumliste mit Größenklasse, E-Key und Schließzeit (Requirement „Raumsuche auf kuratierte Liste beschränken"). */
 export function useKuratierteRaeume() {
   return useQuery<Raum[]>({
-    queryKey: ['stammdaten', 'raeume'],
+    queryKey: ['raeume'],
     staleTime: staleTime('stammdaten'),
     gcTime: gcTime('stammdaten'),
-    queryFn: async () => unwrap(await api.GET('/stammdaten')).raeume,
+    queryFn: async () => unwrap(await geschuetzteApi.GET('/raeume')),
   });
 }
 
@@ -73,7 +74,7 @@ export function useLaufwege(aktiv: boolean) {
     enabled: aktiv,
     staleTime: staleTime('stammdaten'),
     gcTime: gcTime('stammdaten'),
-    queryFn: async () => unwrap(await api.GET('/raeume/laufwege')),
+    queryFn: async () => unwrap(await geschuetzteApi.GET('/raeume/laufwege')),
   });
 }
 
@@ -86,7 +87,7 @@ export function useRaumbelegung(roomId: string, datum: string) {
     gcTime: gcTime('raumtermine'),
     queryFn: async () =>
       unwrap(
-        await api.GET('/raeume/{roomId}/belegung', {
+        await geschuetzteApi.GET('/raeume/{roomId}/belegung', {
           params: { path: { roomId }, query: { datum } },
         }),
       ),

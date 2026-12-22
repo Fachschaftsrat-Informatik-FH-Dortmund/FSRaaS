@@ -710,7 +710,13 @@
     "offlineTitle": "Keine Verbindung",
     "offlineBody": "Prüfe deine Internetverbindung und versuche es erneut."
   },
+  "zugang": {
+    "anmelden": "Stundenplan- und Raumdaten gibt es nur für FB4-Angehörige. Melde dich mit deinem FH-Konto an.",
+    "nichtBerechtigt": "Stundenplan- und Raumdaten sind FB4-Angehörigen vorbehalten. Dein Konto gehört nicht dazu.",
+    "nichtEingerichtet": "Stundenplan- und Raumdaten gibt es nur mit Anmeldung. In dieser App ist sie noch nicht eingerichtet."
+  },
   "error": {
+    "anmeldungNoetig": "Dafür musst du angemeldet sein.",
     "offline": "Keine Internetverbindung.",
     "timeout": "Die Anfrage hat zu lange gedauert.",
     "server": "Der Dienst ist gerade nicht erreichbar.",

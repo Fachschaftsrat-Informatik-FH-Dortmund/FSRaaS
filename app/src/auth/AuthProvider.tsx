@@ -1,11 +1,14 @@
 import {
-  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
+  createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState,
   type ReactNode,
 } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 
 import { AppError, logError } from '@/errors/AppError';
+import { meldeTokengeberAn } from '@/net/geschuetzt';
+import { verwerfeGeschuetzteAbfragen } from '@/state/geschuetzteAbfragen';
 import type { AdminRole } from './claims';
-import { decodeJwt, displayNameFromClaims, rolesFromClaims } from './claims';
+import { decodeJwt, displayNameFromClaims, istFb4AngehoerigAusClaims, rolesFromClaims } from './claims';
 import * as oidc from './oidc';
 import { needsRefresh, sessionFromTokenResponse, type StoredSession } from './session';
 import { clearSession, loadSession, saveSession } from './tokenStore';
@@ -16,6 +19,8 @@ export interface AuthValue {
   status: AuthStatus;
   roles: AdminRole[];
   displayName?: string;
+  /** Berechtigung für Stundenplan- und Raumdaten (ADR 0022). */
+  istFb4Angehoerig: boolean;
   /** Öffnet den Systembrowser für die Anmeldung (SEC-F-040). */
   signIn: () => Promise<void>;
   /** Lokales Entfernen (DATA-F-130) und serverseitige Abmeldung (IDENT-F-140). */
@@ -34,6 +39,7 @@ function derive(session: StoredSession | null) {
   const claims = decodeJwt(session?.idToken ?? session?.accessToken);
   return {
     roles: session ? rolesFromClaims(claims) : [],
+    istFb4Angehoerig: session ? istFb4AngehoerigAusClaims(claims) : false,
     displayName: session ? displayNameFromClaims(claims) : undefined,
   };
 }
@@ -58,6 +64,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const sessionRef = useRef<StoredSession | null>(null);
   // Verhindert parallele Erneuerungen desselben Refresh-Tokens.
   const refreshing = useRef<Promise<string | null> | null>(null);
+  const queryClient = useQueryClient();
+  // Erfüllt, sobald die abgelegte Sitzung gelesen ist: Wer beim Start schon ein
+  // Token braucht, wartet darauf, statt als „nicht angemeldet" zu gelten.
+  const [laden] = useState(() => {
+    let fertig = () => {};
+    const bereit = new Promise<void>((resolve) => {
+      fertig = resolve;
+    });
+    if (!oidc.isConfigured()) fertig();
+    return { bereit, fertig };
+  });
 
   useEffect(() => {
     if (!oidc.isConfigured()) return;
@@ -73,19 +90,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!aktiv) return;
         logError('auth.load', error);
         setStatus('signed-out');
-      });
+      })
+      .finally(laden.fertig);
     return () => {
       aktiv = false;
     };
-  }, []);
+  }, [laden]);
 
   const persist = useCallback(async (s: StoredSession | null) => {
     sessionRef.current = s;
     setSession(s);
     setStatus(s ? 'signed-in' : 'signed-out');
-    if (s) await saveSession(s);
-    else await clearSession();
-  }, []);
+    if (s) {
+      await saveSession(s);
+      return;
+    }
+    // Abmelden und endgültiger Ablauf: Raum- und Prüfungsplandaten gehen mit.
+    verwerfeGeschuetzteAbfragen(queryClient);
+    await clearSession();
+  }, [queryClient]);
 
   const signIn = useCallback(async () => {
     const tokens = await oidc.signInInteractive();
@@ -130,6 +153,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const getAccessToken = useCallback(async (): Promise<string | null> => {
+    await laden.bereit;
     const aktuell = sessionRef.current;
     if (!aktuell) return null;
     if (!needsRefresh(aktuell)) return aktuell.accessToken;
@@ -141,11 +165,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refreshing.current = null;
     });
     return refreshing.current;
-  }, [persist, erneuern]);
+  }, [persist, erneuern, laden]);
+
+  // Layout-Effekt: angemeldet, bevor die Abfrage-Effekte darunter laufen.
+  useLayoutEffect(() => meldeTokengeberAn(getAccessToken), [getAccessToken]);
 
   const value = useMemo<AuthValue>(() => {
-    const { roles, displayName } = derive(session);
-    return { status, roles, displayName, signIn, signOut, getAccessToken };
+    const { roles, displayName, istFb4Angehoerig } = derive(session);
+    return { status, roles, displayName, istFb4Angehoerig, signIn, signOut, getAccessToken };
   }, [status, session, signIn, signOut, getAccessToken]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

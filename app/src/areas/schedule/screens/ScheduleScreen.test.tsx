@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { configure, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import { StyleSheet } from 'react-native';
@@ -61,6 +62,18 @@ jest.mock('../api', () => ({
     istRueckfall: mockIstRueckfall,
   }),
   useTermineFuerEndpunkte: () => mockAuswahlbestand,
+}));
+
+let mockBerechtigt = true;
+jest.mock('@/auth/AuthProvider', () => ({
+  useAuth: () => ({ status: mockBerechtigt ? 'signed-in' : 'signed-out', istFb4Angehoerig: mockBerechtigt }),
+}));
+const mockGeschuetzt = jest.fn(async (_pfad: string) => ({
+  data: { geaendertAm: null },
+  response: { ok: true, status: 200 },
+}));
+jest.mock('@/net/geschuetzt', () => ({
+  geschuetzteApi: { GET: (pfad: string) => mockGeschuetzt(pfad) },
 }));
 
 const mockPush = jest.fn();
@@ -184,12 +197,14 @@ async function seed(entries: PlanEntry[], einstellungen: Record<string, unknown>
   __resetModulnamenForTest();
 }
 
-async function zeige() {
-  render(
+async function zeige(client?: QueryClient) {
+  const bildschirm = (
     <ThemeProvider>
       <ScheduleScreen />
-    </ThemeProvider>,
+    </ThemeProvider>
   );
+  // Nur mit Berechtigung und künftiger Prüfung fragt die Ansicht selbst etwas ab.
+  render(client ? <QueryClientProvider client={client}>{bildschirm}</QueryClientProvider> : bildschirm);
   await waitFor(() => expect(screen.queryByText('Wird geladen …')).toBeNull());
 }
 
@@ -199,6 +214,7 @@ beforeAll(() => configure({ asyncUtilTimeout: 10_000 }));
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockBerechtigt = true;
   mockVorlesungszeit = { data: { von: null, bis: null } };
   mockStudiengaengeZustand = undefined;
   mockIstRueckfall = false;
@@ -1288,6 +1304,30 @@ const PRUEFUNG = alsPlanEintrag(
   },
   'pruefung',
 );
+
+describe('Prüfungsauswahl nur nach Anmeldung', () => {
+  const KUENFTIG = { ...PRUEFUNG, ende: new Date(2026, 8, 9, 23, 0).toISOString() };
+
+  it('Übernommene Prüfungen nach dem Abmelden und Kein Abgleich ohne Anmeldung: sichtbar, ohne Abruf und Fehler', async () => {
+    mockBerechtigt = false;
+    await seed([KUENFTIG]);
+    await zeige();
+
+    expect(screen.getByTestId('kachel-pruefung')).toBeTruthy();
+    expect(mockGeschuetzt).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Prüfungsplan/)).toBeNull();
+  });
+
+  it('fragt mit Berechtigung den Änderungszeitpunkt ab', async () => {
+    await seed([KUENFTIG]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await zeige(client);
+
+    await waitFor(() => expect(mockGeschuetzt).toHaveBeenCalledWith('/stundenplan/pruefungsplan/stand'));
+    cleanup();
+    client.clear();
+  });
+});
 
 describe('Visuelle Kennzeichnung von Prüfungsterminen', () => {
   it('trägt Symbol, Text, Vorlesetext und einen eigenen Rahmen', async () => {

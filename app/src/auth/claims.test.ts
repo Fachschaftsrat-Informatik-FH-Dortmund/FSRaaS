@@ -1,4 +1,6 @@
-import { decodeJwt, displayNameFromClaims, hasAnyAdminRole, rolesFromClaims } from './claims';
+import {
+  decodeJwt, displayNameFromClaims, hasAnyAdminRole, istFb4AngehoerigAusClaims, rolesFromClaims,
+} from './claims';
 
 // Baut ein Token mit gegebener Nutzlast (Signatur belanglos — die prüft das Backend).
 function token(payload: Record<string, unknown>): string {
@@ -39,5 +41,29 @@ describe('decodeJwt', () => {
 
   it('liest den Anzeigenamen aus name/preferred_username/email', () => {
     expect(displayNameFromClaims(decodeJwt(token({ preferred_username: 'tb' })))).toBe('tb');
+  });
+});
+
+describe('Berechtigung „FB4-Angehörige" aus dem Identitätsanbieter', () => {
+  const berechtigt = (groups: string[]) => istFb4AngehoerigAusClaims(decodeJwt(token({ groups })));
+
+  it('Konto mit Gruppe: gilt als berechtigt', () => {
+    expect(berechtigt(['FB4-Studierende'])).toBe(true);
+  });
+
+  it('Eigenes Konto ohne Gruppe: nicht berechtigt', () => {
+    expect(berechtigt([])).toBe(false);
+    expect(berechtigt(['Irgendwas'])).toBe(false);
+    expect(istFb4AngehoerigAusClaims(null)).toBe(false);
+  });
+
+  it('Verwaltungsrolle: ebenfalls berechtigt', () => {
+    expect(berechtigt(['FSR-Redaktion'])).toBe(true);
+    expect(berechtigt(['Moderation'])).toBe(true);
+  });
+
+  it('die Gruppe der Studierenden gibt keine Verwaltungsrolle', () => {
+    expect(rolesFromClaims(decodeJwt(token({ groups: ['FB4-Studierende'] })))).toEqual([]);
+    expect(hasAnyAdminRole(decodeJwt(token({ groups: ['FB4-Studierende'] })))).toBe(false);
   });
 });

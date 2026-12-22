@@ -4,12 +4,17 @@ import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { AppError } from '@/errors/AppError';
-import { api } from '@/net/client';
+import { geschuetzteApi } from '@/net/geschuetzt';
 import { SCHREIBVORGAENGE } from '@/state/schreibvorgaenge';
 import { leseWarteschlange, registriereSchreibvorgaenge } from '@/state/schreibwarteschlange';
 import { ThemeProvider } from '@/theme';
 import { uhrzeit } from '../zeitraum';
 import { RoomDayScreen } from './RoomDayScreen';
+
+// Die Sperre selbst prüft `RaumsucheZugang.test.tsx`; hier ist die Person berechtigt.
+jest.mock('@/auth/AuthProvider', () => ({
+  useAuth: () => ({ status: 'signed-in', istFb4Angehoerig: true }),
+}));
 
 let mockParams: Record<string, string>;
 jest.mock('expo-router', () => ({
@@ -152,7 +157,7 @@ function antwortVon(status: number, data?: unknown) {
 }
 
 function postQuittiert(gueltigBis: string, merke?: (id: string) => void) {
-  return jest.spyOn(api, 'POST').mockImplementation((async (_pfad: string, optionen: PostOptionen) => {
+  return jest.spyOn(geschuetzteApi, 'POST').mockImplementation((async (_pfad: string, optionen: PostOptionen) => {
     const meldungId = optionen.params.header['Idempotency-Key'] ?? '';
     merke?.(meldungId);
     return antwortVon(202, { meldungId, gueltigBis });
@@ -169,7 +174,7 @@ describe('Raum als besetzt melden', () => {
   it('Besetzt-Meldung offline: in die Offline-Warteschlange eingereiht statt verworfen', async () => {
     mockOnline.mockReturnValue(false);
     onlineManager.setOnline(false);
-    const post = jest.spyOn(api, 'POST');
+    const post = jest.spyOn(geschuetzteApi, 'POST');
     renderScreen();
 
     expect(screen.getByText('Raumsuche offline nicht verfügbar')).toBeTruthy();
@@ -211,7 +216,7 @@ describe('Besetzt-Meldung zurückziehen', () => {
     postQuittiert(iso(90), (id) => {
       meldungId = id;
     });
-    const loeschen = jest.spyOn(api, 'DELETE').mockImplementation((async () => antwortVon(204)) as never);
+    const loeschen = jest.spyOn(geschuetzteApi, 'DELETE').mockImplementation((async () => antwortVon(204)) as never);
     renderScreen();
     fireEvent.press(screen.getByRole('button', { name: 'Als besetzt melden' }));
     await screen.findByRole('button', { name: 'Meldung zurückziehen' });
@@ -228,8 +233,8 @@ describe('Besetzt-Meldung zurückziehen', () => {
   it('noch nicht übertragene Meldung: aus der Warteschlange genommen, nichts gesendet', async () => {
     mockOnline.mockReturnValue(false);
     onlineManager.setOnline(false);
-    const post = jest.spyOn(api, 'POST');
-    const loeschen = jest.spyOn(api, 'DELETE');
+    const post = jest.spyOn(geschuetzteApi, 'POST');
+    const loeschen = jest.spyOn(geschuetzteApi, 'DELETE');
     renderScreen();
     fireEvent.press(screen.getByRole('button', { name: 'Als besetzt melden' }));
     await screen.findByText('Deine Meldung wird übertragen, sobald eine Verbindung besteht.');

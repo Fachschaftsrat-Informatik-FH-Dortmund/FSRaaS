@@ -1,7 +1,9 @@
 import { useMutation, useQueries, useQuery } from '@tanstack/react-query';
 
+import { useAuth } from '@/auth/AuthProvider';
 import { gcTime, staleTime } from '@/cache/ttl';
 import { api, unwrap } from '@/net/client';
+import { geschuetzteApi } from '@/net/geschuetzt';
 import { wendeGueltigkeitszeitraumAn } from './endpunktzeitraum';
 import { holeGruppenkennungZuMatrikelnummer, holeStudiengaenge, holeTermine, type FbwsStudiengang } from './fbwsClient';
 import { normalizeOfficialTermine } from './normalize';
@@ -10,8 +12,9 @@ import type { OfficialTermin } from './typen';
 
 // TanStack-Query-Hooks für den Stundenplan. INT-001 (Studiengänge) und INT-002
 // (Termine) sind Direktabrufe gegen FBWS über `fbwsClient.ts`, kein Zugriff
-// über den eigenen OpenAPI-Vertrag (`@/net/client`s `api` bedient hier nur den
-// Rückfallweg gegen das eigene Backend, INT-008). Gültigkeitsdauer je
+// über den eigenen OpenAPI-Vertrag (gegen das eigene Backend, INT-008, gehen
+// hier nur der Rückfallweg — über `geschuetzteApi`, ADR 0022 — und die
+// öffentlichen Stammdaten). Gültigkeitsdauer je
 // Datenart aus `@/cache/ttl` (DATA-F-080).
 
 export type { FbwsStudiengang };
@@ -22,12 +25,14 @@ export type { FbwsStudiengang };
  * Rückfallliste (`GET /stundenplan/studiengaenge`) ausgewichen — Muster wie
  * `canteen/api.ts`s `useMensen`/`istAusgangsbestand`, hier aber ein zweiter
  * Netzabruf statt eines mitgelieferten Anwendungspakets, da das Backend die
- * Rückfallliste selbst aktuell hält (API-F-240).
+ * Rückfallliste selbst aktuell hält (API-F-240). Die Rückfallliste gibt es nur
+ * für Berechtigte (ADR 0022); ohne Berechtigung entfällt sie still.
  *
  * `zustand` ist die Sicht für die Bildschirme (`quellenZustand.ts`): Er meldet
  * auch dann einen Fehler, wenn die Rückfallliste zwar antwortet, aber leer ist.
  */
 export function useStudiengaenge() {
+  const { status, istFb4Angehoerig } = useAuth();
   const primaer = useQuery<FbwsStudiengang[]>({
     queryKey: ['stundenplanStudiengaenge', 'fbws'],
     staleTime: staleTime('studiengaenge'),
@@ -38,11 +43,11 @@ export function useStudiengaenge() {
   const rueckfallAktiv = primaer.isError;
   const rueckfall = useQuery<FbwsStudiengang[]>({
     queryKey: ['stundenplanStudiengaenge', 'rueckfall'],
-    enabled: rueckfallAktiv,
+    enabled: rueckfallAktiv && istFb4Angehoerig,
     staleTime: staleTime('studiengaenge'),
     gcTime: gcTime('studiengaenge'),
     queryFn: async () => {
-      const liste = unwrap(await api.GET('/stundenplan/studiengaenge'));
+      const liste = unwrap(await geschuetzteApi.GET('/stundenplan/studiengaenge'));
       // Die Rückfallliste des eigenen Backends (INT-008) führt kein `po` —
       // `endpunkte.ts` leitet die Prüfungsordnung dort bei Bedarf aus dem
       // Klarnamen ab (design.md, Entscheidung 2).
@@ -55,7 +60,12 @@ export function useStudiengaenge() {
     },
   });
 
-  const zustand = studiengaengeZustand(primaer, rueckfall);
+  const zustand = studiengaengeZustand(
+    primaer,
+    // Ohne Berechtigung bliebe die abgeschaltete Abfrage ewig „lädt", und
+    // `refetch` liefe auch abgeschaltet.
+    istFb4Angehoerig ? rueckfall : { ...rueckfall, isPending: status === 'loading', refetch: () => {} },
+  );
   const istRueckfall = primaer.data === undefined && zustand.data !== undefined;
   const studiengaenge = zustand.data ?? [];
   return { studiengaenge, istRueckfall, zustand, query: primaer, rueckfallQuery: rueckfall };

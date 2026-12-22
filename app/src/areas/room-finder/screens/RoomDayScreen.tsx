@@ -2,6 +2,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
+import { NurFuerBerechtigte } from '@/auth/NurFuerBerechtigte';
 import { AppError } from '@/errors/AppError';
 import { useOnlineStatus } from '@/state/useOnlineStatus';
 import { useTheme } from '@/theme';
@@ -25,6 +26,14 @@ import { kalendertag, uhrzeit } from '../zeitraum';
 // verfügbaren Raum-Bereich.
 
 export function RoomDayScreen() {
+  return (
+    <NurFuerBerechtigte>
+      <Tagesbelegung />
+    </NurFuerBerechtigte>
+  );
+}
+
+function Tagesbelegung() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const online = useOnlineStatus();

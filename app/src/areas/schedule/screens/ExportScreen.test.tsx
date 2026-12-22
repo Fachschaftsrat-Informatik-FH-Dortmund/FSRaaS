@@ -19,6 +19,7 @@ jest.mock('expo-sharing', () => ({
   shareAsync: jest.fn(() => Promise.resolve()),
 }));
 jest.mock('@/net/client', () => ({ api: { GET: jest.fn() }, unwrap: (r: { data: unknown }) => r.data }));
+jest.mock('@/net/geschuetzt', () => ({ geschuetzteApi: {} }));
 
 const { __dateien } = jest.requireMock<typeof import('../../semester-ticket/testing/fakeFileSystem')>(
   'expo-file-system',
