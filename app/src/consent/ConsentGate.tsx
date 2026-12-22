@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { logError } from '@/errors/AppError';
 import { AppButton, MessageView } from '@/ui/primitives';
 import { useConsent } from './ConsentProvider';
+import { merkeNeuanlageHinweis, NeuanlageHinweis } from './NeuanlageHinweis';
 import { privacyPolicy } from './privacyPolicy';
 
 // Erststart-Gate (SHELL-F-030): Beim allerersten Start — solange keine
@@ -21,6 +22,13 @@ export function ConsentGate({ children }: { children: ReactNode }) {
     Linking.openURL(privacyPolicy.url).catch((e) => logError('consent.openPolicy', e));
   }, []);
 
+  // Nur beim allerersten Start erscheint diese Entscheidung; der Vermerk für den
+  // Neuanlage-Hinweis entsteht vorher, damit ein Abbruch ihn nicht verliert.
+  const entscheiden = useCallback(async (entscheidung: () => Promise<void>) => {
+    await merkeNeuanlageHinweis();
+    await entscheidung();
+  }, []);
+
   if (!ready) return null;
 
   if (status === 'undecided') {
@@ -33,8 +41,8 @@ export function ConsentGate({ children }: { children: ReactNode }) {
           action={
             <View style={styles.actions}>
               <AppButton label={t('consent.openPolicy')} variant="secondary" onPress={openPolicy} />
-              <AppButton label={t('consent.accept')} onPress={() => void accept()} />
-              <AppButton label={t('consent.defer')} variant="secondary" onPress={() => void defer()} />
+              <AppButton label={t('consent.accept')} onPress={() => void entscheiden(accept)} />
+              <AppButton label={t('consent.defer')} variant="secondary" onPress={() => void entscheiden(defer)} />
             </View>
           }
         />
@@ -42,7 +50,12 @@ export function ConsentGate({ children }: { children: ReactNode }) {
     );
   }
 
-  return <>{children}</>;
+  return (
+    <>
+      {children}
+      <NeuanlageHinweis />
+    </>
+  );
 }
 
 const styles = StyleSheet.create({

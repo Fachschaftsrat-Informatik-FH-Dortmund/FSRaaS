@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { Platform, Text } from 'react-native';
 
 import { clearAll, writeJson } from '@/storage/kv';
 import { ConsentProvider } from './ConsentProvider';
@@ -35,6 +35,65 @@ describe('SHELL-F-030 Erststart holt Zustimmung zur Datenschutzerklärung ein', 
     render(<App><Text>Startseite</Text></App>);
     fireEvent.press(await screen.findByRole('button', { name: 'Später – nur Basisfunktionen' }));
     expect(await screen.findByText('Startseite')).toBeTruthy();
+  });
+});
+
+describe('Hinweis auf Neuanlage beim ersten Start', () => {
+  const HINWEIS = /werden nicht übernommen und müssen neu angelegt werden/;
+  const start = () => render(<App><Text>Startseite</Text></App>);
+  const os = Platform.OS;
+  afterEach(() => {
+    Platform.OS = os;
+  });
+
+  it('erscheint beim ersten Start erst nach dem Einwilligungsdialog', async () => {
+    start();
+    await screen.findByText('Datenschutz');
+    expect(screen.queryByText(HINWEIS)).toBeNull();
+
+    fireEvent.press(screen.getByRole('button', { name: 'Zustimmen' }));
+
+    expect(await screen.findByText(HINWEIS)).toBeTruthy();
+    expect(screen.queryByText('Datenschutz')).toBeNull();
+  });
+
+  it('ist abweisbar und erscheint danach nie wieder', async () => {
+    const erster = start();
+    fireEvent.press(await screen.findByRole('button', { name: 'Später – nur Basisfunktionen' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Verstanden' }));
+    await waitFor(() => expect(screen.queryByText(HINWEIS)).toBeNull());
+    erster.unmount();
+
+    start();
+    await screen.findByText('Startseite');
+    await expect(screen.findByText(HINWEIS, {}, { timeout: 300 })).rejects.toThrow();
+  });
+
+  it('bleibt bestehen, wenn die App vor dem Abweisen beendet wird', async () => {
+    const erster = start();
+    fireEvent.press(await screen.findByRole('button', { name: 'Zustimmen' }));
+    await screen.findByText(HINWEIS);
+    erster.unmount();
+
+    start();
+    expect(await screen.findByText(HINWEIS)).toBeTruthy();
+  });
+
+  it('erscheint in einer bestehenden Installation nicht', async () => {
+    await writeJson('privacyPolicyConsent', {
+      decision: 'accepted', version: '2000-01-01', decidedAt: new Date().toISOString(),
+    });
+    start();
+    await screen.findByText('Startseite');
+    await expect(screen.findByText(HINWEIS, {}, { timeout: 300 })).rejects.toThrow();
+  });
+
+  it('erscheint in der Weboberfläche nicht', async () => {
+    Platform.OS = 'web';
+    start();
+    fireEvent.press(await screen.findByRole('button', { name: 'Zustimmen' }));
+    await screen.findByText('Startseite');
+    await expect(screen.findByText(HINWEIS, {}, { timeout: 300 })).rejects.toThrow();
   });
 });
 

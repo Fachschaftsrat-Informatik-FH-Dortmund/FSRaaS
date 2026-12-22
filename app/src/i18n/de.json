@@ -704,6 +704,10 @@
     "offlineHint": "Offline – zuletzt geladener Stand",
     "quelleHinweis": "Die Mensa-Schnittstelle meldet einen veralteten Stand"
   },
+  "neuanlage": {
+    "title": "Neue App",
+    "body": "Stundenplan und Semesterticket aus der bisherigen App werden nicht übernommen und müssen neu angelegt werden."
+  },
   "consent": {
     "title": "Datenschutz",
     "intro": "Bevor du Funktionen mit personenbezogenen Daten nutzt, brauchen wir deine Zustimmung zur Datenschutzerklärung.",
