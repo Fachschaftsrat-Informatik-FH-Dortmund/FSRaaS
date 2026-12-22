@@ -7,7 +7,8 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { logError } from '@/errors/AppError';
+import { logDatenhinweis, logError } from '@/errors/AppError';
+import { schreibenGesperrt } from './loeschsperre';
 
 const PREFIX = 'fb4:';
 
@@ -23,6 +24,10 @@ export async function readJson<T>(key: string, fallback: T): Promise<T> {
 }
 
 export async function writeJson<T>(key: string, value: T): Promise<void> {
+  if (schreibenGesperrt()) {
+    logDatenhinweis(`kv.write:${key}`, 'während des Löschens verworfen', 1);
+    return;
+  }
   try {
     await AsyncStorage.setItem(PREFIX + key, JSON.stringify(value));
   } catch (error) {
@@ -38,7 +43,7 @@ export async function removeKey(key: string): Promise<void> {
   }
 }
 
-/** Entfernt alle unter diesem Präfix abgelegten Schlüssel (Grundlage für DATA-F-160). */
+/** Entfernt alle unter diesem Präfix abgelegten Schlüssel (Teil von „Alle lokalen Daten löschen"). */
 export async function clearAll(): Promise<void> {
   try {
     const keys = await AsyncStorage.getAllKeys();

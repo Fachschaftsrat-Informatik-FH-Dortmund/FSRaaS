@@ -57,7 +57,7 @@ describe('UX-F-170 Jeder Bildschirm trägt einen Titel aus der Bezeichnung des E
     for (const key of ['nav.schedule', 'nav.canteen', 'nav.news', 'nav.rooms', 'nav.more']) {
       expect(tabsLayout).toContain(`t('${key}')`);
     }
-    for (const key of ['more.title', 'more.ticket', 'more.settings', 'more.admin']) {
+    for (const key of ['more.title', 'more.ticket', 'more.settings', 'more.links', 'bibliotheken.titel', 'more.admin']) {
       expect(moreLayout).toContain(`t('${key}')`);
     }
   });

@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { configure, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import { ThemeProvider } from '@/theme';
 import { _zuruecksetzenFuerTests } from '../angepinnt';
@@ -69,8 +69,12 @@ const suchen = (text: string) => fireEvent.changeText(screen.getByLabelText('Mel
 const erweitern = () =>
   fireEvent(screen.getByLabelText('Erweiterte Suche (reguläre Ausdrücke)'), 'valueChange', true);
 const ausdruck = (text: string) => fireEvent.changeText(screen.getByLabelText('Regulärer Ausdruck'), text);
-// Der erste Durchlauf im Testprozess kann unter Last länger als die Vorgabe von 1 s dauern.
-const fertig = () => waitFor(() => expect(screen.queryByText('Suche läuft …')).toBeNull(), { timeout: 10_000 });
+const fertig = () => waitFor(() => expect(screen.queryByText('Suche läuft …')).toBeNull());
+
+// Der erste Durchlauf im Testprozess kann unter Last länger als die Vorgabe
+// von 1 s dauern — das gilt für jede Wartestelle dieser Datei.
+jest.setTimeout(30_000);
+beforeAll(() => configure({ asyncUtilTimeout: 10_000 }));
 
 describe('Kombinierbare Filterung der Meldungsliste', () => {
   it('filtert nach Klassifizierung und Verteiler, auch angepinnte Meldungen', async () => {

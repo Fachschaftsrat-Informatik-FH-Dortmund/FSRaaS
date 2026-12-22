@@ -20,7 +20,7 @@ describe('SHELL-F-060 Tab-Leiste mit genau Stundenplan, Mensaplan, News, Raumsuc
   });
 
   it('führt alle übrigen Bereiche ausschließlich unter „Mehr"', () => {
-    expect(moreAreas.map((a) => a.key).sort()).toEqual(['admin', 'settings', 'ticket']);
+    expect(moreAreas.map((a) => a.key).sort()).toEqual(['admin', 'links', 'settings', 'ticket']);
   });
 });
 
@@ -29,7 +29,7 @@ describe('SHELL-F-090 „Mehr" als nach Themen gruppierte Liste ohne ausgegraute
     const sections = moreAreasByGroup();
     expect(sections.length).toBeGreaterThan(0);
     expect(sections.flatMap((s) => s.areas.map((a) => a.key)).sort()).toEqual(
-      ['admin', 'settings', 'ticket'],
+      ['admin', 'links', 'settings', 'ticket'],
     );
   });
 
