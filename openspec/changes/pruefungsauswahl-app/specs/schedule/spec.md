@@ -78,7 +78,15 @@ Wenn das Backend eine Aktualisierung des Prüfungsbestands meldet und mindestens
 
 #### Scenario: Hinweis erledigt
 - **WHEN** die Nutzerin „Verstanden" wählt
-- **THEN** erscheint der Hinweis erst nach einer weiteren Änderung des Bestands wieder
+- **THEN** erscheint der Hinweis erst wieder, wenn sich der Bestand erneut ändert oder die Nutzerin eine weitere Prüfung übernimmt
+
+#### Scenario: Unerledigter Hinweis nach Neustart
+- **WHEN** ein Hinweis angezeigt wurde und die Nutzerin die App neu startet, ohne ihn zu erledigen
+- **THEN** zeigt das System ihn erneut an
+
+#### Scenario: Prüfung aus älterem Bestand übernommen
+- **WHEN** die Nutzerin eine Prüfung aus einem zwischengespeicherten Bestand übernimmt, der inzwischen überholt ist
+- **THEN** hält das System sie gegen den aktuellen Bestand und informiert über die Abweichung
 
 #### Scenario: Abgleich nicht möglich
 - **WHEN** der Abruf für den Abgleich fehlschlägt

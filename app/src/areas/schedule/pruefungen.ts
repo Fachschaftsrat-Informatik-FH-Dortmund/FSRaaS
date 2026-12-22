@@ -56,15 +56,17 @@ export function usePruefungsplanStand() {
 
 /**
  * Der Bestand zum Abgleich mit einem geänderten Stand: eigener Schlüssel je
- * Stand und bei jedem Einhängen neu geladen. Gültig ist nur, was nach dem
- * Einhängen geholt wurde (`isFetchedAfterMount`), nie ein älterer
- * Zwischenspeicher.
+ * Stand und immer neu geladen. Gültig ist nur, was nach dem Einhängen geholt
+ * wurde (`isFetchedAfterMount`), nie ein älterer Zwischenspeicher. Darum
+ * `staleTime: 0`: `refetchOnMount` greift nicht, wenn der Stand erst nach dem
+ * Einhängen bekannt wird und der Schlüssel dann wechselt — ein persistierter
+ * Bestand hielte den offenen Hinweis sonst nach einem Neustart zurück.
  */
 export function usePruefungsbestandZumStand(stand: string | null) {
   return useQuery<Pruefungsbestand>({
     queryKey: ['pruefungsbestand', 'abgleich', stand],
     enabled: stand !== null,
-    staleTime: staleTime('pruefungsbestand'),
+    staleTime: 0,
     gcTime: gcTime('pruefungsbestand'),
     refetchOnMount: 'always',
     queryFn: holeBestand,

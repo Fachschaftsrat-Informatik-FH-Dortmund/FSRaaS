@@ -83,8 +83,9 @@ function antwort(pfad: string) {
 
 let client: QueryClient;
 
-function zeige(kind: React.ReactNode) {
+function zeige(kind: React.ReactNode, vorbelegen?: (c: QueryClient) => void) {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  vorbelegen?.(client);
   render(
     <QueryClientProvider client={client}>
       <ThemeProvider>{kind}</ThemeProvider>
@@ -149,6 +150,17 @@ describe('Auswahl aus dem offiziellen Prüfungsplan', () => {
 
     fireEvent.press(screen.getByText('Aus meinem Plan entfernen'));
     await waitFor(async () => expect((await readScheduleEntries()).map((e) => e.id)).toEqual(['v1']));
+  });
+
+  it('leert den Abgleichsstand auch, wenn schon eine künftige Prüfung im Plan steht', async () => {
+    await seed([VERANSTALTUNG, alsPlanEintrag(MATHE, 'p2')], 'stand-1');
+    zeige(<PruefungenScreen />);
+    await waitFor(() => expect(screen.getByText('In meinen Plan übernehmen')).toBeTruthy());
+
+    fireEvent.press(screen.getByText('In meinen Plan übernehmen'));
+
+    await waitFor(async () => expect(await readScheduleEntries()).toHaveLength(3));
+    expect(await gemerkt()).toBeNull();
   });
 
   it('belegt die Suche aus dem Aufruf vor und weist auch eine leere Trefferliste als unvollständig aus', async () => {
@@ -220,6 +232,18 @@ describe('Benachrichtigung bei Prüfungsplan-Aktualisierung', () => {
     await waitFor(async () => expect(await gemerkt()).toBe('stand-2'));
     expect(await readScheduleEntries()).toEqual([EINTRAG]);
     expect(screen.queryByText(/nicht mehr zu finden/)).toBeNull();
+  });
+
+  it('zeigt einen offenen Hinweis nach einem Neustart mit frischem Zwischenspeicher wieder', async () => {
+    await seed([EINTRAG], 'stand-1');
+    bestand = [NEU];
+    const { data } = await antwort('/stundenplan/pruefungsplan');
+    zeige(<PruefungsHinweis />, (c) => {
+      c.setQueryData(['pruefungsplanStand'], 'stand-2');
+      c.setQueryData(['pruefungsbestand', 'abgleich', 'stand-2'], data);
+    });
+
+    await waitFor(() => expect(screen.getByText(/hat sich geändert/)).toBeTruthy());
   });
 
   it('nennt mehrere Kandidaten und bietet keine Übernahme an', async () => {

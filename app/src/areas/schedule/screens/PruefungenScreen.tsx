@@ -15,8 +15,6 @@ import {
   CODE_KEIN_BESTAND,
   alsPlanEintrag,
   istImPlan,
-  istKuenftig,
-  pruefungenImPlan,
   pruefungenZuVeranstaltungen,
   raumAngabe,
   suchePruefungen,
@@ -53,9 +51,10 @@ export function PruefungenScreen() {
   };
 
   function uebernehmen(p: Pruefungstermin) {
-    // Ohne künftige Prüfung im Plan ist der gemerkte Abgleichsstand bedeutungslos;
-    // geleert vergleicht der nächste Abgleich die Inhalte, ohne falschen Hinweis.
-    if (!pruefungenImPlan(entries).some((e) => istKuenftig(e, new Date()))) merkeAbgeglichen(null);
+    // Die Liste kann aus einem älteren Zwischenspeicher stammen als der gemerkte
+    // Abgleichsstand. Geleert vergleicht der nächste Abgleich die Inhalte: ohne
+    // Änderung entsteht kein Hinweis, eine veraltete Übernahme fällt auf.
+    merkeAbgeglichen(null);
     hinzufuegen(alsPlanEintrag(p));
   }
 

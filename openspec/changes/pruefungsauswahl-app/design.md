@@ -34,10 +34,12 @@ Siehe `proposal.md`.
    Abfrageschlüssel frisch geladen. Gleiche Prüfung heißt gleiche
    Modulnummer und normalisierte Bezeichnung. Ein Kandidat, den ein anderer
    Planeintrag genau belegt, zählt nicht.
-6. **Stand beim ersten Übernehmen zurücksetzen.** Statt den aktuellen
+6. **Stand bei jedem Übernehmen zurücksetzen.** Statt den aktuellen
    Änderungszeitpunkt zu übernehmen, wird der gespeicherte Stand geleert. Der
    nächste Abgleich vergleicht Inhalte: ohne Änderung entsteht kein Hinweis,
    und eine Übernahme aus einem älteren Zwischenspeicher fällt trotzdem auf.
+   Ein mit „Verstanden" erledigter Hinweis zu einer anderen Prüfung erscheint
+   dadurch noch einmal; das wiegt weniger als eine unbemerkt falsche Zeit.
 7. **Gültigkeitsdauer**: Prüfungsbestand 1 Stunde, Änderungszeitpunkt
    15 Minuten; veraltet ist ein Bestand, der beim Abruf älter als der
    6-Stunden-Takt des Backends war.
