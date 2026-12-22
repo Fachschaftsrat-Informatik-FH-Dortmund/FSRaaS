@@ -340,14 +340,6 @@ Wenn sich die über INT-001 gelieferte Endpunktliste gegenüber dem zuletzt gese
 - **WHEN** ein von der Nutzerin gewählter Endpunkt in der aktuellen INT-001-Liste fehlt
 - **THEN** weist das System darauf hin, ohne die Auswahl oder bestehende Planeinträge selbsttätig zu ändern
 
-### Requirement: Eigenen Termin als Prüfung kennzeichnen
-
-Das System muss der Nutzerin das Kennzeichnen eines eigenen Termins als Prüfung ermöglichen. Herkunft: NEU (vormals SCHED-F-190).
-
-#### Scenario: Eigene Prüfung eintragen
-- **WHEN** die Nutzerin einen eigenen Termin als Prüfung markiert
-- **THEN** führt das System diesen Termin als Prüfung
-
 ### Requirement: Auswahl aus dem offiziellen Prüfungsplan
 
 Das System muss der Nutzerin die Auswahl relevanter Prüfungen aus dem vom Backend bereitgestellten Prüfungsbestand ermöglichen, einschließlich Prüfungen, die die Nutzerin nachholen möchte. Der Bestand wird aus dem Raumplan abgeleitet (INT-009 über INT-008, siehe Capability `backend-and-api`); ein manueller Import entfällt. Herkunft: NEU, entschieden 2026-09-06; vormals SCHED-F-200. Prüfungen zu Veranstaltungen des eigenen Plans sind über die Modulnummer zugeordnet; Nachholprüfungen aus Veranstaltungen außerhalb des Plans sind nur über Bezeichnung oder Modulnummer auffindbar, weil der Raumplan — anders als die entfallene Intranet-Excel — keine Zuordnung zu Studiengang, Vertiefung, Prüfungsordnung und Fachsemester führt.
@@ -366,10 +358,10 @@ Das System muss der Nutzerin die Auswahl relevanter Prüfungen aus dem vom Backe
 
 ### Requirement: Visuelle Kennzeichnung von Prüfungsterminen
 
-Wenn ein Termin eine Prüfung ist — eigen als Prüfung gekennzeichnet oder aus dem Prüfungsplan ausgewählt —, muss das System ihn visuell gesondert von regulären Terminen kennzeichnen. Herkunft: NEU (vormals SCHED-F-210).
+Wenn ein Termin eine aus dem offiziellen Prüfungsplan übernommene Prüfung ist, muss das System ihn visuell gesondert von regulären Terminen kennzeichnen. Herkunft: NEU (vormals SCHED-F-210); auf den offiziellen Prüfungsbestand eingegrenzt 2026-09-11 nach dem Gerätetest vom 2026-09-09 (Issue #68). Die zweite bisherige Quelle — ein eigener, als Prüfung gekennzeichneter Termin — entfällt mit dem Requirement „Eigenen Termin als Prüfung kennzeichnen".
 
 #### Scenario: Prüfungstermin im Plan
-- **WHEN** ein Termin als Prüfung gilt
+- **WHEN** ein aus dem Prüfungsplan übernommener Termin im Plan steht
 - **THEN** stellt das System ihn visuell gesondert von regulären Terminen dar
 
 ### Requirement: Benachrichtigung bei Prüfungsplan-Aktualisierung
@@ -662,10 +654,10 @@ Wenn eine Veranstaltungsart eines gewählten Moduls genau einen Gruppen-Slot anb
 
 ### Requirement: Hervorhebung der eigenen Gruppe im Planungsmodus
 
-Das System muss im Planungsmodus die Termine, deren `studentSet` die eigene Gruppenkennung einschließt, gegenüber den übrigen farblich hervorheben und diese Bedeutung zusätzlich zur Farbe über Text oder Symbol tragen. Es darf dabei keinen Termin ausblenden. Das bestehende Requirement „Kennzeichnung fremder Gruppenzugehörigkeit zusätzlich zur Farbe" der Capability `ux-and-theming` gilt unverändert weiter und betrifft die Gegenrichtung: Auch die nicht zugehörigen Termine tragen ihre Bedeutung über Text oder Symbol. Herkunft: Alt: alte apps/android-fb4/FB4/fB4/src/main/java/de/fsrfb4/fb4/activities/timetable/AddEventsActivity.java:688-692, farbliche Ausführung bestätigt 2026-09-08 aus Issue #62. Die Alt-App färbt passende Karten orange ein und blendet trotz des Klassennamens `LetterFilter` nichts aus; der Buchstabe musste dort über einen Menüdialog eingegeben werden, während er hier aus der Einrichtung stammt. Die bisherige Umsetzung trug die Zugehörigkeit allein als Text in der Kennzeichnungszeile.
+Das System muss im Planungsmodus die Termine, deren `studentSet` die eigene Gruppenkennung einschließt, gegenüber den übrigen farblich hervorheben, solange diese Hervorhebung nicht über das Requirement „Einstellbare farbliche Hervorhebung im Planungsmodus" abgeschaltet ist, und diese Bedeutung zusätzlich zur Farbe über Text oder Symbol tragen — auch bei abgeschalteter Hervorhebung. Es darf dabei keinen Termin ausblenden. Das bestehende Requirement „Kennzeichnung fremder Gruppenzugehörigkeit zusätzlich zur Farbe" der Capability `ux-and-theming` gilt unverändert weiter und betrifft die Gegenrichtung: Auch die nicht zugehörigen Termine tragen ihre Bedeutung über Text oder Symbol. Herkunft: Alt: alte apps/android-fb4/FB4/fB4/src/main/java/de/fsrfb4/fb4/activities/timetable/AddEventsActivity.java:688-692, farbliche Ausführung bestätigt 2026-09-08 aus Issue #62, abschaltbar seit 2026-09-11 nach dem Gerätetest vom 2026-09-09 (Issue #68). Die Alt-App färbt passende Karten orange ein und blendet trotz des Klassennamens `LetterFilter` nichts aus; der Buchstabe musste dort über einen Menüdialog eingegeben werden, während er hier aus der Einrichtung stammt. Die bisherige Umsetzung trug die Zugehörigkeit allein als Text in der Kennzeichnungszeile.
 
 #### Scenario: Termin der eigenen Gruppe
-- **WHEN** ein Termin die eigene Gruppenkennung einschließt
+- **WHEN** ein Termin die eigene Gruppenkennung einschließt und die Hervorhebung der eigenen Gruppe aktiv ist
 - **THEN** hebt das System ihn farblich hervor und macht diese Bedeutung zusätzlich zur Farbe über Text oder Symbol erkennbar
 
 #### Scenario: Gruppenfremder Termin bleibt wählbar
@@ -750,15 +742,19 @@ Wenn für einen ausgewählten Kandidaten kein konfliktfreier Termin existiert, m
 
 ### Requirement: Bewusste Übernahme trotz Konflikt
 
-Das System muss der Nutzerin ermöglichen, trotz einer erkannten Kollision einen Termin bewusst in den Plan zu übernehmen; das Paar aus dem übernommenen Termin und dem Termin, mit dem er kollidiert, muss dauerhaft als „angenommener Konflikt" gekennzeichnet bleiben. Kollidiert der übernommene Termin mit mehreren Terminen, muss das System die Annahme für jedes betroffene Paar einzeln festhalten. Herkunft: NEU, entschieden 2026-09-07; vormals SCHED-F-310. Die Kennzeichnung am einzelnen Termin statt am Paar wäre nicht rekonstruierbar: Ein Termin kann gleichzeitig eine angenommene und eine offene Kollision haben.
+Das System muss der Nutzerin ermöglichen, trotz einer erkannten Kollision einen Termin bewusst in den Plan zu übernehmen; das Paar aus dem übernommenen Termin und dem Termin, mit dem er kollidiert, muss dauerhaft als Konflikt gekennzeichnet bleiben. Kollidiert der übernommene Termin mit mehreren Terminen, muss das System die Annahme für jedes betroffene Paar einzeln festhalten. Die Kennzeichnung darf nicht als „angenommener Konflikt" beschriftet sein. Herkunft: NEU, entschieden 2026-09-07; vormals SCHED-F-310; Beschriftung geändert 2026-09-11 nach dem Gerätetest vom 2026-09-09 (Issue #68). Die Kennzeichnung am einzelnen Termin statt am Paar wäre nicht rekonstruierbar: Ein Termin kann gleichzeitig eine angenommene und eine offene Kollision haben. Die Beschriftung „angenommener Konflikt" behauptet einen Vorgang, den es nicht gibt — wer zwei gleichzeitige Termine wählt, nimmt den Konflikt nicht aktiv an, er entsteht als Folge der Auswahl.
 
 #### Scenario: Konflikt bewusst akzeptieren
 - **WHEN** die Nutzerin trotz erkannter Kollision einen Termin übernimmt
-- **THEN** kennzeichnet das System das Paar aus beiden Terminen dauerhaft als „angenommenen Konflikt"
+- **THEN** kennzeichnet das System das Paar aus beiden Terminen dauerhaft als Konflikt
 
 #### Scenario: Übernahme bei mehreren Kollisionen
-- **WHEN** die Nutzerin einen Termin übernimmt, der mit zwei bereits vorhandenen aktiven Terminen kollidiert
+- **WHEN** die Nutzerin einen Termin übernimmt, der mit zwei bereits vorhandenen Terminen kollidiert
 - **THEN** hält das System die Annahme für beide Paare einzeln fest
+
+#### Scenario: Beschriftung der Kennzeichnung
+- **WHEN** ein Terminpaar als Konflikt gekennzeichnet ist
+- **THEN** beschriftet das System die Kennzeichnung als „Konflikt", nicht als „angenommener Konflikt"
 
 ### Requirement: Wochentagsangabe bei mehreren Optionen
 
@@ -790,7 +786,7 @@ Bei der Prüfung eines Kandidaten-Termins muss das System zusätzlich zur Kollis
 
 ### Requirement: Kriterienrangfolge für die Planung
 
-Das System muss der Nutzerin ermöglichen, die Kriterien der Planungsreihung nach Wichtigkeit zu ordnen und einzelne Kriterien abzuschalten. Zur Verfügung stehen mindestens: *Uni-Tage*, *Anwesenheitszeit*, *gleichmäßige Woche*, *Abstand zwischen Lerneinheiten*, *Vorbereitungszeit*, *Abstand Vorlesung–Übung*, *Abwechslung* und *Zeitfenster*. Zusätzlich muss das System mindestens fünf benannte Voreinstellungen anbieten, die die Rangfolge füllen; eine Voreinstellung schaltet genau die Kriterien ein, die sie ausmachen, und lässt die übrigen abgeschaltet. Herkunft: NEU, entschieden 2026-09-06. Ersetzt die entfallene Anforderung „Auswahl des Optimierungsmodus" (vormals SCHED-F-350). Kriterienliste und Voreinstellungen sind ein Mindestumfang, keine abschließende Liste.
+Das System muss der Nutzerin ermöglichen, die Kriterien der Planungsreihung nach Wichtigkeit zu ordnen und einzelne Kriterien abzuschalten. Das Umordnen muss ohne Ziehgeste über sichtbare Bedienwege möglich sein, die ein Kriterium jeweils um eine Stelle nach oben oder unten verschieben; nach dem Verschieben muss das System die neue Stelle für Hilfstechnologien ansagen. Zur Verfügung stehen mindestens: *Uni-Tage*, *Anwesenheitszeit*, *gleichmäßige Woche*, *Abstand zwischen Lerneinheiten*, *Vorbereitungszeit*, *Abstand Vorlesung–Übung*, *Abwechslung* und *Zeitfenster*. Zusätzlich muss das System mindestens fünf benannte Voreinstellungen anbieten, die die Rangfolge füllen; eine Voreinstellung schaltet genau die Kriterien ein, die sie ausmachen, und lässt die übrigen abgeschaltet. Weicht die eingestellte Rangfolge von jeder Voreinstellung ab, darf das System keine Voreinstellung als gewählt ausweisen und muss die Rangfolge als eigene kennzeichnen. Herkunft: NEU, entschieden 2026-09-06, Bedienweg ohne Ziehgeste und Kennzeichnung der eigenen Rangfolge ergänzt 2026-11-26 (Issue #27, zweiter Zug). Ersetzt die entfallene Anforderung „Auswahl des Optimierungsmodus" (vormals SCHED-F-350). Kriterienliste und Voreinstellungen sind ein Mindestumfang, keine abschließende Liste. Das bisherige Szenario sprach vom Ziehen eines Kriteriums; eine Ziehgeste allein schlösse aber aus, wer mit Bildschirmleser oder Schaltersteuerung arbeitet, und wäre nach dem Requirement „Zweiter sichtbarer Bedienweg statt reiner Geste" der Capability `ux-and-theming` ohnehin nicht ausreichend. Eine Voreinstellung, die nach einer Änderung weiter als gewählt erschiene, behauptete eine Rangfolge, die gar nicht mehr gilt.
 
 Die Voreinstellungen: *Zeit an der Uni* (Anwesenheitszeit) · *Fahrten zur Uni* (Uni-Tage, dann Anwesenheitszeit) · *Ausgeglichene Woche* (gleichmäßige Woche) · *Abstand zwischen Lerneinheiten* · *Vorbereitungszeit* (Vorbereitungszeit, dann Abstand Vorlesung–Übung). *Abwechslung* und *Zeitfenster* sind Kriterien ohne eigene Voreinstellung.
 
@@ -799,8 +795,20 @@ Die Voreinstellungen: *Zeit an der Uni* (Anwesenheitszeit) · *Fahrten zur Uni* 
 - **THEN** enthält die Rangfolge „Uni-Tage" vor „Anwesenheitszeit", und alle übrigen Kriterien sind abgeschaltet
 
 #### Scenario: Rangfolge selbst ändern
-- **WHEN** die Nutzerin ein Kriterium in der Rangfolge nach oben zieht oder abschaltet
+- **WHEN** die Nutzerin ein Kriterium in der Rangfolge nach oben verschiebt oder abschaltet
 - **THEN** übernimmt das System die geänderte Rangfolge für die Reihung
+
+#### Scenario: Umordnen ohne Ziehgeste
+- **WHEN** die Nutzerin ein Kriterium über den sichtbaren Bedienweg um eine Stelle nach oben verschiebt
+- **THEN** steht es eine Stelle höher, ohne dass eine Ziehgeste nötig war, und das System sagt die neue Stelle an
+
+#### Scenario: Eigene Rangfolge
+- **WHEN** die Nutzerin die Rangfolge so ändert, dass sie keiner Voreinstellung mehr entspricht
+- **THEN** weist das System keine Voreinstellung als gewählt aus und kennzeichnet die Rangfolge als eigene
+
+#### Scenario: Abgeschaltetes Kriterium wieder einschalten
+- **WHEN** die Nutzerin ein abgeschaltetes Kriterium wieder einschaltet
+- **THEN** nimmt das System es an letzter Stelle in die Rangfolge auf
 
 ### Requirement: Reihung nach der Kriterienrangfolge
 
@@ -1233,15 +1241,19 @@ Das System muss die Modulauswahl in Abschnitte gliedern und dabei je Modul das F
 
 ### Requirement: Anzeigename paralleler Termingruppen ohne bedeutungslose Endzahl
 
-Tragen die Termine eines Moduls im selben Fachsemester denselben Namensstamm, aber mehrere unterschiedliche angehängte Zahlen, ohne dass sich die Veranstaltungsart oder eine andere fachliche Eigenschaft unterscheidet, dann muss das System als Anzeigename der Modulauswahl den gemeinsamen Namensstamm ohne die Zahl verwenden. Tritt am Namensstamm eines Moduls durchgängig dieselbe Zahl auf, gilt sie als Teil des Modulnamens und bleibt unverändert. Herkunft: NEU, entschieden 2026-09-08, Bestandsaufnahme über eine Live-Abfrage von INT-002 am selben Tag (Issue #57). Belegt an `INPBTI/*`: Die Modulnummer `41102` liefert zwölf Termine „Technisches Englisch 1" bis „Technisches Englisch 12" — gleiches Fachsemester, gleiche Veranstaltungsart `SV`, nur unterschiedliche Wochentag/Uhrzeit-Slots ohne fachlichen Unterschied auf Modulebene; die angehängte Zahl ist dort ein Artefakt der Verarbeitungsreihenfolge, kein Namensbestandteil. Zur Abgrenzung: Die Modulnummer `44121` liefert „Softwaretechnik 2" durchgängig mit derselben Zahl — dort bleibt sie Teil des Namens, weil kein zweiter, abweichender Zahlenwert auftritt.
+Tragen die Termine eines Moduls im selben Fachsemester denselben Namensstamm, aber mehrere unterschiedliche angehängte Zahlen, ohne dass sich die Veranstaltungsart oder eine andere fachliche Eigenschaft unterscheidet, dann muss das System als Anzeigename **der Modulauswahl** den gemeinsamen Namensstamm ohne die Zahl verwenden. Tritt am Namensstamm eines Moduls durchgängig dieselbe Zahl auf, gilt sie als Teil des Modulnamens und bleibt unverändert. Außerhalb der Modulauswahl gilt diese Zusammenführung nicht; dort erscheinen die Namen unverändert. Herkunft: NEU, entschieden 2026-09-08, Bestandsaufnahme über eine Live-Abfrage von INT-002 am selben Tag (Issue #57), auf die Modulauswahl eingegrenzt 2026-09-11 nach dem Gerätetest vom 2026-09-09 (Issue #68). Belegt an `INPBTI/*`: Die Modulnummer `41102` liefert zwölf Termine „Technisches Englisch 1" bis „Technisches Englisch 12" — gleiches Fachsemester, gleiche Veranstaltungsart `SV`, nur unterschiedliche Wochentag/Uhrzeit-Slots ohne fachlichen Unterschied auf Modulebene; die angehängte Zahl ist dort ein Artefakt der Verarbeitungsreihenfolge, kein Namensbestandteil. Zur Abgrenzung: Die Modulnummer `44121` liefert „Softwaretechnik 2" durchgängig mit derselben Zahl — dort bleibt sie Teil des Namens, weil kein zweiter, abweichender Zahlenwert auftritt.
 
 #### Scenario: Mehrere Zahlenendungen bei gleichem Namensstamm
 - **WHEN** ein Modul im selben Fachsemester mehrere Termine mit gleichem Namensstamm, aber unterschiedlicher angehängter Zahl trägt
-- **THEN** zeigt das System den Namensstamm ohne die Zahl als Modulnamen
+- **THEN** zeigt das System in der Modulauswahl den Namensstamm ohne die Zahl als Modulnamen
 
 #### Scenario: Durchgängig dieselbe Zahl
 - **WHEN** alle Termine eines Moduls im selben Fachsemester denselben Namen mit derselben angehängten Zahl tragen
 - **THEN** zeigt das System den Namen unverändert einschließlich der Zahl
+
+#### Scenario: Außerhalb der Modulauswahl
+- **WHEN** dieselben Termine außerhalb der Modulauswahl angezeigt werden
+- **THEN** verwendet das System die Namen unverändert, ohne sie auf den Namensstamm zusammenzuführen
 
 ### Requirement: Modulauswahl ohne Veranstaltungsart und Gruppen-Slot
 
@@ -1491,7 +1503,261 @@ Falls der für eine Ansicht benötigte Bestand des Lehrangebots (Endpunktliste o
 - **WHEN** die Einblendung aktiv ist und der Auswahlbestand nicht abrufbar ist
 - **THEN** meldet das System ihn als nicht verfügbar und bietet Wiederholen an, und der eigene Plan bleibt vollständig sichtbar
 
+### Requirement: Einblenden nicht gewählter Veranstaltungen
+
+Das System muss im Ansichts-Blatt der Wochenansicht einen Schalter anbieten, der zusätzlich zu den Terminen des eigenen Plans die Termine der nicht gewählten Module des Auswahlbestands einblendet. Eingeblendete Termine müssen sich von den eigenen deutlich unterscheiden, und zwar zusätzlich zur Farbe durch Text oder Symbol. Sie zählen in keine Auswertung des eigenen Plans: weder in die Konfliktprüfung noch in die Anzeige des laufenden und nächsten Termins noch in den Export. Der Schalter ist voreingestellt abgeschaltet. Herkunft: NEU, entschieden 2026-09-11. Mit Modulauswahl und verpflichtender Gruppenkennung ist der übrige Bestand des Studiengangs sonst nirgends mehr sichtbar; wer wissen will, was gerade läuft, hat dafür keinen Weg.
+
+#### Scenario: Schalter angeschaltet
+- **WHEN** die Nutzerin den Schalter „Alle Veranstaltungen zeigen" anschaltet
+- **THEN** zeigt das System zusätzlich die Termine der nicht gewählten Module des Auswahlbestands, deutlich von den eigenen abgesetzt
+
+#### Scenario: Eingeblendeter Termin zur selben Zeit
+- **WHEN** ein eingeblendeter Termin zeitgleich mit einem Termin des eigenen Plans liegt
+- **THEN** meldet das System dafür keinen Konflikt
+
+#### Scenario: Schalter abgeschaltet
+- **WHEN** die Nutzerin den Schalter abschaltet
+- **THEN** zeigt das System ausschließlich die Termine des eigenen Plans
+
+### Requirement: Aufnehmen eines Moduls aus der Einblendung
+
+Wenn die Nutzerin einen eingeblendeten, nicht gewählten Termin antippt, dann muss das System fragen, ob das zugehörige Modul in die eigene Auswahl aufgenommen werden soll, und diese Frage mit „nein" vorbelegen. Erst nach Zustimmung wird das Modul aufgenommen. Herkunft: NEU, entschieden 2026-09-11. Die Vorbelegung folgt derselben Erwägung wie bei der Abwahl eines Moduls mit vorhandenen Planeinträgen — wer sich vertippt, verändert seinen Plan nicht.
+
+#### Scenario: Eingeblendeten Termin antippen
+- **WHEN** die Nutzerin einen eingeblendeten, nicht gewählten Termin antippt
+- **THEN** fragt das System, ob das zugehörige Modul aufgenommen werden soll, vorbelegt auf „nein"
+
+#### Scenario: Aufnahme bestätigt
+- **WHEN** die Nutzerin der Aufnahme zustimmt
+- **THEN** führt das System das Modul als gewählt und seine Termine als Kandidaten für die Planung
+
+#### Scenario: Aufnahme abgelehnt
+- **WHEN** die Nutzerin die Frage verneint
+- **THEN** bleibt die eigene Auswahl unverändert
+
+### Requirement: Eigener Name je Modul
+
+Das System muss der Nutzerin ermöglichen, einem Modul einen eigenen Namen zu geben und diesen wieder zu entfernen. Der Name gilt für alle Termine des Moduls, unabhängig von ihrer Veranstaltungsart, und gilt auch für Termine desselben Moduls, die erst später in den Plan gelangen. Er wird ausschließlich auf dem Gerät gehalten und an kein Ziel übertragen. Vordefinierte oder zentral gepflegte Namen gibt es nicht. Herkunft: Recherche: Gerätetest, 2026-09-09 (Issue #68), Ausgestaltung entschieden 2026-09-11. Der ursprüngliche Vorschlag sah zentral gepflegte Standardwerte über die Verwaltungsoberfläche vor; er ist am 2026-09-11 zugunsten einer rein persönlichen Umbenennung verworfen worden — eine Abkürzung wie „AuD" ist eine persönliche Gewohnheit, keine Festlegung des Fachbereichs.
+
+#### Scenario: Modul umbenennen
+- **WHEN** die Nutzerin einem Modul den eigenen Namen „AuD" gibt
+- **THEN** tragen alle Termine dieses Moduls diesen Namen, auch die anderer Veranstaltungsarten
+
+#### Scenario: Später hinzukommender Termin
+- **WHEN** die Nutzerin nach dem Umbenennen einen weiteren Termin desselben Moduls in den Plan aufnimmt
+- **THEN** trägt auch dieser Termin den eigenen Namen
+
+#### Scenario: Eigenen Namen entfernen
+- **WHEN** die Nutzerin den eigenen Namen eines Moduls entfernt
+- **THEN** erscheint wieder die offizielle Bezeichnung
+
+### Requirement: Geltungsbereich des eigenen Namens
+
+Das System muss den eigenen Namen eines Moduls ausschließlich in den Stundenplan-Kacheln der Wochenansicht anzeigen. Modulauswahl, Planungsmodus und Termindetail müssen durchgängig die offizielle Bezeichnung führen. Der Bedienweg zum Setzen und Entfernen des eigenen Namens sitzt im Termindetail, unterhalb der offiziellen Bezeichnung, und ist ohne Geste erreichbar. Herkunft: Recherche: Gerätetest, 2026-09-09 (Issue #68), Ausgestaltung entschieden 2026-09-11. Der eigene Name löst ein Platzproblem der Kachel; dort, wo ausgewählt wird, muss die Bezeichnung mit Aushang und Prüfungsanmeldung zusammenpassen.
+
+#### Scenario: Eigener Name in der Wochenansicht
+- **WHEN** ein Modul einen eigenen Namen trägt und ein Termin in der Wochenansicht erscheint
+- **THEN** zeigt das System den eigenen Namen in der Kachel
+
+#### Scenario: Offizielle Bezeichnung in der Modulauswahl
+- **WHEN** dasselbe Modul in der Modulauswahl oder im Planungsmodus erscheint
+- **THEN** zeigt das System die offizielle Bezeichnung
+
+#### Scenario: Bedienweg im Termindetail
+- **WHEN** die Nutzerin das Termindetail eines offiziellen Termins öffnet
+- **THEN** nennt das System die offizielle Bezeichnung und bietet darunter den Weg zum eigenen Namen an
+
+### Requirement: Kürzung langer Veranstaltungsnamen unter Erhalt einer Endzahl
+
+Wenn ein Veranstaltungsname nicht vollständig in seine Stundenplan-Kachel passt und auf eine Zahl endet, dann muss das System diese Zahl erhalten und stattdessen den Bereich davor kürzen. Endet der Name nicht auf eine Zahl, wird er am Ende gekürzt. Die Regel gilt für die Stundenplan-Kacheln und wirkt gleichermaßen auf die offizielle Bezeichnung und auf einen eigenen Namen. Herkunft: Recherche: Gerätetest, 2026-09-09 (Issue #68), Ausgestaltung entschieden 2026-09-11. Bei verwandten Veranstaltungen trägt gerade die Endzahl die Unterscheidung: „Mathematik für Informatiker 1" und „Mathematik für Informatiker 2" sind am Ende gekürzt nicht mehr auseinanderzuhalten.
+
+#### Scenario: Name mit Endzahl passt nicht
+- **WHEN** der Name „Mathematik für Informatiker 1" breiter ist als seine Kachel
+- **THEN** kürzt das System den Bereich vor der Zahl und zeigt die Zahl am Ende weiterhin an
+
+#### Scenario: Name ohne Endzahl passt nicht
+- **WHEN** der Name „Grundlagen der Betriebssysteme" breiter ist als seine Kachel
+- **THEN** kürzt das System ihn am Ende
+
+#### Scenario: Name passt vollständig
+- **WHEN** der Name vollständig in seine Kachel passt
+- **THEN** zeigt das System ihn unverändert und ungekürzt an
+
+### Requirement: Kennzeichnung des Planungsstands je Veranstaltungsreihe
+
+Das System muss im Planungsmodus je Veranstaltungsreihe am Feld kennzeichnen, wie weit sie eingeplant ist. Es muss vier Stände unterscheiden: eingeplant, mit mehreren Terminen eingeplant, durch einen anderen Termin derselben Reihe bereits anderweitig eingetragen, und noch einzuplanen. Sind mehrere Termine derselben Reihe gewählt, muss die Kennzeichnung deren Anzahl nennen. Jeder Stand muss zusätzlich zur Farbe durch Symbol oder Text unterscheidbar sein. Herkunft: Recherche: Gerätetest, 2026-09-09 (Issue #68), Ausgestaltung entschieden 2026-09-11. Der ursprüngliche Vorschlag unterschied „ein Termin gewählt" und „mehrere Termine gewählt" über einen durchgezogenen und einen nicht durchgezogenen Haken; in Zeilengröße ist dieser Unterschied nicht sicher wahrnehmbar, die Anzahl trägt dieselbe Aussage und erfüllt zugleich das Requirement „Bedeutung nicht allein über Farbe" der Capability `ux-and-theming`.
+
+#### Scenario: Ein Termin der Reihe gewählt
+- **WHEN** genau ein Termin einer Veranstaltungsreihe im Zwischenstand steht
+- **THEN** kennzeichnet das System die Reihe als eingeplant
+
+#### Scenario: Mehrere Termine der Reihe gewählt
+- **WHEN** zwei Termine derselben Veranstaltungsreihe im Zwischenstand stehen
+- **THEN** kennzeichnet das System die Reihe als eingeplant und nennt die Anzahl der gewählten Termine
+
+#### Scenario: Reihe anderweitig eingetragen
+- **WHEN** ein anderer Termin derselben Veranstaltungsreihe bereits im Zwischenstand steht als der betrachtete
+- **THEN** kennzeichnet das System den betrachteten Termin als anderweitig eingetragen
+
+#### Scenario: Reihe noch offen
+- **WHEN** zu einer Veranstaltungsreihe kein Termin im Zwischenstand steht
+- **THEN** kennzeichnet das System sie als noch einzuplanen
+
+### Requirement: Anzeige der zugewiesenen Gruppenkennungen im Planungsmodus
+
+Das System muss im Planungsmodus je Termin die ihm zugewiesenen Gruppenkennungen anzeigen. Ist die Gruppenkennung der Nutzerin darunter, muss das System sie gegenüber den übrigen hervorheben. Eine Anzeige, die allein die Zugehörigkeit zur eigenen Gruppe meldet, ohne die zugewiesenen Kennungen zu nennen, ist nicht ausreichend. Herkunft: Recherche: Gerätetest, 2026-09-09 (Issue #68), Ausgestaltung entschieden 2026-09-11. Wer zwischen parallelen Gruppen wählt, entscheidet anhand der Kennungen; die bloße Auskunft „gehört zu deiner Gruppe" trägt diese Entscheidung nicht.
+
+#### Scenario: Eigene Gruppe unter den zugewiesenen
+- **WHEN** ein Termin die Gruppenkennungen `C7` und `C8` trägt und die Nutzerin `C8` festgelegt hat
+- **THEN** zeigt das System beide Kennungen und hebt `C8` gegenüber `C7` hervor
+
+#### Scenario: Eigene Gruppe nicht darunter
+- **WHEN** ein Termin ausschließlich Gruppenkennungen trägt, die die Kennung der Nutzerin nicht einschließen
+- **THEN** zeigt das System die zugewiesenen Kennungen ohne Hervorhebung
+
+### Requirement: Einstellbare farbliche Hervorhebung im Planungsmodus
+
+Das System muss im Kopfbereich des Planungsmodus anbieten, die farbliche Hervorhebung einzeln an- und abzuschalten, und zwar für die Zugehörigkeit zur eigenen Gruppe, für Konflikte und für bereits eingeplante Veranstaltungsreihen. Die Hervorhebung der eigenen Gruppe ist voreingestellt aktiv, die übrigen sind voreingestellt abgeschaltet. Eine abgeschaltete Hervorhebung darf die zugrunde liegende Angabe nicht entfernen; sie bleibt als Text oder Symbol bestehen. Herkunft: Recherche: Gerätetest, 2026-09-09 (Issue #68), Ausgestaltung entschieden 2026-09-11. Bisher ist allein die eigene Gruppe farblich hervorgehoben, unabschaltbar; Konflikt und Planungsstand stehen nur als Text da.
+
+#### Scenario: Hervorhebung der eigenen Gruppe abschalten
+- **WHEN** die Nutzerin die Hervorhebung der eigenen Gruppe abschaltet
+- **THEN** stellt das System Termine der eigenen Gruppe ohne farbliche Hervorhebung dar und kennzeichnet die Zugehörigkeit weiterhin durch Text oder Symbol
+
+#### Scenario: Hervorhebung von Konflikten anschalten
+- **WHEN** die Nutzerin die Hervorhebung von Konflikten anschaltet
+- **THEN** hebt das System kollidierende Termine zusätzlich farblich hervor
+
+#### Scenario: Voreinstellung beim ersten Öffnen
+- **WHEN** die Nutzerin den Planungsmodus zum ersten Mal öffnet
+- **THEN** ist allein die Hervorhebung der eigenen Gruppe aktiv
+
+### Requirement: Unveränderte Modulnamen im Planungsmodus
+
+Das System muss im Planungsmodus die Namen der Termine unverändert so anzeigen, wie die Terminquelle sie liefert. Die Zusammenführung mehrerer Namen auf einen gemeinsamen Namensstamm ohne bedeutungslose Endzahl gilt dort nicht. Herkunft: Recherche: Gerätetest, 2026-09-09 (Issue #68), Entscheidung 2026-09-11. Die Zusammenführung ist für die Modulauswahl gedacht, wo die Frage „welches Modul belege ich" lautet; im Planungsmodus unterscheidet die Endzahl gerade die parallelen Termine, zwischen denen die Nutzerin dort wählt.
+
+#### Scenario: Paralleler Termin mit Endzahl
+- **WHEN** ein Modul im Planungsmodus Termine mit den Namen „Technisches Englisch 3" und „Technisches Englisch 7" führt
+- **THEN** zeigt das System beide Namen unverändert einschließlich ihrer Endzahl
+
+### Requirement: Kein Rückweg in den Planungsmodus nach dem Sichern
+
+Wenn die Nutzerin die Planung gesichert hat und das System zur Wochenansicht zurückkehrt, dann darf es keinen Rückweg in den verlassenen Planungsmodus anbieten. Der Planungsmodus wird ausschließlich über seinen regulären Einstiegspunkt erneut geöffnet. Herkunft: Recherche: Gerätetest, 2026-09-09 (Issue #68), Entscheidung 2026-09-11. Ein Zurück-Pfeil in einen abgeschlossenen Vorgang legt nahe, die Sicherung sei rücknehmbar; sie ist es nicht.
+
+#### Scenario: Nach dem Sichern
+- **WHEN** die Nutzerin die Planung gesichert hat und die Wochenansicht erscheint
+- **THEN** bietet das System dort keinen Rückweg in den Planungsmodus an
+
+### Requirement: Zurückgenommene Darstellung eingeblendeter Termine
+
+Das System muss jeden eingeblendeten Termin, also eine Alternative eines gewählten Moduls ebenso wie den Termin eines nicht gewählten Moduls, einheitlich und deutlich schwächer darstellen als die Termine des eigenen Plans. Die Fläche ist eine aufgehellte Fassung der Veranstaltungsfarbe, umgeben von einem gestrichelten Rahmen. Die Schrift muss auf dieser Fläche den Mindestkontrast von 4,5:1 einhalten. Das Textkennzeichen der Art („Alternative" bzw. „Nicht gewählt") bleibt bestehen. Wenn die Nutzerin einen eingeblendeten Termin antippt, dann muss die folgende Rückfrage im Titel die Art des Termins nennen, ausweisen, dass er nicht im eigenen Plan steht, und Zeit, Veranstaltungsart, Raum und Gruppe nennen, bevor sie eine Übernahme anbietet. Herkunft: Recherche: Gerätetest, 2026-11-26 (Issue #77, Refs #68). Mit voller Veranstaltungsfarbe waren eingeblendete Termine von eigenen kaum zu unterscheiden, und das bisherige Übernahme-Blatt sagte nicht, was der angetippte Termin ist. Der Tester hielt ihn für einen Anzeigefehler.
+
+#### Scenario: Eingeblendeter Termin neben eigenem Termin
+- **WHEN** die Wochenansicht einen eingeblendeten Termin und einen Termin des eigenen Plans zeigt
+- **THEN** stellt das System den eingeblendeten Termin mit aufgehellter Fläche und gestricheltem Rahmen dar, den eigenen mit voller Veranstaltungsfarbe
+
+#### Scenario: Lesbarkeit der aufgehellten Fläche
+- **WHEN** ein eingeblendeter Termin in einer beliebigen Farbe der Stundenplan-Palette dargestellt wird
+- **THEN** hält seine Schrift auf der aufgehellten Fläche einen Kontrast von mindestens 4,5:1 ein
+
+#### Scenario: Alternativtermin antippen
+- **WHEN** die Nutzerin einen eingeblendeten Alternativtermin antippt
+- **THEN** zeigt das System eine Rückfrage mit dem Titel „Alternativtermin", dem Hinweis, dass der Termin nicht in ihrem Plan steht, und seinen Angaben zu Zeit, Veranstaltungsart, Raum und Gruppe, bevor es die Übernahme anbietet
+
+### Requirement: Einblendung nur für die laufende Sitzung
+
+Das System muss die Schalter „Alternativtermine einblenden" und „Alle Veranstaltungen zeigen" bei jedem App-Start abgeschaltet beginnen lassen. Ein während der Nutzung eingeschalteter Schalter bleibt bis zum Ende der App-Sitzung aktiv, auch über einen Wechsel in andere Ansichten hinweg. Er wird nicht auf dem Gerät gespeichert. Ein aus einer früheren Fassung gespeicherter Wert wird beim Laden verworfen. Herkunft: Recherche: Gerätetest, 2026-11-26 (Issue #77, Refs #68). Eine dauerhaft gespeicherte Einblendung ließ den Plan bei jedem Öffnen voller erscheinen, als er ist, ohne dass der Grund sichtbar war.
+
+#### Scenario: App-Start nach eingeschalteter Einblendung
+- **WHEN** die Nutzerin eine Einblendung einschaltet und die App anschließend neu startet
+- **THEN** zeigt die Wochenansicht ausschließlich die Termine des eigenen Plans, und beide Schalter stehen auf aus
+
+#### Scenario: Ansichtswechsel während der Sitzung
+- **WHEN** die Nutzerin eine Einblendung einschaltet, in eine andere Ansicht wechselt und zur Wochenansicht zurückkehrt
+- **THEN** ist die Einblendung weiterhin aktiv
+
+### Requirement: Hinweis auf aktive Einblendung in der Kopfzeile
+
+Solange mindestens einer der Schalter „Alternativtermine einblenden" und „Alle Veranstaltungen zeigen" aktiv ist, muss das System in der Kopfzeile der Wochenansicht, der Leiste mit dem Titel „Stundenplan", einen Chip zeigen, der die aktive Einblendung als Text nennt. Antippen des Chips muss alle Einblendungen abschalten. Der Chip ist als Bedienelement mindestens 44×44 dp groß bedienbar. Herkunft: Recherche: Gerätetest, 2026-11-26 (Issue #77, Refs #68). Der Schalter liegt im Ansichts-Blatt verborgen; ohne sichtbaren Hinweis ist nicht zu erkennen, warum der Plan zusätzliche Termine zeigt.
+
+#### Scenario: Einblendung aktiv
+- **WHEN** die Nutzerin den Schalter „Alternativtermine einblenden" einschaltet
+- **THEN** zeigt die Kopfzeile der Wochenansicht einen Chip „Alternativen"
+
+#### Scenario: Keine Einblendung aktiv
+- **WHEN** beide Einblendungsschalter abgeschaltet sind
+- **THEN** zeigt die Kopfzeile keinen Chip
+
+#### Scenario: Chip antippen
+- **WHEN** die Nutzerin den Chip antippt
+- **THEN** schaltet das System alle Einblendungen ab, und der Chip verschwindet
+
+### Requirement: Gemeinsames Umlegen der Termine eines Gruppen-Slots
+
+Wenn eine Veranstaltungsart eines gewählten Moduls mehrere Termine anbietet, die dieselbe Gruppenmenge (`studentSet`) und denselben Namen tragen, muss das System sie beim automatischen Planungsvorschlag und bei der Rücknahme einer übernommenen Optimierung als einen Gruppen-Slot behandeln: Es wählt sie nur gemeinsam und legt sie nur gemeinsam um. Hat die Nutzerin Termine mehrerer Gruppen-Slots derselben Veranstaltungsart gewählt, darf das System diese Wahl weder umlegen noch verkleinern. Herkunft: NEU, entschieden 2026-11-26 bei der Umsetzung von Issue #27. Das greedy arbeitende Vorschlagsverfahren wählt je Veranstaltungsart eine Option. Wären die zwei Vorlesungstermine einer Woche zwei Optionen, ließe es einen davon fallen und entfernte damit stillschweigend einen Teil der Veranstaltung. Der Name gehört zum Schlüssel, weil Parallelgruppen wie „Technisches Englisch 1" und „Technisches Englisch 10" Gruppenmenge und Zeit teilen und trotzdem Alternativen sind (vgl. Requirement „Zusammenfassen deckungsgleicher Rohtermine"). Die bewusste Mehrfachwahl bleibt nach dem Requirement „Mehrere Gruppen-Slots übernehmen" eine Entscheidung der Nutzerin.
+
+#### Scenario: Zwei Vorlesungstermine derselben Gruppenmenge
+- **WHEN** die Vorlesung eines gewählten Moduls montags und donnerstags für die Gruppenmenge `*` unter demselben Namen stattfindet und die Nutzerin einen Vorschlag erzeugen lässt
+- **THEN** enthält der Vorschlag beide Vorlesungstermine
+
+#### Scenario: Parallelgruppen unterschiedlichen Namens
+- **WHEN** zwei Termine einer Veranstaltungsart dieselbe Gruppenmenge tragen, sich aber im Namen unterscheiden
+- **THEN** behandelt das System sie als zwei Gruppen-Slots, von denen der Vorschlag einen wählt
+
+#### Scenario: Bewusste Mehrfachwahl
+- **WHEN** die Nutzerin zu einer Veranstaltungsart Termine zweier Gruppen-Slots gewählt hat und einen Vorschlag erzeugen lässt
+- **THEN** bleiben beide Termine unverändert im Zwischenstand
+
+### Requirement: Zeitachse im Planungsmodus
+
+Das System muss im Planungsmodus eine umschaltbare Darstellung anbieten, die die Termine des gewählten Wochentags auf einer zur Uhrzeit proportionalen Achse zeigt: Sich zeitlich überschneidende Termine stehen nebeneinander, aufeinanderfolgende untereinander. Kein Termin darf dabei verborgen werden; reicht die Breite des Bildschirms für alle nebeneinanderstehenden Termine nicht aus, muss sich die Achse seitlich verschieben lassen, statt Termine zu überdecken oder unlesbar schmal zu stauchen. Jeder Termin muss in der Zeitachse wie in der Liste wählbar sein, seine Kennzeichnungen „gewählt" und „kollidiert" tragen und für Hilfstechnologien angeben, mit wie vielen anderen Terminen des Tages er sich überschneidet. Die gewählte Darstellung muss über das Verlassen des Planungsmodus hinaus erhalten bleiben. Herkunft: Recherche: Issue #67, 2026-11-26. In der Liste stehen gleichzeitige und aufeinanderfolgende Termine gleich untereinander; ob zwei Gruppen-Slots sich ausschließen oder hintereinander belegbar sind, ist nur über den Vergleich der Uhrzeiten zu erkennen. Die Liste bleibt als Darstellung bestehen, weil sie je Termin mehr Angaben zeigt und das Anpinnen trägt.
+
+#### Scenario: Auf die Zeitachse umschalten
+- **WHEN** die Nutzerin im Planungsmodus auf die Zeitachse umschaltet
+- **THEN** zeigt das System die Termine des gewählten Wochentags auf einer zur Uhrzeit proportionalen Achse
+
+#### Scenario: Parallele Termine
+- **WHEN** sich zwei Termine des gewählten Wochentags zeitlich überschneiden
+- **THEN** stehen sie in der Zeitachse nebeneinander, und jeder gibt für Hilfstechnologien an, dass er sich mit einem anderen Termin überschneidet
+
+#### Scenario: Aufeinanderfolgende Termine
+- **WHEN** ein Termin beginnt, nachdem ein anderer desselben Tages geendet hat
+- **THEN** steht er in der Zeitachse unter diesem, nicht daneben
+
+#### Scenario: Wahl in der Zeitachse
+- **WHEN** die Nutzerin in der Zeitachse einen Termin antippt
+- **THEN** wählt oder abwählt das System ihn wie in der Liste, und die Wahl gilt in beiden Darstellungen
+
+#### Scenario: Viele parallele Termine
+- **WHEN** mehr Termine gleichzeitig stattfinden, als nebeneinander auf die Bildschirmbreite passen
+- **THEN** lässt sich die Achse seitlich verschieben, und jeder Termin bleibt einzeln erkenn- und wählbar
+
+#### Scenario: Darstellung bleibt erhalten
+- **WHEN** die Nutzerin auf die Zeitachse umgeschaltet hat und den Planungsmodus später erneut öffnet
+- **THEN** zeigt das System wieder die Zeitachse
+
+### Requirement: Hinweis auf automatisch vorbelegte Termine
+
+Wenn das System beim Öffnen des Planungsmodus gemäß „Vorbelegung eindeutiger Veranstaltungen" selbsttätig einen oder mehrere Termine als gewählt vorbelegt, dann muss es einen schließbaren Hinweis anzeigen, der die Anzahl der automatisch gewählten Termine und den Grund nennt (nur ein Termin für diese Veranstaltungsart). Werden keine Termine automatisch vorbelegt, darf kein Hinweis erscheinen. Das Schließen des Hinweises muss die vorbelegten Termine gewählt belassen. Herkunft: Recherche: Issue #122, 2026-12-06.
+
+#### Scenario: Automatische Vorbelegung zeigt Hinweis mit Grund
+- **WHEN** der Planungsmodus geöffnet wird und mindestens eine Veranstaltungsart genau einen noch nicht gespeicherten Slot anbietet
+- **THEN** belegt das System diesen Slot vor und zeigt den schließbaren Hinweis mit Anzahl und Begründung an
+
+#### Scenario: Keine automatische Vorbelegung zeigt keinen Hinweis
+- **WHEN** der Planungsmodus geöffnet wird und keine neuen Slots automatisch vorbelegt werden
+- **THEN** erscheint kein Vorbelegungs-Hinweis
+
+#### Scenario: Schließen des Hinweises belässt Auswahl
+- **WHEN** die Nutzerin den Vorbelegungs-Hinweis schließt
+- **THEN** verschwindet der Hinweis, und die automatisch vorbelegten Termine bleiben gewählt
+
 ## Entfallene Anforderungen (historisch)
+
+### Ehemals SCHED-F-190: Eigenen Termin als Prüfung kennzeichnen
+
+Ursprünglicher Text: „Das System muss der Nutzerin das Kennzeichnen eines eigenen Termins als Prüfung ermöglichen." Herkunft: NEU.
+
+Status: entfallen (entschieden 2026-09-11, Issue #68, Change `planungsmodus-anzeige`). Grund: Prüfungen kommen ausschließlich aus dem offiziellen, aus dem Raumplan abgeleiteten Bestand (Requirement „Auswahl aus dem offiziellen Prüfungsplan"). Eine dort fehlende Prüfung wird als gewöhnlicher eigener Termin angelegt.
 
 ### Ehemals SCHED-F-230: Konflikthinweis bei festen Terminen
 
@@ -1586,7 +1852,7 @@ Status: entfallen (Entscheidung 2026-09-11, nach dem Gerätetest vom 2026-09-09,
 - Kursbasierte Zusammenstellung des Plans über die Ebenen Veranstaltung, Veranstaltungsart und Gruppen-Slot, mit Suche und Filtern.
 - Deaktivieren eines Termins — dauerhaft oder nur für das nächste Vorkommen —, um sich mehrere zeitgleiche Angebote bewusst offenzuhalten, ohne den geparkten Termin wahrzunehmen.
 - Lokale Filterung nach Gruppenkennung (`studentSet`-Abgleich, siehe „Beispieltabelle Gruppenzuordnung").
-- Anlegen, Bearbeiten und Löschen eigener, nicht-offizieller Einträge — wahlweise wöchentlich wiederkehrend oder einmalig an einem Datum —, einschließlich eigener Prüfungstermine.
+- Anlegen, Bearbeiten und Löschen eigener, nicht-offizieller Einträge — wahlweise wöchentlich wiederkehrend oder einmalig an einem Datum —.
 - Ermittlung der Gruppenkennung aus der Matrikelnummer (INT-019) als Alternative zur manuellen Eingabe.
 - Lokale Persistenz des Stundenplans über App-Neustarts hinweg (siehe Capability `data-and-storage`, DATA-F-010).
 - Auswahl relevanter Prüfungstermine aus dem vom Backend aus dem Raumplan (INT-009) abgeleiteten Prüfungsbestand und deren Anzeige im Stundenplan, gesondert gekennzeichnet.
@@ -1614,7 +1880,6 @@ Status: entfallen (Entscheidung 2026-09-11, nach dem Gerätetest vom 2026-09-09,
 - Als Studierende möchte ich eigene Termine (z. B. Lerngruppen) neben den offiziellen Terminen führen, damit ich nicht zwei getrennte Kalender pflegen muss.
 - Als Studierende möchte ich beim Öffnen der App direkt beim aktuellen Wochentag landen, damit ich nicht manuell blättern muss.
 - Als Studierende möchte ich aus dem offiziellen Prüfungsplan genau die Prüfungen auswählen, die mich betreffen (einschließlich Nachholprüfungen), damit ich nicht alle Prüfungstermine des Fachbereichs sehe.
-- Als Studierende möchte ich eine eigene Prüfung eintragen können, falls sie nicht im offiziellen Prüfungsplan steht.
 - Als Studierende möchte ich informiert werden, wenn sich eine von mir ausgewählte Prüfung verschiebt.
 - Als Studierende möchte ich erkennen, wenn sich ein eigener Termin mit einem offiziellen überschneidet, damit ich den Konflikt nicht übersehe.
 - Als Studierende möchte ich meinen Stundenplan als Kalenderdatei exportieren können, damit ich ihn in meiner bevorzugten Kalender-App weiterverwenden kann, statt eine zusätzliche App offen zu halten.
@@ -1863,7 +2128,7 @@ Diese Capability führt keine eigenen nicht-funktionalen Anforderungen mehr. Es 
 - Alle Beispielszenarien aus der Beispieltabelle Gruppenzuordnung (Einzelwert, Wildcard, Bereich mit Gruppen innerhalb/außerhalb/an den Grenzen, Bereich mit offener Grenze) liefern das in den Requirements festgelegte Ergebnis.
 - Eigene und offizielle Termine sind in der Darstellung eindeutig unterscheidbar und beide über einen sichtbaren Bedienweg löschbar.
 - Der automatische Sprung zum aktuellen Wochentag berücksichtigt Wochenenden korrekt.
-- Eine aus dem Prüfungsplan ausgewählte Prüfung sowie eine eigen eingetragene Prüfung sind beide eindeutig als Prüfung erkennbar.
+- Eine aus dem Prüfungsplan ausgewählte Prüfung ist eindeutig als Prüfung erkennbar.
 - Eine Änderung an einer ausgewählten Prüfung führt zu einer Benachrichtigung, eine Änderung an einer nicht ausgewählten Prüfung nicht.
 - Eine zeitliche Überschneidung eigener und offizieller Termine ist als solche sichtbar, nicht nur an der Uhrzeit ablesbar.
 - Der Export enthält je nach getroffener Auswahl ausschließlich die gewählten Terminarten; eine erneute Änderung des Plans erfordert einen erneuten manuellen Export beziehungsweise eine erneute Übertragung, da keine Synchronisation stattfindet.

@@ -11,7 +11,7 @@ import { useReducedMotion } from './reducedMotion';
 // Requirement „Bestätigungsdialoge als Pop-up" (Capability `ux-and-theming`):
 // Jede Rückfrage, die vor einer Aktion eine Entscheidung verlangt, erscheint
 // über der Ansicht — nie als Abschnitt im Seiteninhalt. Gestaltung und
-// Begründung: openspec/changes/bestaetigung-als-popup/design.md.
+// Begründung: openspec/changes/archive/2026-12-22-bestaetigung-als-popup/design.md.
 //
 // Die Primitive enthält keine eigene Zeichenkette; Frage und Beschriftungen
 // übergibt die aufrufende Ansicht aus ihren i18n-Schlüsseln.
