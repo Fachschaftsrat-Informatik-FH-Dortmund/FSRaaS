@@ -1,16 +1,19 @@
 using Fb4.Backend.Contract.Generated;
 using Fb4.Backend.Domain;
 using Fb4.Backend.Infrastructure;
+using Fb4.Backend.Infrastructure.Auth;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fb4.Backend.Endpoints;
 
 /// <summary>
-/// Kontofreie Schreibpfade der Besetzt-Meldungen (Change <c>besetzt-meldungen</c>):
+/// Schreibpfade der Besetzt-Meldungen (Change <c>besetzt-meldungen</c>):
 /// Melden (Requirements „Raum als besetzt melden", „Raumbesetzt-Meldungen ohne
 /// Personenbezug", „Idempotente Besetzt-Meldung", „Gültigkeitsdauer einer
 /// Besetzt-Meldung") und Zurückziehen (Requirement „Besetzt-Meldung
-/// zurückziehen"). Beide hängen an der Ratenbegrenzung kontofreier Schreibpfade.
+/// zurückziehen"). Beide setzen die Berechtigung „FB4-Angehörige" voraus, speichern
+/// aber nichts über das Konto, und hängen weiter an der Ratenbegrenzung
+/// kontofreier Schreibpfade je Netzadresse (ADR 0022).
 /// </summary>
 public static class BesetztMeldungEndpoints
 {
@@ -63,7 +66,7 @@ public static class BesetztMeldungEndpoints
             }
             return Quittung(meldung);
         })
-            .AllowAnonymous()
+            .RequireAuthorization(AuthSetup.Fb4AngehoerigePolicy)
             .RequireRateLimiting(Ratenbegrenzung.KontofreiSchreiben)
             .WithTags("raum");
 
@@ -80,7 +83,7 @@ public static class BesetztMeldungEndpoints
             }
             return Results.NoContent();
         })
-            .AllowAnonymous()
+            .RequireAuthorization(AuthSetup.Fb4AngehoerigePolicy)
             .RequireRateLimiting(Ratenbegrenzung.KontofreiSchreiben)
             .WithTags("raum");
 

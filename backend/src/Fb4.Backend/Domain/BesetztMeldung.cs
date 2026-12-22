@@ -1,7 +1,7 @@
 namespace Fb4.Backend.Domain;
 
 /// <summary>
-/// Eine kontofreie Besetzt-Meldung der Raumsuche (Capability <c>room-finder</c>,
+/// Eine ohne Konto gespeicherte Besetzt-Meldung der Raumsuche (Capability <c>room-finder</c>,
 /// Requirement „Raum als besetzt melden"; Capability <c>backend-and-api</c>,
 /// Requirement „Raumbesetzt-Meldungen ohne Personenbezug"). Trägt bewusst
 /// keine Netzadresse, keine Geräte- und keine Kontokennung: <see cref="Id"/> ist

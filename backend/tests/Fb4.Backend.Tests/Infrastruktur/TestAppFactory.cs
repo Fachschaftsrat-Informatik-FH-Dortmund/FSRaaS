@@ -30,6 +30,9 @@ public sealed class TestAppFactory : WebApplicationFactory<Program>
     static readonly SymmetricSecurityKey SigningKey =
         new(System.Text.Encoding.UTF8.GetBytes("test-signing-key-fuer-fb4-backend-tests-0123456789"));
 
+    /// <summary>Gruppe mit der Berechtigung „FB4-Angehörige" (ADR 0022).</summary>
+    public const string StudierendeGruppe = "FB4-Studierende";
+
     readonly string _dbName = "fb4-tests-" + Guid.NewGuid().ToString("N");
 
     /// <summary>
@@ -42,6 +45,15 @@ public sealed class TestAppFactory : WebApplicationFactory<Program>
 
     public HttpClient CreateClientAls(params Rolle[] rollen) => CreateClientMitGruppen(
         rollen.Select(r => r == Rolle.FsrRedaktion ? "FSR-Redaktion" : "Moderation").ToArray());
+
+    public HttpClient CreateClientBerechtigt() => CreateClientMitGruppen(StudierendeGruppe);
+
+    /// <summary>Meldet auch Clients abgeleiteter Fabriken (WithWebHostBuilder) als berechtigt an.</summary>
+    public HttpClient Anmelden(HttpClient client)
+    {
+        client.DefaultRequestHeaders.Authorization = new("Bearer", TokenMit(StudierendeGruppe));
+        return client;
+    }
 
     public HttpClient CreateClientMitGruppen(params string[] gruppen)
     {

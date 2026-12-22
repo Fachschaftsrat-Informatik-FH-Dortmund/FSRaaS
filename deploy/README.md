@@ -133,6 +133,7 @@ Authentik__Authority=https://auth.tobtech.de/application/o/fb4-app/
 Authentik__Audience=fb4-app
 Authentik__RedaktionGruppe=FSR-Redaktion
 Authentik__ModerationGruppe=Moderation
+Authentik__StudierendeGruppe=FB4-Studierende
 Authentik__ManagementApiBaseUrl=https://auth.tobtech.de/api/v3/
 Authentik__ManagementApiToken=<Authentik-Dienstkonto-Token>
 ```
@@ -213,6 +214,30 @@ sudo certbot --nginx -d api.fb4.it       # trägt ssl_* + http→https-Weiterlei
 ```
 
 `certbot` erneuert automatisch (systemd-Timer `certbot.timer`, `sudo certbot renew --dry-run`).
+
+### 2.9 Authentik-Gruppe für Stundenplan- und Raumdaten (ADR 0022)
+
+Stundenplan-, Prüfungs- und Raumdaten liefert das Backend nur an Mitglieder der
+Gruppe `FB4-Studierende` (`Authentik__StudierendeGruppe`); `FSR-Redaktion` und
+`Moderation` schließen sie ein. Ohne die Gruppe antwortet das Backend mit 403
+(`nicht_berechtigt`), ohne Anmeldung mit 401.
+
+In Authentik einmalig:
+
+1. Gruppe `FB4-Studierende` anlegen. Das Zugriffstoken der Anwendung `fb4-app`
+   muss sie im Claim `groups` tragen (wie bei den Verwaltungsgruppen).
+2. Konten aus der **Hochschulanmeldung** müssen die Gruppe **automatisch**
+   erhalten, z. B. über die Gruppenangabe der User-Write-Stage im
+   Enrollment-Flow dieser Quelle. Bereits vorhandene Konten prüfen und
+   nachtragen. Die App-Registrierung der Hochschule bleibt auf Studierende des
+   FB4 beschränkt.
+3. **Eigene Authentik-Konten** erhalten die Gruppe nur **von Hand** im
+   Einzelfall — ihr Enrollment-Flow darf sie nicht zuweisen.
+
+Das Zugriffsprotokoll von nginx darf Abrufe dieser Daten nicht festhalten. `deploy.yml`
+ändert die nginx-Konfiguration nicht: Auf einem bestehenden Server den `map`-Block und
+die `access_log`-Zeile aus `nginx-fsrfb4aas.conf` von Hand übernehmen, dann
+`sudo nginx -t && sudo systemctl reload nginx`.
 
 ---
 

@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Fb4.Backend.Endpoints;
 
 /// <summary>
-/// Kontofreie Lese-Endpunkte auf dem Raumplan-Zwischenspeicher (INT-009):
+/// Lese-Endpunkte für Berechtigte auf dem Raumplan-Zwischenspeicher (INT-009):
 /// Raumübersicht (Requirement „Übersicht aller Räume im Raumplan-Zwischenspeicher"),
 /// Tagesbelegung eines Raums (Requirement „Tagesbelegung eines Raums aus dem
 /// Raumplan-Zwischenspeicher") und Raumplan-Termine (Requirement „Raumplan-Termine
@@ -80,7 +80,7 @@ public static class RaumplanEndpoints
             }).ToList();
 
             return Results.Ok(new { raeume = status, standAlter });
-        }).KontofreiLesen().WithTags("raum");
+        }).FuerBerechtigteLesen().WithTags("raum");
 
         app.MapGet("/raeume/{roomId}/belegung", async (
             string roomId, string? datum, Fb4DbContext db, TimeProvider zeit, CancellationToken ct) =>
@@ -104,7 +104,7 @@ public static class RaumplanEndpoints
                 .ToList();
 
             return Results.Ok(new { termine, standAlter });
-        }).KontofreiLesen().WithTags("raum");
+        }).FuerBerechtigteLesen().WithTags("raum");
 
         app.MapGet("/raumplan/termine", async (
             string? studiengang, Fb4DbContext db, CancellationToken ct) =>
@@ -135,7 +135,7 @@ public static class RaumplanEndpoints
                 .ToList();
 
             return Results.Ok(new { termine, standAlter });
-        }).KontofreiLesen().WithTags("raum");
+        }).FuerBerechtigteLesen().WithTags("raum");
 
         return app;
     }

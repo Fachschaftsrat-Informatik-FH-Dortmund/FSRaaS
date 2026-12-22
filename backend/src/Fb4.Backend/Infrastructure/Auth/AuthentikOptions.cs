@@ -5,7 +5,7 @@ namespace Fb4.Backend.Infrastructure.Auth;
 /// Alle Werte kommen ausschließlich aus der Konfiguration, nie fest aus dem
 /// Quellcode (SEC-F-050, SEC-N-110). Ohne <see cref="Authority"/> ist kein
 /// Anbieter konfiguriert: geschützte Endpunkte antworten dann mit 401,
-/// kontofreie Lesepfade bleiben nutzbar.
+/// die kontofreien Lesepfade bleiben nutzbar.
 /// </summary>
 public sealed class AuthentikOptions
 {
@@ -28,6 +28,12 @@ public sealed class AuthentikOptions
 
     /// <summary>Name der Authentik-Gruppe für die Rolle Moderation.</summary>
     public string ModerationGruppe { get; set; } = "Moderation";
+
+    /// <summary>
+    /// Name der Authentik-Gruppe, die die Berechtigung „FB4-Angehörige" verleiht
+    /// (ADR 0022).
+    /// </summary>
+    public string StudierendeGruppe { get; set; } = "FB4-Studierende";
 
     /// <summary>Basis-URL der Authentik-Verwaltungs-API (INT-012), für ADMIN-F-070.</summary>
     public string? ManagementApiBaseUrl { get; set; }

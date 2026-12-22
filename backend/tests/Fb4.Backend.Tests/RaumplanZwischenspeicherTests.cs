@@ -255,7 +255,7 @@ public class UebersichtAllerRaeumeImRaumplanZwischenspeicher
         using var factory = new TestAppFactory();
         await Befuellen(factory);
 
-        var antwort = await factory.CreateClient().GetFromJsonAsync<Uebersicht>($"/v1/raeume/uebersicht?zeitpunkt={Zeitpunkt}");
+        var antwort = await factory.CreateClientBerechtigt().GetFromJsonAsync<Uebersicht>($"/v1/raeume/uebersicht?zeitpunkt={Zeitpunkt}");
 
         Assert.NotNull(antwort);
         Assert.Equal(["A.E.01", "C.E.44", "Z.9.99"], antwort!.Raeume.Select(r => r.RoomId));
@@ -276,7 +276,7 @@ public class UebersichtAllerRaeumeImRaumplanZwischenspeicher
         using var factory = new TestAppFactory();
         await Befuellen(factory);
 
-        var antwort = await factory.CreateClient().GetFromJsonAsync<Uebersicht>($"/v1/raeume/uebersicht?zeitpunkt={Zeitpunkt}");
+        var antwort = await factory.CreateClientBerechtigt().GetFromJsonAsync<Uebersicht>($"/v1/raeume/uebersicht?zeitpunkt={Zeitpunkt}");
 
         var c = antwort!.Raeume.Single(r => r.RoomId == "C.E.44");
         Assert.Equal("belegt", c.Zustand);
@@ -291,7 +291,7 @@ public class UebersichtAllerRaeumeImRaumplanZwischenspeicher
         using var factory = new TestAppFactory();
         await Befuellen(factory);
 
-        var antwort = await factory.CreateClient().GetFromJsonAsync<Uebersicht>($"/v1/raeume/uebersicht?zeitpunkt={Zeitpunkt}");
+        var antwort = await factory.CreateClientBerechtigt().GetFromJsonAsync<Uebersicht>($"/v1/raeume/uebersicht?zeitpunkt={Zeitpunkt}");
 
         var z = antwort!.Raeume.Single(r => r.RoomId == "Z.9.99");
         Assert.Equal("frei", z.Zustand);
@@ -304,7 +304,7 @@ public class UebersichtAllerRaeumeImRaumplanZwischenspeicher
     public async Task Noch_kein_Bestand()
     {
         using var factory = new TestAppFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateClientBerechtigt();
 
         var uebersicht = await client.GetAsync("/v1/raeume/uebersicht");
         var termine = await client.GetAsync("/v1/raumplan/termine");
@@ -321,7 +321,7 @@ public class UebersichtAllerRaeumeImRaumplanZwischenspeicher
         using var factory = new TestAppFactory();
         await Befuellen(factory, letzterVersuchErfolgreich: false);
 
-        var antwort = await factory.CreateClient().GetFromJsonAsync<Uebersicht>($"/v1/raeume/uebersicht?zeitpunkt={Zeitpunkt}");
+        var antwort = await factory.CreateClientBerechtigt().GetFromJsonAsync<Uebersicht>($"/v1/raeume/uebersicht?zeitpunkt={Zeitpunkt}");
 
         Assert.Equal(Abruf, antwort!.StandAlter.AbgerufenAm);
         Assert.False(antwort.StandAlter.QuelleErreichbar);
@@ -333,7 +333,7 @@ public class UebersichtAllerRaeumeImRaumplanZwischenspeicher
     {
         using var factory = new TestAppFactory();
         await Befuellen(factory);
-        var client = factory.CreateClient();
+        var client = factory.CreateClientBerechtigt();
 
         var alle = await client.GetFromJsonAsync<TermineAntwort>("/v1/raumplan/termine");
         var nurInf = await client.GetFromJsonAsync<TermineAntwort>("/v1/raumplan/termine?studiengang=INF");
@@ -391,7 +391,7 @@ public class TagesbelegungEinesRaumsAusDemRaumplanZwischenspeicher
         using var factory = new TestAppFactory();
         await Befuellen(factory);
 
-        var antwort = await factory.CreateClient().GetFromJsonAsync<Belegung>("/v1/raeume/A.E.01/belegung?datum=2026-06-10");
+        var antwort = await factory.CreateClientBerechtigt().GetFromJsonAsync<Belegung>("/v1/raeume/A.E.01/belegung?datum=2026-06-10");
 
         Assert.Equal(["Über Mitternacht", "Vormittag", "Nachmittag"], antwort!.Termine.Select(t => t.Bezeichnung));
         Assert.Equal(Abruf, antwort.StandAlter.AbgerufenAm);
@@ -403,7 +403,7 @@ public class TagesbelegungEinesRaumsAusDemRaumplanZwischenspeicher
         using var factory = new TestAppFactory();
         await Befuellen(factory);
 
-        var antwort = await factory.CreateClient().GetFromJsonAsync<Belegung>("/v1/raeume/C.E.44/belegung?datum=2026-06-10");
+        var antwort = await factory.CreateClientBerechtigt().GetFromJsonAsync<Belegung>("/v1/raeume/C.E.44/belegung?datum=2026-06-10");
 
         Assert.Equal("Aus dem Namensfeld", Assert.Single(antwort!.Termine).Bezeichnung);
     }
@@ -414,7 +414,7 @@ public class TagesbelegungEinesRaumsAusDemRaumplanZwischenspeicher
         using var factory = new TestAppFactory();
         await Befuellen(factory);
 
-        var antwort = await factory.CreateClient().GetAsync("/v1/raeume/Z.9.99/belegung?datum=2026-06-10");
+        var antwort = await factory.CreateClientBerechtigt().GetAsync("/v1/raeume/Z.9.99/belegung?datum=2026-06-10");
 
         Assert.Equal(HttpStatusCode.OK, antwort.StatusCode);
         Assert.Empty((await antwort.Content.ReadFromJsonAsync<Belegung>())!.Termine);
@@ -430,7 +430,7 @@ public class TagesbelegungEinesRaumsAusDemRaumplanZwischenspeicher
             kuratiert = scope.ServiceProvider.GetRequiredService<Fb4DbContext>().Raeume.Select(r => r.RoomId)
                 .AsEnumerable().First(r => r is not ("A.E.01" or "C.E.44" or "Z.9.99"));
 
-        var antwort = await factory.CreateClient().GetAsync($"/v1/raeume/{kuratiert}/belegung?datum=2026-06-10");
+        var antwort = await factory.CreateClientBerechtigt().GetAsync($"/v1/raeume/{kuratiert}/belegung?datum=2026-06-10");
 
         Assert.Equal(HttpStatusCode.OK, antwort.StatusCode);
     }
@@ -441,7 +441,7 @@ public class TagesbelegungEinesRaumsAusDemRaumplanZwischenspeicher
         using var factory = new TestAppFactory();
         await Befuellen(factory);
 
-        var antwort = await factory.CreateClient().GetAsync("/v1/raeume/X.0.00/belegung?datum=2026-06-10");
+        var antwort = await factory.CreateClientBerechtigt().GetAsync("/v1/raeume/X.0.00/belegung?datum=2026-06-10");
 
         Assert.Equal(HttpStatusCode.NotFound, antwort.StatusCode);
         Assert.Equal("application/problem+json", antwort.Content.Headers.ContentType?.MediaType);
@@ -454,7 +454,7 @@ public class TagesbelegungEinesRaumsAusDemRaumplanZwischenspeicher
         using var factory = new TestAppFactory();
         await Befuellen(factory);
 
-        var antwort = await factory.CreateClient().GetAsync("/v1/raeume/%2A/belegung?datum=2026-06-10");
+        var antwort = await factory.CreateClientBerechtigt().GetAsync("/v1/raeume/%2A/belegung?datum=2026-06-10");
 
         Assert.Equal(HttpStatusCode.NotFound, antwort.StatusCode);
     }
@@ -464,7 +464,7 @@ public class TagesbelegungEinesRaumsAusDemRaumplanZwischenspeicher
     {
         using var factory = new TestAppFactory();
 
-        var antwort = await factory.CreateClient().GetAsync("/v1/raeume/A.E.01/belegung");
+        var antwort = await factory.CreateClientBerechtigt().GetAsync("/v1/raeume/A.E.01/belegung");
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, antwort.StatusCode);
         Assert.Contains("raumplan_nicht_verfuegbar", await antwort.Content.ReadAsStringAsync());
@@ -476,7 +476,7 @@ public class TagesbelegungEinesRaumsAusDemRaumplanZwischenspeicher
         using var factory = new TestAppFactory();
         await Befuellen(factory);
 
-        var antwort = await factory.CreateClient().GetAsync("/v1/raeume/A.E.01/belegung?datum=10.06.2026");
+        var antwort = await factory.CreateClientBerechtigt().GetAsync("/v1/raeume/A.E.01/belegung?datum=10.06.2026");
 
         Assert.Equal(HttpStatusCode.BadRequest, antwort.StatusCode);
     }

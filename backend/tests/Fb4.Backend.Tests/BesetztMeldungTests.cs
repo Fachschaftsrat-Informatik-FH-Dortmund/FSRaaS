@@ -41,7 +41,7 @@ public sealed class BesetztMeldungUmgebung : IDisposable
                 b.UseSetting($"{Ratenbegrenzung.Abschnitt}:Anzahl", anzahl.ToString());
             b.ConfigureTestServices(s => s.AddSingleton<TimeProvider>(Zeit));
         });
-        Client = Factory.CreateClient();
+        Client = _basis.Anmelden(Factory.CreateClient());
         if (mitBestand) Befuellen();
     }
 

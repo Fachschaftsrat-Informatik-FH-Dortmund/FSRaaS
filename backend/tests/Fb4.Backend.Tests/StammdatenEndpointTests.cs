@@ -19,7 +19,7 @@ public class StammdatenEndpointTests(TestAppFactory factory) : IClassFixture<Tes
 
         Assert.NotNull(daten);
         Assert.NotEmpty(daten!.Mensen);
-        Assert.NotEmpty(daten.Raeume);
+        Assert.NotEmpty((await factory.CreateClientBerechtigt().GetFromJsonAsync<List<Raum>>("/v1/raeume"))!);
         Assert.NotNull(daten.Semestertermine);
     }
 
@@ -38,7 +38,7 @@ public class StammdatenEndpointTests(TestAppFactory factory) : IClassFixture<Tes
     [Fact]
     public async Task API_F_240_Studiengang_Rueckfallliste_ist_abrufbar()
     {
-        var client = factory.CreateClient();
+        var client = factory.CreateClientBerechtigt();
 
         var response = await client.GetAsync("/v1/stundenplan/studiengaenge");
 

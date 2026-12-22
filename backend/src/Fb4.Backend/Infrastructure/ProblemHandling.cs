@@ -1,3 +1,5 @@
+using Fb4.Backend.Infrastructure.Auth;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -16,10 +18,19 @@ public static class ProblemHandling
     {
         if (!problem.Extensions.ContainsKey("code"))
         {
-            problem.Extensions["code"] = DefaultCodeForStatus(problem.Status ?? http.Response.StatusCode);
+            var status = problem.Status ?? http.Response.StatusCode;
+            // Die App unterscheidet „nicht angemeldet" von „nicht berechtigt";
+            // die 403 der Verwaltung behält ihren allgemeinen Code.
+            problem.Extensions["code"] = status == StatusCodes.Status403Forbidden && VerlangtFb4Angehoerige(http)
+                ? "nicht_berechtigt"
+                : DefaultCodeForStatus(status);
         }
         problem.Type ??= $"https://api.fsrfb4.de/problems/{problem.Extensions["code"]}";
     }
+
+    static bool VerlangtFb4Angehoerige(HttpContext http) =>
+        http.GetEndpoint()?.Metadata.GetOrderedMetadata<IAuthorizeData>()
+            .Any(a => a.Policy == AuthSetup.Fb4AngehoerigePolicy) == true;
 
     public static string DefaultCodeForStatus(int status) => status switch
     {
