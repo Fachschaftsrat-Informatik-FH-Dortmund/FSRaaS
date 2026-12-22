@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { configure, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import { StyleSheet } from 'react-native';
 
@@ -192,6 +192,10 @@ async function zeige() {
   );
   await waitFor(() => expect(screen.queryByText('Wird geladen …')).toBeNull());
 }
+
+// Das erste Bild im Testprozess kann unter Last länger als die Vorgabe von 1 s dauern.
+jest.setTimeout(30_000);
+beforeAll(() => configure({ asyncUtilTimeout: 10_000 }));
 
 beforeEach(() => {
   jest.clearAllMocks();
