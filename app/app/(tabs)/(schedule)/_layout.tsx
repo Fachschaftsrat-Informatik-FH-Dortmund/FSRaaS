@@ -87,6 +87,7 @@ export default function ScheduleLayout() {
       />
       <Stack.Screen name="detail" options={{ title: t('schedule.detailTitel'), ...iosSheetOptions }} />
       <Stack.Screen name="pruefungen" options={{ title: t('schedule.pruefungen.titel') }} />
+      <Stack.Screen name="export" options={{ title: t('schedule.export.titel') }} />
       <Stack.Screen name="termin" options={{ title: t('schedule.terminTitel') }} />
     </Stack>
   );
