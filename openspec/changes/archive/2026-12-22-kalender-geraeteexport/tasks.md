@@ -16,3 +16,4 @@
 ## 4. Prüfungen
 
 - [x] 4.1 Tabellen in `security-and-privacy` und `data-and-storage`
+- [x] 4.2 Übertragen, Ersetzen und Ablehnen am Android-Emulator (`specs/pruefprotokolle/2026-12-22-kalender-geraeteexport.md`)

@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 
 import { letzteUebertragung, uebertrage, ladeZielkalender, UnvollstaendigeUebertragung } from './geraeteKalender';
 import type { Kalenderereignis } from './kalenderEreignisse';
@@ -50,6 +51,22 @@ describe('Kalenderexport in Gerätekalender', () => {
     });
     expect(b!.daten).not.toHaveProperty('recurrenceRule');
     expect(b!.daten).not.toHaveProperty('location');
+  });
+
+  describe('unter Android', () => {
+    beforeEach(() => jest.replaceProperty(Platform, 'OS', 'android'));
+    afterEach(() => jest.restoreAllMocks());
+
+    it('begrenzt eine Serie erst nach dem Anlegen', async () => {
+      await uebertrage(ziel, [ereignis('A')], { ersetzen: true, jetzt });
+      expect([...__eintraege.values()][0]!.daten.recurrenceRule).toMatchObject({ occurrence: 3 });
+    });
+
+    it('nimmt eine Serie ohne Ende zurück, wenn das Begrenzen scheitert', async () => {
+      __stand.aendernScheitert = true;
+      await expect(uebertrage(ziel, [ereignis('A')], { ersetzen: true, jetzt })).rejects.toMatchObject({ reste: 0 });
+      expect(__eintraege.size).toBe(0);
+    });
   });
 
   it('ersetzt die vorherige Übertragung samt ganzer Serien', async () => {

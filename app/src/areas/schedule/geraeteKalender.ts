@@ -11,6 +11,7 @@ import {
   getCalendars,
   requestCalendarPermissions,
 } from 'expo-calendar';
+import { Platform } from 'react-native';
 
 import { logError } from '@/errors/AppError';
 import { readJson, writeJson } from '@/storage/kv';
@@ -104,8 +105,23 @@ async function entferne(eintrag: ExpoCalendarEvent): Promise<void> {
   await eintrag.getOccurrenceSync({ futureEvents: true }).delete();
 }
 
-async function lege(kalender: ExpoCalendar, e: Kalenderereignis): Promise<ExpoCalendarEvent> {
-  return kalender.createEvent({
+/**
+ * Legt einen Eintrag an und meldet ihn über `angelegt`, sobald er im Kalender steht.
+ *
+ * Android verlangt bei Serien `DURATION` statt `DTEND`; sonst gilt das Ende des
+ * ersten Termins als Ende der Serie, und spätere Wochen fehlen. `expo-calendar`
+ * 57 setzt `DURATION` nur bei Serien ohne Ende. Die Zahl der Wochen folgt dort
+ * deshalb in einem zweiten Schritt.
+ */
+async function lege(
+  kalender: ExpoCalendar,
+  e: Kalenderereignis,
+  angelegt: (eintrag: ExpoCalendarEvent) => void,
+): Promise<void> {
+  const woechentlich = { frequency: Frequency.WEEKLY, interval: 1 };
+  const begrenzt = { ...woechentlich, occurrence: e.wochen };
+  const zweistufig = Platform.OS === 'android' && e.wochen > 1;
+  const eintrag = await kalender.createEvent({
     title: e.titel,
     startDate: e.beginn,
     endDate: e.ende,
@@ -114,9 +130,11 @@ async function lege(kalender: ExpoCalendar, e: Kalenderereignis): Promise<ExpoCa
     ...(e.ort ? { location: e.ort } : {}),
     ...(e.notizen ? { notes: e.notizen } : {}),
     ...(e.wochen > 1
-      ? { recurrenceRule: { frequency: Frequency.WEEKLY, interval: 1, occurrence: e.wochen } }
+      ? { recurrenceRule: zweistufig ? woechentlich : begrenzt }
       : {}),
   });
+  angelegt(eintrag);
+  if (zweistufig) await eintrag.update({ recurrenceRule: begrenzt });
 }
 
 /**
@@ -182,9 +200,10 @@ export async function uebertrage(
   try {
     const kalender = await ExpoCalendar.get(ziel.id);
     for (const e of ereignisse) {
-      const eintrag = await lege(kalender, e);
-      angelegt.push(eintrag);
-      merkmale.push({ id: eintrag.id, titel: e.titel, ort: e.ort ?? '', beginn: e.beginn.toISOString() });
+      await lege(kalender, e, (eintrag) => {
+        angelegt.push(eintrag);
+        merkmale.push({ id: eintrag.id, titel: e.titel, ort: e.ort ?? '', beginn: e.beginn.toISOString() });
+      });
     }
     // Vor dem Entfernen festhalten: Bricht die App dabei ab, bleibt alles auffindbar.
     await merke(vorherige);

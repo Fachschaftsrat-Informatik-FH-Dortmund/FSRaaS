@@ -124,6 +124,22 @@ export function KalenderUebertragung({
       </Text>
       <Text style={{ color: colors.textMuted }}>{t('schedule.export.kalender.warum')}</Text>
 
+      {/* Oben im Abschnitt: Darunter wächst er nach der ersten Übertragung. */}
+      {laeuft === 'uebertragen' ? (
+        <Text accessibilityLiveRegion="polite" style={{ color: colors.textMuted }}>
+          {t('schedule.export.kalender.laeuft')}
+        </Text>
+      ) : null}
+      {meldungen.map(({ text, fehler }) => (
+        <Text
+          key={text}
+          accessibilityLiveRegion={fehler ? 'assertive' : 'polite'}
+          style={{ color: fehler ? colors.danger : colors.text }}
+        >
+          {text}
+        </Text>
+      ))}
+
       {kalender === null || kalender.length === 0 ? (
         <AppButton
           label={t('schedule.export.kalender.waehlen')}
@@ -203,20 +219,6 @@ export function KalenderUebertragung({
           onPress={() => void starten(ziel)}
         />
       ) : null}
-      {laeuft === 'uebertragen' ? (
-        <Text accessibilityLiveRegion="polite" style={{ color: colors.textMuted }}>
-          {t('schedule.export.kalender.laeuft')}
-        </Text>
-      ) : null}
-      {meldungen.map(({ text, fehler }) => (
-        <Text
-          key={text}
-          accessibilityLiveRegion={fehler ? 'assertive' : 'polite'}
-          style={{ color: fehler ? colors.danger : colors.text }}
-        >
-          {text}
-        </Text>
-      ))}
     </View>
   );
 }

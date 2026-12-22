@@ -1,6 +1,8 @@
 // Testersatz für `expo-calendar`: Einträge liegen in einer Map. Wie auf iOS
 // entfernt `delete` ohne `futureEvents` nur das erste Vorkommen einer Serie.
 
+import { Platform } from 'react-native';
+
 interface Eintrag {
   id: string;
   kalenderId: string;
@@ -14,6 +16,7 @@ export const __stand = {
   /** Das wievielte `createEvent` scheitert; 0 = keines. */
   anlegenScheitertBei: 0,
   loeschenScheitert: false,
+  aendernScheitert: false,
 };
 let naechste = 1;
 let angelegt = 0;
@@ -29,6 +32,7 @@ export function __zuruecksetzen(): void {
     ],
     anlegenScheitertBei: 0,
     loeschenScheitert: false,
+    aendernScheitert: false,
   });
   naechste = 1;
   angelegt = 0;
@@ -67,6 +71,11 @@ export class ExpoCalendarEvent {
     return new ExpoCalendarEvent(this.id, futureEvents);
   }
 
+  async update(daten: Record<string, unknown>) {
+    if (__stand.aendernScheitert) throw new Error('update failed');
+    Object.assign(this.daten, daten);
+  }
+
   async delete() {
     if (__stand.loeschenScheitert) throw new Error('delete failed');
     if (this.daten.recurrenceRule && !this.alle) return;
@@ -81,6 +90,10 @@ export class ExpoCalendar {
 
   async createEvent(daten: Record<string, unknown>) {
     if (++angelegt === __stand.anlegenScheitertBei) throw new Error('create failed');
+    const regel = daten.recurrenceRule as { occurrence?: number } | undefined;
+    if (Platform.OS === 'android' && regel?.occurrence) {
+      throw new Error('Android: begrenzte Serie ohne DURATION verliert spätere Wochen');
+    }
     const id = String(naechste++);
     __eintraege.set(id, { id, kalenderId: this.id, daten });
     return new ExpoCalendarEvent(id);

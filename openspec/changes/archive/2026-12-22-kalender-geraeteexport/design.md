@@ -13,7 +13,11 @@ Siehe `proposal.md`.
 1. **Eine Auswahl für beide Wege.** `sammleTermine` bestimmt den Inhalt,
    `erzeugeIcs` und `kalenderEreignisse` formen ihn nur um.
 2. **Serie mit Zahl der Vorkommen** (`COUNT`) statt Enddatum. Das vermeidet die
-   Umrechnung des Enddatums je Plattform. Zeitzone `Europe/Berlin`.
+   Umrechnung des Enddatums je Plattform. Zeitzone `Europe/Berlin`. Unter
+   Android legt die App die Serie zuerst ohne Ende an und trägt die Zahl danach
+   ein: `expo-calendar` 57 schreibt eine begrenzte Serie sonst mit `DTEND` statt
+   `DURATION`, und Android zeigt spätere Wochen nicht an (am Emulator mit
+   API 37 festgestellt, 2026-12-22).
 3. **Ein deaktiviertes Vorkommen teilt die Serie.** Ein einzelnes Vorkommen zu
    löschen, scheitert in `expo-calendar` 57 unter Android an der Umwandlung des
    Datums.
