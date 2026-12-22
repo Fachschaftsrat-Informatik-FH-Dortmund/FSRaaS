@@ -12,6 +12,7 @@ const SCHLUESSEL: readonly unknown[] = [
   'laufwege',
   'pruefungsbestand',
   'pruefungsplanStand',
+  'eigeneBewertungen',
 ];
 
 /**

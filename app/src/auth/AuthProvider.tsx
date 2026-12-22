@@ -4,9 +4,12 @@ import {
 } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
+import { wechsleKonto } from '@/areas/canteen/eigeneBewertungen';
 import { AppError, logError } from '@/errors/AppError';
 import { meldeTokengeberAn } from '@/net/geschuetzt';
+import { raeumeEigeneDatenBeimAbmelden } from '@/state/abmeldung';
 import { verwerfeGeschuetzteAbfragen } from '@/state/geschuetzteAbfragen';
+import { meldeKontogeberAn } from '@/state/konto';
 import type { AdminRole } from './claims';
 import { decodeJwt, displayNameFromClaims, istFb4AngehoerigAusClaims, rolesFromClaims } from './claims';
 import * as oidc from './oidc';
@@ -19,6 +22,8 @@ export interface AuthValue {
   status: AuthStatus;
   roles: AdminRole[];
   displayName?: string;
+  /** Stabile Konto-Kennung (`sub`), nur angemeldet. */
+  kontoId?: string;
   /** Berechtigung für Stundenplan- und Raumdaten (ADR 0022). */
   istFb4Angehoerig: boolean;
   /** Öffnet den Systembrowser für die Anmeldung (SEC-F-040). */
@@ -41,6 +46,7 @@ function derive(session: StoredSession | null) {
     roles: session ? rolesFromClaims(claims) : [],
     istFb4Angehoerig: session ? istFb4AngehoerigAusClaims(claims) : false,
     displayName: session ? displayNameFromClaims(claims) : undefined,
+    kontoId: session ? claims?.sub : undefined,
   };
 }
 
@@ -112,12 +118,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(async () => {
     const tokens = await oidc.signInInteractive();
-    await persist(sessionFromTokenResponse(tokens));
+    const neu = sessionFromTokenResponse(tokens);
+    // Die Spiegelung eines anderen Kontos geht, bevor die neue Sitzung gilt.
+    const { kontoId } = derive(neu);
+    if (kontoId) await wechsleKonto(kontoId).catch((error) => logError('auth.kontowechsel', error));
+    await persist(neu);
   }, [persist]);
 
   const signOut = useCallback(async () => {
     const current = sessionRef.current;
-    await persist(null);
+    try {
+      await persist(null);
+    } finally {
+      await raeumeEigeneDatenBeimAbmelden(queryClient);
+    }
     try {
       await oidc.endSession(current?.idToken);
     } catch (error) {
@@ -125,7 +139,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // nicht rückgängig machen, aber der Fehler wird protokolliert (SEC-F-060).
       logError('auth.endSession', error);
     }
-  }, [persist]);
+  }, [persist, queryClient]);
 
   const erneuern = useCallback(
     async (alt: StoredSession): Promise<string | null> => {
@@ -169,10 +183,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Layout-Effekt: angemeldet, bevor die Abfrage-Effekte darunter laufen.
   useLayoutEffect(() => meldeTokengeberAn(getAccessToken), [getAccessToken]);
+  useLayoutEffect(
+    () => meldeKontogeberAn(async () => {
+      await laden.bereit;
+      return derive(sessionRef.current).kontoId ?? null;
+    }),
+    [laden],
+  );
 
   const value = useMemo<AuthValue>(() => {
-    const { roles, displayName, istFb4Angehoerig } = derive(session);
-    return { status, roles, displayName, istFb4Angehoerig, signIn, signOut, getAccessToken };
+    const { roles, displayName, kontoId, istFb4Angehoerig } = derive(session);
+    return { status, roles, displayName, kontoId, istFb4Angehoerig, signIn, signOut, getAccessToken };
   }, [status, session, signIn, signOut, getAccessToken]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -8,8 +8,14 @@ import { ThemeProvider } from '@/theme';
 import { CanteenAllScreen } from './CanteenAllScreen';
 
 let mockParams: Record<string, string>;
+const mockPush = jest.fn();
+let mockUebersichten: Map<string, any>;
+const mockBewertungenNeuLaden = jest.fn();
+jest.mock('../bewertungen', () => ({
+  useBewertungen: () => ({ karte: mockUebersichten, neuLaden: () => mockBewertungenNeuLaden() }),
+}));
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }),
+  useRouter: () => ({ push: mockPush, replace: jest.fn(), back: jest.fn() }),
   useLocalSearchParams: () => mockParams,
 }));
 
@@ -63,6 +69,7 @@ beforeEach(() => {
   mockParams = { datum: '2026-09-04' };
   mockVerzeichnisse = { data: { kategorien: [], zusatzstoffe: [], kennzeichnungen: [] } };
   mockCodes = [];
+  mockUebersichten = new Map();
   mockPlaene = {
     Mensa: qr([gericht()]),
     Sued: qr([]),
@@ -195,5 +202,23 @@ describe('Manuelle Aktualisierungsgeste für abrufbare entfernte Daten', () => {
     renderScreen();
 
     expect(screen.UNSAFE_getByType(RefreshControl).props.refreshing).toBe(false);
+  });
+});
+
+describe('Anzeige von Gesamtbewertung und Bewertungsanzahl in der Übersicht', () => {
+  it('zeigt Symbol und Anzahl, ohne Eingabemöglichkeit', async () => {
+    mockUebersichten = new Map([['curry', { gesamt: { durchschnitt: 3, anzahl: 2 } }]]);
+    renderScreen();
+    expect(await screen.findByLabelText('Bewertung: sehr gut, 2 Bewertungen')).toBeTruthy();
+    expect(screen.queryByRole('radio')).toBeNull();
+  });
+
+  it('öffnet beim Antippen die Detailansicht mit der Mensa des Abschnitts', async () => {
+    renderScreen();
+    fireEvent.press(await screen.findByText('Curry'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/canteen/gericht',
+      params: { schluessel: 'curry', mensa: 'Nord', datum: '2026-09-04' },
+    });
   });
 });

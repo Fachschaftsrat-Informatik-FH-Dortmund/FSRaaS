@@ -2,9 +2,9 @@
 id: roadmap
 titel: Ausbaustufen und Umsetzungsreihenfolge
 status: accepted
-version: 0.4.2
+version: 0.4.3
 owner: FSR FB4
-last_reviewed: 2026-11-26
+last_reviewed: 2026-12-22
 related:
   - ../decisions/0012-zuschnitt-der-ersten-ausbaustufe.md
   - ../decisions/0011-monorepo-und-openapi-vertrag.md
@@ -85,6 +85,8 @@ Zu Schritt 4: Die Normalisierung der Gerichtsbezeichnungen (RATE-F-050) wird hie
 Zur Überarbeitung des Mensaplans vom 2026-09-04 (`../../openspec/specs/canteen/spec.md` Fassung 2.6.0): Schritt 4 war damit vorübergehend nicht mehr abgeschlossen. Der Nachlauf zerfällt in zwei Teile. **Teil A, unabhängig von Schritt 9, umgesetzt am 2026-09-04 als Abschluss von Schritt 4:** zusammengefasste Gerichtsliste (MENSA-F-012 bis F-018), Datumsgrenzen und Wischen (MENSA-F-042 bis F-046), Geschlossen-Hinweis (MENSA-F-049), die Ansicht aller Mensen (MENSA-F-120 bis F-150), der Unverträglichkeiten-Filter (MENSA-F-170 bis F-215), die Preisgruppe (MENSA-F-220/F-230 mit SET-F-180/F-190) und das Herunterziehen zum Aktualisieren (MENSA-F-240). Bis auf den serverseitigen Job-Zeitplan (MENSA-N-020 über API-F-076: Ortszeit-Läufe vor den Nutzungsspitzen und nach Mensaschluss statt starrem Intervall) kontofrei und ohne Vertragsänderung, da Zusammenfassung, Filter und Preisanzeige in der App entstehen. Die allgemeinen Lese-Endpunkt-Härtungen API-N-016 (HTTP-Cache-Header/304) und API-N-017 (Ratenbegrenzung kontofreier Leseanfragen) sind bewusst **nicht** Teil dieses Schnitts, sondern ein eigener API-Härtungs-Schnitt. **Teil B, gebunden an Schritt 9:** MENSA-F-085/F-087 (Lieblingsgericht aus der Höchstbewertung), MENSA-F-105 mit SET-F-170 (Abschalter) und die Nachführung von MENSA-F-100/F-110 auf die neue Quelle. Bis Teil B liegt der in Schritt 4 gelieferte Stern-Merker nach MENSA-F-080 im Code, obwohl die Anforderung entfallen ist; das ist bewusst und in der MENSA-Spec unter „Umsetzungsstand" festgehalten, damit der Rückstand nicht als Versehen gelesen wird.
 
 Zum Umfang von Schritt 5 (2026-09-04): Die SCHED-Spec wurde nach Rücksprache mit einer studierenden Person und einem Live-Abgleich gegen FBWS auf Fassung 3.0.0 gehoben — dreizehn Anforderungen geändert, dreiundzwanzig neu (SCHED-F-460 bis F-680). Der Schritt umfasst damit rund siebzig Anforderungen und ist der bislang größte. Erwogen und verworfen wurde, den Planungsmodus als eigenen Schritt abzutrennen; Begründung der Entscheidung: die Terminkollision einer Wiederholerin zwischen zwei Fachsemestern ist dasselbe Problem wie die eines Wahlpflichtmoduls, eine Trennung würde die gemeinsame Konfliktlogik zweimal bauen. Der Schritt wird stattdessen intern in fünf Etappen abgearbeitet (reine Logik, Einrichtung, Plan, Export, Planung), jede für sich mit grünen Tests abgeschlossen.
+
+Zu Schritt 9 (umgesetzt 2026-12-22, Change `mensa-bewertungen`): Bewertungen in drei Stufen, Detailansicht, Lieblingsgerichte aus der besten Stufe und der Schalter der Benachrichtigung. Offen bleiben die Markierung massenhafter Bewertungen (IDENT-F-060), die ohne Moderationsoberfläche kein Ziel hat, und der Einstiegspunkt zur Kontolöschung (SET-F-090). Letzterer muss vor Schritt 10 stehen: Seit Bewertungen gespeichert werden, hält das Backend Daten mit Kontobezug, und die Stores verlangen die Löschung aus der App heraus.
 
 Zu Schritt 10: Die Testauflage bei Google Play (NFR-N-200: zwölf Testende über vierzehn zusammenhängende Tage) erzeugt allein zwei Wochen Vorlauf und ist bereits während Schritt 8 anzustoßen, nicht erst in Schritt 10.
 

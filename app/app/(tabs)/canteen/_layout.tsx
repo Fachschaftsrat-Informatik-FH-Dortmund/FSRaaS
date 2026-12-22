@@ -36,6 +36,7 @@ export default function CanteenLayout() {
       />
       <Stack.Screen name="auswahl" options={{ title: t('mensa.mensenWaehlen'), ...iosSheetOptions }} />
       <Stack.Screen name="alle" options={{ title: t('mensa.alleMensenTitel') }} />
+      <Stack.Screen name="gericht" options={{ title: t('bewertung.gerichtTitel') }} />
       <Stack.Screen
         name="filter"
         options={{ title: t('mensa.filterTitel'), headerRight: () => <FilterResetAction />, ...iosSheetOptions }}

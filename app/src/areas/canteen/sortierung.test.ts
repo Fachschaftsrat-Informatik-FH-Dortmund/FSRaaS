@@ -480,8 +480,8 @@ describe('Voreingestelltes Preset', () => {
   });
 });
 
-describe('Ununterscheidbarkeit der Bewertungs-Presets bis Roadmap-Schritt 9', () => {
-  it('lässt „Mensa, eigene Bewertung" und „Mensa, Community-Bewertung" ohne Bewertungsdaten wie Quellreihenfolge wirken', () => {
+describe('Einordnung unbewerteter Gerichte ans Ende', () => {
+  it('lässt die Bewertungs-Presets ohne jede Bewertung wie die Quellreihenfolge wirken', () => {
     const k = konsolidiere([
       plan('Mensa', [
         g({ schluessel: 'a', bezeichnung: 'A' }),
@@ -493,7 +493,20 @@ describe('Ununterscheidbarkeit der Bewertungs-Presets bis Roadmap-Schritt 9', ()
       const s = wendeAn(loeseAuf(id, []), k, ctx);
       const alle = s.abschnitte.flatMap((a) => a.gerichte);
       expect(namen(alle)).toEqual(['A', 'B']);
-      expect(alle).toHaveLength(2);
+    }
+  });
+
+  it('holt im Bewertungs-Preset das bewertete Gericht nach vorn', () => {
+    const k = konsolidiere([
+      plan('Mensa', [
+        g({ schluessel: 'a', bezeichnung: 'A' }),
+        g({ schluessel: 'b', bezeichnung: 'B' }),
+      ]),
+    ]);
+    const ctx = kontext({ bewertung: (s) => (s === 'b' ? 3 : undefined) });
+    for (const id of ['mensa-eigene-bewertung', 'mensa-community']) {
+      const s = wendeAn(loeseAuf(id, []), k, ctx);
+      expect(namen(s.abschnitte.flatMap((a) => a.gerichte))).toEqual(['B', 'A']);
     }
   });
 });
