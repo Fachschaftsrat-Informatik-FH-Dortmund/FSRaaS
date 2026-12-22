@@ -26,8 +26,10 @@ jest.mock('expo-system-ui', () => ({
   setBackgroundColorAsync: jest.fn(() => Promise.resolve()),
 }));
 
-// AccessibilityInfo: „Bewegung reduzieren" standardmäßig aus, überschreibbar.
+// AccessibilityInfo: „Bewegung reduzieren" und „Transparenz reduzieren" standardmäßig aus, überschreibbar.
 jest.spyOn(require('react-native').AccessibilityInfo, 'isReduceMotionEnabled')
+  .mockResolvedValue(false);
+jest.spyOn(require('react-native').AccessibilityInfo, 'isReduceTransparencyEnabled')
   .mockResolvedValue(false);
 jest.spyOn(require('react-native').AccessibilityInfo, 'addEventListener')
   .mockReturnValue({ remove: jest.fn() });
@@ -74,6 +76,34 @@ jest.mock('expo-router', () => {
     useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }),
     usePathname: () => '/',
     useLocalSearchParams: () => ({}),
+  };
+});
+
+jest.mock('expo-router/unstable-native-tabs', () => {
+  const React = require('react');
+  const passthrough = ({ children }) => children ?? null;
+  const Trigger = Object.assign(passthrough, {
+    Label: () => null,
+    Icon: () => null,
+    Badge: () => null,
+    VectorIcon: () => null,
+  });
+  return {
+    __esModule: true,
+    NativeTabs: Object.assign(passthrough, { Trigger, BottomAccessory: passthrough }),
+    NativeTabTrigger: Trigger,
+  };
+});
+
+jest.mock('expo-glass-effect', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  return {
+    __esModule: true,
+    GlassView: ({ children, ...rest }) => React.createElement(View, rest, children),
+    GlassContainer: ({ children, ...rest }) => React.createElement(View, rest, children),
+    isLiquidGlassAvailable: jest.fn(() => false),
+    isGlassEffectAPIAvailable: jest.fn(() => false),
   };
 });
 

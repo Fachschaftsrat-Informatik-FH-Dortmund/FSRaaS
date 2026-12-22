@@ -4,6 +4,7 @@ import {
 } from 'react-native';
 
 import { useTheme } from '@/theme';
+import { GlassSurface } from './GlassSurface';
 import { AppButton } from './primitives';
 import { useReducedMotion } from './reducedMotion';
 
@@ -75,9 +76,10 @@ export function ConfirmDialog({
         onStartShouldSetResponder={() => true}
       />
       <View style={styles.mitte} pointerEvents="box-none">
-        <View
+        <GlassSurface
+          bordered
           accessibilityViewIsModal
-          style={[styles.karte, { backgroundColor: colors.surface, borderColor: colors.border }]}
+          style={[styles.karte, Platform.OS === 'ios' && styles.karteIos]}
         >
           {title ? (
             <Text ref={kopfRef} accessibilityRole="header" style={[styles.titel, { color: colors.text }]}>
@@ -101,7 +103,7 @@ export function ConfirmDialog({
               />
             ))}
           </View>
-        </View>
+        </GlassSurface>
       </View>
     </Modal>
   );
@@ -111,7 +113,6 @@ const styles = StyleSheet.create({
   hintergrund: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   mitte: { flex: 1, justifyContent: 'center', padding: 24 },
   karte: {
-    borderWidth: 1,
     borderRadius: 14,
     padding: 20,
     gap: 12,
@@ -119,6 +120,7 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
+  karteIos: { borderRadius: 28 },
   titel: { fontSize: 17, fontWeight: '600' },
   frage: { fontSize: 16 },
   aktionen: { gap: 10, marginTop: 4 },

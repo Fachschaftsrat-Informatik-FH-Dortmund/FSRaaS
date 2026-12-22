@@ -8,6 +8,7 @@ import { ModulauswahlVerwerfenZugang } from '@/areas/schedule/ui/ModulauswahlVer
 import { PlanungSpeichernZugang } from '@/areas/schedule/ui/PlanungSpeichernZugang';
 import { VerwaltungsblattZugang } from '@/areas/schedule/ui/VerwaltungsblattZugang';
 import { WeiterZugang } from '@/areas/schedule/ui/WeiterZugang';
+import { iosSheetOptions, nativeStackScreenOptions } from '@/navigation/stackOptions';
 import { useTheme } from '@/theme';
 import { useReducedMotion } from '@/ui/reducedMotion';
 
@@ -59,14 +60,7 @@ export default function ScheduleLayout() {
   const reducedMotion = useReducedMotion();
 
   return (
-    <Stack
-      screenOptions={{
-        animation: reducedMotion ? 'none' : 'default',
-        headerStyle: { backgroundColor: colors.background },
-        headerTintColor: colors.text,
-        contentStyle: { backgroundColor: colors.background },
-      }}
-    >
+    <Stack screenOptions={nativeStackScreenOptions({ colors, reducedMotion })}>
       <Stack.Screen
         name="index"
         options={{ title: t('nav.schedule'), headerRight: () => <WochenansichtKopfzeile /> }}
@@ -87,8 +81,11 @@ export default function ScheduleLayout() {
         name="planung"
         options={{ title: t('schedule.planungTitel'), headerRight: () => <PlanungSpeichernZugang /> }}
       />
-      <Stack.Screen name="planung-einstellungen" options={{ title: t('schedule.planungEinstellungenTitel') }} />
-      <Stack.Screen name="detail" options={{ title: t('schedule.detailTitel') }} />
+      <Stack.Screen
+        name="planung-einstellungen"
+        options={{ title: t('schedule.planungEinstellungenTitel'), ...iosSheetOptions }}
+      />
+      <Stack.Screen name="detail" options={{ title: t('schedule.detailTitel'), ...iosSheetOptions }} />
       <Stack.Screen name="termin" options={{ title: t('schedule.terminTitel') }} />
     </Stack>
   );
