@@ -38,11 +38,19 @@ Das System muss die Anzahl eingehender Schreibanfragen je Konto und Zeitfenster 
 
 ### Requirement: Ratenbegrenzung kontofreier Schreibpfade
 
-Das System muss die Anzahl eingehender kontofreier Schreibanfragen je Quelle und Zeitfenster begrenzen. Herkunft: NEU (vormals API-N-015). Betroffen sind insbesondere Helfer-Anmeldungen und Besetzt-Meldungen der Raumsuche, die kein Konto im Sinne einer Identität kennen.
+Das System muss die Anzahl eingehender kontofreier Schreibanfragen je Quelle und Zeitfenster begrenzen und eine abgewiesene Anfrage mit dem Status 429 und einer Angabe beantworten, wann ein erneuter Versuch möglich ist. Quelle ist die Netzadresse der Anfrage (bei IPv6 ihr /64-Präfix); das Backend zählt sie ausschließlich flüchtig im Arbeitsspeicher und speichert sie weder zur Meldung noch in einem eigenen Bestand. Herkunft: NEU (vormals API-N-015); Quelle und Antwort festgelegt im Change `besetzt-meldungen`, 2026-11-26. Betroffen sind insbesondere Helfer-Anmeldungen und Besetzt-Meldungen der Raumsuche, die kein Konto im Sinne einer Identität kennen. Der Schwellwert ist konfigurierbar und so großzügig gewählt, dass mehrere Personen hinter einer gemeinsamen Adresse des Hochschulnetzes nicht behindert werden.
 
 #### Scenario: Zu viele Besetzt-Meldungen von einer Quelle
 - **WHEN** dieselbe Anfragequelle innerhalb eines Zeitfensters mehr kontofreie Schreibanfragen sendet als erlaubt
 - **THEN** weist das Backend weitere Anfragen dieser Quelle für den Rest des Zeitfensters ab
+
+#### Scenario: Antwort bei greifender Begrenzung
+- **WHEN** das Backend eine kontofreie Schreibanfrage wegen der Ratenbegrenzung abweist
+- **THEN** antwortet es mit 429 im einheitlichen Fehlerformat und dem Kopf `Retry-After`
+
+#### Scenario: Quelle wird nicht gespeichert
+- **WHEN** eine kontofreie Schreibanfrage angenommen wird
+- **THEN** enthält der gespeicherte Datensatz keine Netzadresse und keine andere Kennung der Quelle
 
 ### Requirement: Ratenbegrenzung kontofreier Lesepfade
 
@@ -62,11 +70,13 @@ Das System sollte ursprünglich die Termine aller Studiengang/Semester-Kombinati
 
 ### Requirement: Raumtermine über Platzhalter-Aufruf beziehen
 
-Das System muss die Raumtermine über den Platzhalter-Aufruf `Room/*/AllEvents` aus INT-009 periodisch abrufen und der App ausschließlich aus dem eigenen Zwischenspeicher ausliefern. Der abzurufende Zeitraum ist dabei mit den Parametern `From` und `To` **ausdrücklich anzugeben**; ohne sie liefert der Endpunkt nur sieben Tage ab dem Folgetag. Beim Ablegen im Zwischenspeicher muss das System für Termine mit der Pseudo-Raumkennung `*` den tatsächlichen Raum aus dem Namensfeld lesen, weil die Belegung sonst um rund ein Drittel zu niedrig ausfällt. Herkunft: Recherche: alte apps/android-fb4, retrofit/TimetableApi.java, 2026-08-25; Abrufweg berichtigt nach dem INT-009-Spike, 2026-09-07 (vormals API-F-045).
+Das System muss die Raumtermine über den Platzhalter-Aufruf `Room/*/AllEvents` aus INT-009 periodisch abrufen und der App ausschließlich aus dem eigenen Zwischenspeicher ausliefern. Der abzurufende Zeitraum ist dabei mit den Parametern `From` und `To` **ausdrücklich anzugeben**; ohne sie liefert der Endpunkt nur sieben Tage ab dem Folgetag. Beim Ablegen im Zwischenspeicher muss das System für Termine mit der Pseudo-Raumkennung `*` den tatsächlichen Raum aus dem Namensfeld lesen, weil die Belegung sonst um rund ein Drittel zu niedrig ausfällt. Herkunft: Recherche: alte apps/android-fb4, retrofit/TimetableApi.java, 2026-08-25; Abrufweg berichtigt nach dem INT-009-Spike, 2026-09-07; Zeitraum, Takt und Ersatzregeln festgelegt im Change `raumplan-zwischenspeicher`, 2026-11-26 (vormals API-F-045).
 
 Die frühere Fassung ließ den Zeitraum offen, weil sie das Standardfenster für den gesamten Bestand hielt. Der Spike hat gezeigt, dass der Endpunkt beliebige Zeiträume bedient — belegt von Februar 2024 bis September 2027 — und dass die Aggregation über Studiengang/Semester-Kombinationen damit erst recht entbehrlich bleibt.
 
-Der Abruf muss prüfen, ob die Antwort den angeforderten Zeitraum abdeckt, und einen Fehlschlag protokollieren statt ihn zu verschlucken (SEC-F-060). Grund: Der FBWS ignoriert unbekannte Abfrageparameter stillschweigend und antwortet dann mit dem Sieben-Tage-Fenster. Eine Umbenennung der Parameter würde ohne diese Prüfung nicht als Fehler auffallen, sondern den Zwischenspeicher unbemerkt auf eine Woche schrumpfen lassen.
+Der Abruf läuft stündlich und umfasst den Zeitraum vom Beginn des laufenden Tages (Ortszeit Europe/Berlin) bis 28 Tage danach. Stündlich, weil kurzfristige Einzelabsagen sich nur als Verschwinden einer Instanz zeigen (INT-009) und eine Belegungsauskunft für „jetzt" sonst bis zu einen Tag hinterherliefe; 28 Tage, weil das den Stundenplan-Abgleich über die nächsten Wochen trägt, ohne den Bestand unnötig aufzublähen.
+
+Der Abruf muss prüfen, ob die Antwort den angeforderten Zeitraum abdeckt, und einen Fehlschlag protokollieren statt ihn zu verschlucken (SEC-F-060). Grund: Der FBWS ignoriert unbekannte Abfrageparameter stillschweigend und antwortet dann mit dem Sieben-Tage-Fenster. Eine Umbenennung der Parameter würde ohne diese Prüfung nicht als Fehler auffallen, sondern den Zwischenspeicher unbemerkt auf eine Woche schrumpfen lassen. Als nicht abdeckend gilt eine Antwort, deren Termine sämtlich im Standardfenster (Folgetag bis sieben Tage danach) liegen, obwohl der angeforderte Zeitraum den laufenden Tag einschließt und über das Standardfenster hinausreicht. Eine leere Antwort ersetzt einen bisher gefüllten Zwischenspeicher nicht. Ein Termin ohne auswertbare Zeitangabe wird übersprungen und protokolliert, die übrigen werden übernommen.
 
 #### Scenario: Periodischer Abruf
 - **WHEN** der periodische Hintergrund-Job für Raumtermine läuft
@@ -76,17 +86,39 @@ Der Abruf muss prüfen, ob die Antwort den angeforderten Zeitraum abdeckt, und e
 - **WHEN** die Antwort einen kürzeren Zeitraum umfasst als angefordert
 - **THEN** protokolliert das System den Vorfall und behält den bisherigen Zwischenspeicher, statt ihn durch einen verkürzten Bestand zu ersetzen
 
+#### Scenario: Leere Antwort bei gefülltem Zwischenspeicher
+- **WHEN** die Antwort keinen einzigen Termin enthält, der Zwischenspeicher aber bisher Termine führt
+- **THEN** protokolliert das System den Vorfall und behält den bisherigen Zwischenspeicher
+
 #### Scenario: Raum aus dem Namensfeld
 - **WHEN** ein abgerufener Termin die Raumkennung `*` trägt und sein Name eine Raumangabe als Freitext enthält
 - **THEN** übernimmt das System den daraus gelesenen Raum in den Zwischenspeicher
 
+#### Scenario: Mehrere Räume im Namensfeld
+- **WHEN** ein Termin mit der Raumkennung `*` in seinem Namen mehrere Räume nennt
+- **THEN** gilt jeder dieser Räume zur Terminzeit als belegt
+
+#### Scenario: Termin ohne auswertbare Zeitangabe
+- **WHEN** ein abgerufener Termin keine auswertbare Beginn- oder Endzeit trägt
+- **THEN** überspringt das System diesen Termin, protokolliert den Vorfall und übernimmt die übrigen
+
 ### Requirement: Übersicht aller Räume im Raumplan-Zwischenspeicher
 
-Das System muss der App eine Übersicht aller im Raumplan-Zwischenspeicher geführten Räume mit ihrer aktuellen Belegung bereitstellen, nicht beschränkt auf die kuratierte Raumliste. Herkunft: NEU (vormals API-F-055). Liefert nur eine weitere Projektion des bereits vorgehaltenen Bestands, kein zusätzlicher externer Abruf; trägt die Raumübersicht und Ansicht laufender Veranstaltungen aus Capability `room-finder`.
+Das System muss der App eine Übersicht aller im Raumplan-Zwischenspeicher geführten Räume mit ihrer aktuellen Belegung bereitstellen, nicht beschränkt auf die kuratierte Raumliste. Herkunft: NEU (vormals API-F-055); Verhalten vor dem ersten Abruf festgelegt im Change `raumplan-zwischenspeicher`, 2026-11-26. Liefert nur eine weitere Projektion des bereits vorgehaltenen Bestands, kein zusätzlicher externer Abruf; trägt die Raumübersicht und Ansicht laufender Veranstaltungen aus Capability `room-finder`.
+
+Liegt noch kein erfolgreich abgerufener Bestand vor, antwortet das System mit einem Fehler statt mit einer leeren Übersicht — eine leere Liste ließe sich von „kein Raum bekannt" nicht unterscheiden (SEC-F-060). Mit jeder Antwort liefert es das Alter des Bestands und ob der letzte Abruf gelang, damit die App einen veralteten Stand ausweisen kann.
 
 #### Scenario: Raumübersicht abrufen
 - **WHEN** die App die Raumübersicht anfragt
 - **THEN** liefert das Backend alle im Zwischenspeicher geführten Räume mit aktueller Belegung, auch nicht kuratierte
+
+#### Scenario: Noch kein Bestand
+- **WHEN** die App die Raumübersicht anfragt, bevor ein Abruf erfolgreich war
+- **THEN** antwortet das Backend mit einem Fehler im einheitlichen Fehlerformat, nicht mit einer leeren Liste
+
+#### Scenario: Letzter Abruf fehlgeschlagen
+- **WHEN** der letzte Abruf fehlschlug, ein älterer Bestand aber vorliegt
+- **THEN** liefert das Backend den älteren Bestand mit dessen Abrufzeitpunkt und dem Hinweis, dass die Quelle zuletzt nicht erreichbar war
 
 ### Requirement: Raumplan-Termine für lokalen Stundenplan-Abgleich
 
@@ -170,14 +202,20 @@ Das System muss E-Key-Verknüpfungsanfragen gegen das bestehende E-Key-Verwaltun
 
 ### Requirement: Ableitung des Prüfungsbestands aus dem Raumplan
 
-Das System muss aus dem zwischengespeicherten Raumplan (INT-009, siehe Capability `integrations`) die Prüfungstermine ableiten und als eigenen Bestand führen. Maßgeblich sind Einträge, deren Bezeichnung dem Muster `Prüfung <Modulnummer> <Bezeichnung>` folgt; Modulnummer und Bezeichnung werden daraus herausgelöst, Raum, Datum und Uhrzeit aus den übrigen Feldern übernommen. Der so gewonnene Bestand ist **nachweislich unvollständig** und deckt rund 70 % des offiziellen Prüfungsplans ab; das System muss diese Unvollständigkeit an den Bestand knüpfen, damit die App sie ausweisen kann. Herkunft: NEU, entschieden 2026-09-06; Vollständigkeit und Vorlauf vermessen im INT-009-Spike, 2026-09-07. Ersetzt den entfallenen Excel-Import (vormals API-F-180).
+Das System muss aus dem Raumplan (INT-009, siehe Capability `integrations`) die Prüfungstermine ableiten und als eigenen Bestand führen. Als Prüfung gilt ein Eintrag, dessen Bezeichnung mit dem Wort „Prüfung" oder „Prüfungen" beginnt; folgt sie dem Muster `Prüfung <Modulnummer> <Bezeichnung>`, werden Modulnummer und Bezeichnung daraus herausgelöst. Raum, Datum und Uhrzeit werden aus den übrigen Feldern übernommen. Der so gewonnene Bestand ist **nachweislich unvollständig** und deckt rund 70 % des offiziellen Prüfungsplans ab; das System muss diese Unvollständigkeit an den Bestand knüpfen, damit die App sie ausweisen kann. Herkunft: NEU, entschieden 2026-09-06; Vollständigkeit und Vorlauf vermessen im INT-009-Spike, 2026-09-07; Abrufzeitraum, Zusammenführung je Prüfung und Form des Unvollständigkeitshinweises festgelegt im Change `pruefungsbestand-aus-raumplan`, 2026-11-26. Ersetzt den entfallenen Excel-Import (vormals API-F-180).
 
 Der Spike hat die tragende Annahme zur Hälfte bestätigt und zur Hälfte widerlegt. Bestätigt: Die Termine stehen rechtzeitig — im Median 55 Tage vor der Prüfung, bei 87 % der Einträge mindestens 42 Tage —, und wo ein Modul geführt wird, stimmt der Prüfungstag in 61 von 64 Fällen exakt mit dem offiziellen Plan überein. Widerlegt: Von 91 Modulen des Prüfungsplans SoSe 2026 fehlen 27, bis auf zwei Ausnahmen sämtlich wirtschaftswissenschaftliche Module der Studiengänge Wirtschaftsinformatik. Für diese Studiengänge fehlt damit ein erheblicher Teil des Prüfungsplans.
 
 **Entschieden 2026-09-10: Die Lücke wird hingenommen und ausgewiesen, keine Excel-Reaktivierung.** Ursache ist strukturell, nicht behebbar: Ein Teil der wirtschaftswissenschaftlichen Prüfungen findet außerhalb der FB4-eigenen Gebäude statt und wird dort nicht über den vom Fachbereich Informatik geführten Raumplan gebucht — INT-009 kann diese Termine deshalb grundsätzlich nicht enthalten, unabhängig von Namensmuster oder Zeitraum. Eine Reaktivierung des entfallenen Excel-Imports (INT-013) würde genau die jährlich wechselnde Freiwilligen-Abhängigkeit zurückholen, deren Wegfall der Grund für dessen Abschaffung war (Entscheidung 2026-09-06) — für eine Lücke, die dadurch ohnehin nicht vollständig geschlossen würde.
 
+**Abrufzeitraum (2026-11-26).** Der Prüfungsbestand stützt sich nicht auf den 28-Tage-Zwischenspeicher der Raumsuche, sondern auf einen eigenen Abruf desselben Platzhalter-Aufrufs `Room/*/AllEvents` über 183 Tage ab Beginn des laufenden Tages (Ortszeit Europe/Berlin), alle sechs Stunden. Grund: Prüfungen stehen im Median 55 Tage vorher im Raumplan, die Anmeldefrist endet rund sieben Wochen vor der ersten Prüfung — ein 28-Tage-Fenster zeigte jede Prüfung erst nach Anmeldeschluss. 183 Tage decken den größten im Spike gemessenen Vorlauf (203 Tage) nicht ganz, aber den gesamten folgenden Prüfungszeitraum ab dem Ende der Vorlesungszeit. Für die Antwort gelten dieselben Regeln wie für den Zwischenspeicher (Requirement „Raumtermine über Platzhalter-Aufruf beziehen"): Eine Antwort, die nur das Sieben-Tage-Standardfenster abdeckt, oder eine leere Antwort bei bisher gefülltem Prüfungsbestand ersetzt den bisherigen Bestand nicht und wird protokolliert; ein Eintrag ohne auswertbare Zeitangabe wird übersprungen und protokolliert.
+
+**Eine Prüfung, nicht ein Raum, ist die Einheit.** Einträge mit derselben Bezeichnung und demselben Beginn und Ende sind eine Prüfung in mehreren Räumen und werden zu einem Prüfungstermin mit der Liste ihrer Räume zusammengeführt. Für die Raumkennung gilt die Auflösung des Zwischenspeichers: Steht dort der Pseudoraum `*`, werden die Räume aus dem Namensfeld gelesen. Findet sich kein Raum, bleibt die Raumliste leer — die Prüfung bleibt im Bestand.
+
+**Form des Unvollständigkeitshinweises.** Jede Auslieferung des Bestands trägt maschinenlesbar, dass er aus dem Raumplan abgeleitet und nicht vollständig ist, und nennt die zuletzt gemessene Abdeckung samt Messdatum. Ein Fließtext wird nicht ausgeliefert; die App formuliert den Hinweis in der Oberflächensprache. Der Hinweis hängt nicht davon ab, ob der Bestand gerade leer ist oder Einträge führt.
+
 #### Scenario: Prüfungseintrag im Raumplan
-- **WHEN** der Raumplan-Zwischenspeicher einen Eintrag mit dem Namensmuster `Prüfung <Modulnummer> <Bezeichnung>` enthält
+- **WHEN** der Raumplan einen Eintrag mit dem Namensmuster `Prüfung <Modulnummer> <Bezeichnung>` enthält
 - **THEN** führt das Backend ihn im Prüfungsbestand mit Modulnummer, Bezeichnung, Raum, Datum und Uhrzeit
 
 #### Scenario: Nicht auflösbares Namensmuster
@@ -186,23 +224,51 @@ Der Spike hat die tragende Annahme zur Hälfte bestätigt und zur Hälfte widerl
 
 #### Scenario: Unvollständigkeit ist Teil des Bestands
 - **WHEN** das Backend den Prüfungsbestand ausliefert
-- **THEN** weist es ihn als abgeleitet und unvollständig aus, damit die App die Nutzerin nicht im Glauben lässt, sie sehe den vollständigen Prüfungsplan
+- **THEN** weist es ihn als abgeleitet und unvollständig aus, mit gemessener Abdeckung und Messdatum, damit die App die Nutzerin nicht im Glauben lässt, sie sehe den vollständigen Prüfungsplan
+
+#### Scenario: Prüfung mit Vorlauf
+- **WHEN** eine Prüfung mehr als 28 und weniger als 183 Tage in der Zukunft im Raumplan steht
+- **THEN** führt das Backend sie im Prüfungsbestand
+
+#### Scenario: Prüfung in mehreren Räumen
+- **WHEN** der Raumplan dieselbe Prüfung zur selben Zeit in mehreren Räumen führt, als getrennte Einträge oder als ein Eintrag mit mehreren Räumen im Namensfeld
+- **THEN** führt das Backend sie als einen Prüfungstermin mit allen Räumen
+
+#### Scenario: Prüfung ohne Raumangabe
+- **WHEN** ein Prüfungseintrag weder eine echte Raumkennung trägt noch im Namensfeld einen Raum nennt
+- **THEN** führt das Backend ihn mit leerer Raumliste im Bestand, statt ihn zu verwerfen
+
+#### Scenario: Verdächtige Antwort beim Prüfungsabruf
+- **WHEN** die Antwort des Abrufs nur das Sieben-Tage-Standardfenster abdeckt oder leer ist, obwohl der Prüfungsbestand bisher Einträge führt
+- **THEN** protokolliert das System den Vorfall und behält den bisherigen Prüfungsbestand
 
 ### Requirement: Abruf des Prüfungsbestands
 
-Das System muss den abgeleiteten Prüfungsbestand über einen Abruf-Endpunkt bereitstellen, ohne Anmeldung und ohne Kenntnis darüber, welche Prüfungen eine einzelne Nutzerin ausgewählt hat. Herkunft: NEU, entschieden 2026-09-06.
+Das System muss den abgeleiteten Prüfungsbestand über einen Abruf-Endpunkt bereitstellen, ohne Anmeldung und ohne Kenntnis darüber, welche Prüfungen eine einzelne Nutzerin ausgewählt hat. Herkunft: NEU, entschieden 2026-09-06; Verhalten vor dem ersten Abruf festgelegt im Change `pruefungsbestand-aus-raumplan`, 2026-11-26.
+
+Liegt noch kein erfolgreich abgeleiteter Bestand vor, antwortet das System mit einem Fehler im einheitlichen Fehlerformat statt mit einer leeren Liste — eine leere Liste ließe sich von „derzeit keine Prüfung im Raumplan" nicht unterscheiden (SEC-F-060). Mit jeder Antwort liefert es das Alter des Bestands und ob der letzte Abruf gelang.
 
 #### Scenario: Prüfungsbestand abrufen
 - **WHEN** die App den Prüfungsbestand abruft
-- **THEN** liefert das Backend die abgeleiteten Prüfungstermine ohne Anmeldung aus
+- **THEN** liefert das Backend die abgeleiteten Prüfungstermine ohne Anmeldung aus, zusammen mit dem Alter des Bestands und dem Unvollständigkeitshinweis
+
+#### Scenario: Noch kein Prüfungsbestand
+- **WHEN** die App den Prüfungsbestand abruft, bevor ein Abruf erfolgreich war
+- **THEN** antwortet das Backend mit einem Fehler im einheitlichen Fehlerformat, nicht mit einer leeren Liste
 
 ### Requirement: Allgemeine Aktualisierungsmeldung bei geändertem Prüfungsplan
 
-Wenn sich der aus dem Raumplan abgeleitete Prüfungsbestand gegenüber dem zuvor abgeleiteten Stand unterscheidet, muss das System eine allgemeine Aktualisierungsmeldung auslösen, ohne dabei personenbezogene Auswahldaten einzelner Nutzerinnen zu verarbeiten. Herkunft: NEU, entschieden 2026-09-06; vormals API-F-200. Löst allgemein aus, ohne zu wissen, welche Nutzerin welche Prüfung ausgewählt hat; das bleibt mit dem Requirement „Verzicht auf serverseitige Speicherung persönlicher Stundenpläne“ vereinbar, weil Capability `schedule` den Abgleich mit der individuellen, ausschließlich lokal gespeicherten Auswahl auf dem Gerät vornimmt.
+Wenn sich der aus dem Raumplan abgeleitete Prüfungsbestand gegenüber dem zuvor abgeleiteten Stand unterscheidet, muss das System eine allgemeine Aktualisierungsmeldung auslösen, ohne dabei personenbezogene Auswahldaten einzelner Nutzerinnen zu verarbeiten. Herkunft: NEU, entschieden 2026-09-06; vormals API-F-200; Begriff der Abweichung festgelegt im Change `pruefungsbestand-aus-raumplan`, 2026-11-26. Löst allgemein aus, ohne zu wissen, welche Nutzerin welche Prüfung ausgewählt hat; das bleibt mit dem Requirement „Verzicht auf serverseitige Speicherung persönlicher Stundenpläne" vereinbar, weil Capability `schedule` den Abgleich mit der individuellen, ausschließlich lokal gespeicherten Auswahl auf dem Gerät vornimmt.
+
+Die Meldung besteht darin, dass der über den Abfrage-Endpunkt bereitgestellte Änderungszeitpunkt fortgeschrieben wird (Requirement „Abfrage-Endpunkt für den Prüfungsplan-Änderungszeitpunkt"). Als Abweichung zählt eine hinzugekommene, entfallene oder in Bezeichnung, Modulnummer, Zeit oder Räumen geänderte Prüfung. Nicht als Abweichung zählt eine Prüfung, die nur deshalb nicht mehr im Bestand steht, weil ihr Termin vor dem Beginn des laufenden Tages endete — sonst meldete das System während des Prüfungszeitraums täglich eine Änderung, die keine ist.
 
 #### Scenario: Prüfungsplan-Änderung erkannt
 - **WHEN** der abgeleitete Prüfungsbestand vom zuvor abgeleiteten Stand abweicht
 - **THEN** löst das Backend eine allgemeine Aktualisierungsmeldung aus, ohne personenbezogene Auswahldaten zu verarbeiten
+
+#### Scenario: Vergangene Prüfung fällt heraus
+- **WHEN** eine Prüfung nur deshalb nicht mehr im abgeleiteten Bestand steht, weil ihr Termin vorüber ist, und sich sonst nichts geändert hat
+- **THEN** löst das Backend keine Aktualisierungsmeldung aus
 
 ### Requirement: Raumbesetzt-Meldungen ohne Personenbezug
 
@@ -246,11 +312,17 @@ Das System muss eine Rückfallliste der Studiengänge vorhalten und ausliefern, 
 
 ### Requirement: Abfrage-Endpunkt für den Prüfungsplan-Änderungszeitpunkt
 
-Das System muss den Zeitpunkt der letzten Prüfungsplan-Änderung über einen Abfrage-Endpunkt bereitstellen, sodass die App den Abgleich mit ihrer lokalen Auswahl selbst vornehmen kann. Herkunft: NEU (vormals API-F-205). Löst die zuvor unbestimmte Zustellung des Aktualisierungshinweises: Ein Abfrage-Endpunkt statt einer zugestellten Meldung hält das Requirement „Verzicht auf serverseitige Speicherung persönlicher Stundenpläne“ ohne Ausnahme ein und funktioniert zudem ohne Push-Infrastruktur.
+Das System muss den Zeitpunkt der letzten Prüfungsplan-Änderung über einen Abfrage-Endpunkt bereitstellen, sodass die App den Abgleich mit ihrer lokalen Auswahl selbst vornehmen kann. Herkunft: NEU (vormals API-F-205); Wert vor dem ersten Abruf festgelegt im Change `pruefungsbestand-aus-raumplan`, 2026-11-26. Löst die zuvor unbestimmte Zustellung des Aktualisierungshinweises: Ein Abfrage-Endpunkt statt einer zugestellten Meldung hält das Requirement „Verzicht auf serverseitige Speicherung persönlicher Stundenpläne" ohne Ausnahme ein und funktioniert zudem ohne Push-Infrastruktur.
+
+Die erste erfolgreiche Ableitung gilt als Änderung. Vor ihr liefert der Endpunkt keinen Zeitpunkt (leerer Wert), aber keinen Fehler.
 
 #### Scenario: App fragt Änderungszeitpunkt ab
 - **WHEN** die App den Zeitpunkt der letzten Prüfungsplan-Änderung abfragt
 - **THEN** liefert das Backend diesen Zeitpunkt, ohne die lokale Auswahl der Nutzerin zu kennen
+
+#### Scenario: Noch keine Ableitung erfolgt
+- **WHEN** die App den Änderungszeitpunkt abfragt, bevor ein Prüfungsbestand abgeleitet wurde
+- **THEN** liefert das Backend einen leeren Änderungszeitpunkt statt eines Fehlers
 
 ### Requirement: Rollenübernahme aus dem Identitätsanbieter
 
@@ -507,6 +579,50 @@ Falls die Mensa-Schnittstelle nicht erreichbar ist oder eine unbrauchbare Antwor
 #### Scenario: Quelle nicht erreichbar
 - **WHEN** die Mensa-Schnittstelle bei einer Anfrage der App nicht erreichbar ist
 - **THEN** meldet das Backend einen Fehler, statt eine leere Gerichtsliste als gültiges Ergebnis auszuliefern
+
+### Requirement: Tagesbelegung eines Raums aus dem Raumplan-Zwischenspeicher
+
+Wenn die App die Belegung eines Raums für einen Tag anfragt, muss das Backend alle Termine dieses Raums aus dem Raumplan-Zwischenspeicher liefern, die diesen Tag (Ortszeit Europe/Berlin) berühren, zusammen mit dem Alter des Bestands. Die Termine sind nach Beginn sortiert. Dazu zählen auch Termine, deren Raum allein aus dem Namensfeld ermittelt wurde. Bekannt ist ein Raum, wenn ihn der Raumplan-Zwischenspeicher oder die kuratierte Raumliste führt. Für eine unbekannte Kennung muss das Backend mit 404 und dem Code `raum_unbekannt` antworten. Herkunft: NEU, Change `raumsuche-app`, 2026-11-26. Liefert wie die Raumübersicht nur eine weitere Projektion des vorgehaltenen Bestands, kein zusätzlicher externer Abruf. Aus Übersicht oder Serienform lässt sich die Tagesbelegung nicht exakt herleiten: Die Serienform verschweigt, in welcher Woche ein Termin stattfindet.
+
+#### Scenario: Raum mit Terminen am Tag
+- **WHEN** die App die Belegung eines im Raumplan geführten Raums für einen Tag anfragt, an dem zwei Termine in ihm liegen
+- **THEN** liefert das Backend beide Termine nach Beginn sortiert mit dem Alter des Bestands
+
+#### Scenario: Nicht kuratierter Raum
+- **WHEN** die App die Belegung eines Raums anfragt, den der Raumplan führt, der aber nicht auf der kuratierten Liste steht
+- **THEN** liefert das Backend dessen Termine, keine 404
+
+#### Scenario: Unbekannter Raum
+- **WHEN** die App die Belegung einer Kennung anfragt, die weder der Raumplan noch die kuratierte Liste führt
+- **THEN** antwortet das Backend mit 404 und dem Code `raum_unbekannt`
+
+#### Scenario: Kein Bestand vorhanden
+- **WHEN** die App die Belegung anfragt, bevor ein erster Abruf des Raumplans gelungen ist
+- **THEN** antwortet das Backend wie die Raumübersicht mit 503 und dem Code `raumplan_nicht_verfuegbar`
+
+### Requirement: Idempotente Besetzt-Meldung
+
+Wenn eine Besetzt-Meldung mit einer bereits verarbeiteten Idempotenz-Kennung erneut eingeht, muss das Backend sie als bereits verarbeitet erkennen, sie nicht doppelt zählen und eine bereits zurückgezogene Meldung nicht wieder in Kraft setzen. Herkunft: NEU, Change `besetzt-meldungen`, 2026-11-26. Gegenstück zum Requirement „Idempotente Bewertungsabgabe" für den ersten kontofreien Schreibpfad; sichert die Offline-Warteschlange ab (Capability `architecture`). Die Idempotenz-Kennung ist zugleich die Kennung, unter der die meldende Person ihre Meldung zurückziehen kann; sie verlässt das Gerät nur in den beiden Anfragen der meldenden Person und wird in keiner Leseantwort ausgeliefert.
+
+#### Scenario: Erneute Übertragung einer Besetzt-Meldung
+- **WHEN** eine Besetzt-Meldung mit derselben Idempotenz-Kennung ein zweites Mal eintrifft
+- **THEN** erkennt das Backend sie als bereits verarbeitet und zählt sie nicht doppelt
+
+#### Scenario: Kennung für einen anderen Raum wiederverwendet
+- **WHEN** eine Besetzt-Meldung mit einer Idempotenz-Kennung eintrifft, die bereits für einen anderen Raum verarbeitet wurde
+- **THEN** weist das Backend sie mit 409 ab
+
+### Requirement: Kontofreie Auslieferung der Laufwege
+
+Das System muss der App die gepflegten Laufwege ohne Anmeldung ausliefern. Herkunft: NEU, Change `naechster-freier-raum`, 2026-12-03. Die Nähe-Suche der Raumsuche ist kontofrei; die Pflege der Laufwege bleibt der Rolle FSR-Redaktion vorbehalten. Die Laufwege enthalten ausschließlich Raumkennungen und Fußweg-Minuten, keinen Personenbezug.
+
+#### Scenario: Abruf ohne Anmeldung
+- **WHEN** die App die Laufwege ohne Anmeldung abruft
+- **THEN** liefert das Backend alle gepflegten Einträge mit beiden Raumkennungen und dem Gewicht
+
+#### Scenario: Keine Laufwege gepflegt
+- **WHEN** noch kein Laufweg gepflegt ist
+- **THEN** antwortet das Backend mit einer leeren Liste, nicht mit einem Fehler
 
 ## Entfallene Anforderungen (historisch)
 
