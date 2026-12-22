@@ -1,16 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Modal, PanResponder, ScrollView, StyleSheet, Pressable, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { PanResponder, Platform, ScrollView, StyleSheet, Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 
 import { useTheme } from '@/theme';
 import { useOnlineStatus } from '@/state/useOnlineStatus';
+import { BlaetterSymbol } from '@/ui/BlaetterSymbol';
+import { ConfirmDialog } from '@/ui/ConfirmDialog';
+import { GlassSurface, useLiquidGlassActive } from '@/ui/GlassSurface';
 import { AppButton, MessageView } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 import { AsyncStates, type QueryLike } from '@/ui/state/AsyncStates';
-import { alternativenDesTages, gewaehlteModule } from '../alternativen';
+import { alternativenDesTages, gewaehlteModule, nichtGewaehlteDesTages } from '../alternativen';
 import { useStudiengaenge, useTermineFuerEndpunkte, useVorlesungszeit } from '../api';
+import { auswahlbestandZustand } from '../quellenZustand';
 import {
   anfangsAnsicht,
   useAnsichtEinstellungen,
@@ -18,13 +22,16 @@ import {
   type Ansichtsstand,
 } from '../ansichtEinstellungen';
 import { layoutTag } from '../dayLayout';
+import { useEinblendungsStand } from '../einblendungsStand';
 import { useEinrichtung } from '../einrichtung';
 import { feiertagAm, type FeiertagSchluessel } from '../feiertage';
-import { anzeigeFarbe, textfarbeFuerHintergrund } from '../farbe';
+import { anzeigeFarbe, aufgehellteFlaeche, textfarbeFuerHintergrund } from '../farbe';
 import { wischRichtung } from '../../canteen/gesten';
 import { ermittleJetztStatus } from '../jetzt';
 import { ermittleKonflikte, type Konflikte } from '../konflikt';
 import { baueModulliste } from '../kursbaum';
+import { kachelTitel, useModulnamen } from '../modulnamen';
+import { teileEndzahl } from '../namenskuerzung';
 import { useScheduleEntries } from '../planStore';
 import { useSemesterstand } from '../semesterstand';
 import { erkenneSemesterwechsel } from '../semesterwechsel';
@@ -86,6 +93,22 @@ function neueAlternativeId(): string {
   return `plan-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+/**
+ * Requirement „Zurückgenommene Darstellung eingeblendeter Termine", Szenario
+ * „Alternativtermin antippen": Zeit, Veranstaltungsart, Raum und Gruppe eines
+ * eingeblendeten Termins als eine Zeile für die Rückfrage.
+ */
+function einblendungsAngaben(entry: PlanEntry, t: TFunction): string {
+  const zeit = `${t(`schedule.weekday.${entry.weekday}`)} ${formatZeit(entry.timeBeginMin)}–${formatZeit(entry.timeEndMin)}`;
+  if (entry.kind !== 'offiziell') return zeit;
+  return t('schedule.einblendungAngaben', {
+    zeit,
+    art: entry.courseType,
+    raum: entry.roomId,
+    gruppe: entry.studentSet,
+  });
+}
+
 function dauerText(minuten: number, t: TFunction): string {
   const stunden = Math.floor(minuten / MINUTEN_JE_STUNDE);
   const rest = minuten % MINUTEN_JE_STUNDE;
@@ -101,23 +124,31 @@ export function ScheduleScreen() {
   const { einrichtung, loaded: einrichtungGeladen } = useEinrichtung();
   const { entries, loaded: planGeladen, mehrereUebernehmen } = useScheduleEntries();
   const { einstellungen, loaded: einstellungenGeladen } = useAnsichtEinstellungen();
+  // Requirement „Einblendung nur für die laufende Sitzung": nicht gespeichert.
+  const { stand: einblendung, aktiv: einblendungAktiv } = useEinblendungsStand();
   const { zuletztBetrachtet, loaded: standGeladen, merkeStand } = useAnsichtsstand();
+  // Requirement „Geltungsbereich des eigenen Namens": die Kacheln erscheinen
+  // erst mit geladenen eigenen Namen, damit sie nicht kurz die offizielle
+  // Bezeichnung zeigen und dann umspringen.
+  const { loaded: modulnamenGeladen } = useModulnamen();
   const vorlesungszeit = useVorlesungszeit();
-  const { studiengaenge } = useStudiengaenge();
+  const { studiengaenge, zustand: studiengaengeQuery } = useStudiengaenge();
 
-  // Requirement „Einblenden aller Veranstaltungen gewählter Module": der
-  // Auswahlbestand kommt nur ins Spiel, wenn der Schalter aktiv ist — der
-  // persönliche Plan bleibt sonst wie gehabt rein gerätelokal (DATA-F-010).
+  // Requirements „Einblenden aller Veranstaltungen gewählter Module" und
+  // „Einblenden nicht gewählter Veranstaltungen": der Auswahlbestand kommt nur
+  // ins Spiel, wenn einer der beiden Schalter aktiv ist — der persönliche Plan
+  // bleibt sonst wie gehabt rein gerätelokal (DATA-F-010).
   const gewaehlteEndpunkte = useMemo(
     () =>
-      einstellungen.alternativenEinblenden
+      einblendungAktiv
         ? studiengaenge
             .filter((s) => einrichtung.endpunkte.includes(s.sname))
             .map((s) => ({ sname: s.sname, name: s.name }))
         : [],
-    [einstellungen.alternativenEinblenden, studiengaenge, einrichtung.endpunkte],
+    [einblendungAktiv, studiengaenge, einrichtung.endpunkte],
   );
   const auswahlbestand = useTermineFuerEndpunkte(gewaehlteEndpunkte);
+  const bestand = auswahlbestandZustand(studiengaengeQuery, auswahlbestand, einrichtung.endpunkte.length);
   const alleModule = useMemo(
     () => baueModulliste(auswahlbestand.perEndpunkt).flatMap((a) => a.module),
     [auswahlbestand.perEndpunkt],
@@ -130,7 +161,23 @@ export function ScheduleScreen() {
   const laufendeWoche = wochenanfang(heuteDatum);
 
   const [stand, setStand] = useState<Ansichtsstand | null>(null);
-  const allesGeladen = einrichtungGeladen && planGeladen && einstellungenGeladen && standGeladen;
+  const allesGeladen =
+    einrichtungGeladen && planGeladen && einstellungenGeladen && standGeladen && modulnamenGeladen;
+
+  // Requirement „Gruppenkennung verpflichtend vor dem Planungsmodus", Szenario
+  // „Bestehender Plan ohne Kennung" (design.md, Entscheidung 6.3): Termine im
+  // Plan ohne gesetzte Kennung kann nur eine frühere Fassung der App
+  // hinterlassen haben — die neue Reihenfolge setzt die Kennung vor den ersten
+  // Planeintrag. Die Einträge bleiben dabei unangetastet (Requirement „Kein
+  // selbsttätiges Entfernen des Stundenplans"); geführt wird allein die
+  // Nutzerin, und das einmalig je Aufbau der Ansicht.
+  const kennungNachgefordert = useRef(false);
+  useEffect(() => {
+    if (!allesGeladen || kennungNachgefordert.current) return;
+    if (einrichtung.gruppenkennung !== null || entries.length === 0) return;
+    kennungNachgefordert.current = true;
+    router.push('/gruppenkennung');
+  }, [allesGeladen, einrichtung.gruppenkennung, entries.length, router]);
 
   // Requirement „Sprung zum aktuellen Wochentag": einmalig beim Öffnen, sobald
   // alle gerätelokalen Stände vorliegen. Der Ausweichtag am Wochenende gilt
@@ -183,27 +230,39 @@ export function ScheduleScreen() {
     [stand],
   );
 
-  const alternativenTermine = useMemo(
-    () =>
-      stand && einstellungen.alternativenEinblenden && auswahlbestand.alleGeladen
-        ? alternativenDesTages(alleModule, entries, stand.wochentag, einrichtung.gruppenkennung)
-        : [],
-    [
-      stand,
-      einstellungen.alternativenEinblenden,
-      auswahlbestand.alleGeladen,
-      alleModule,
-      entries,
-      einrichtung.gruppenkennung,
-    ],
-  );
-  // Requirement „Einblenden aller Veranstaltungen gewählter Module": die
-  // Alternativen fließen unverändert in Zeitachse und Stapelung ein
-  // (`dayLayout.ts`, `istAlternative`-Kennzeichen) — keine eigene
+  // Ohne gesetzte Gruppenkennung lässt sich keine Zugehörigkeit berechnen
+  // (Requirement „Gruppenkennung verpflichtend vor dem Planungsmodus"); dieser
+  // Zustand führt ohnehin auf den Schritt zur Gruppenkennung, die Einblendung
+  // ruht bis dahin.
+  //
+  // Beide Einblendungen laufen durch `termineDesTages`, damit das Requirement
+  // „Anzeige nur im Gültigkeitszeitraum" auch für sie gilt (Change
+  // `alle-veranstaltungen-einblenden`, design.md Entscheidung 2).
+  const eingeblendeteTermine = useMemo(() => {
+    if (!stand || !auswahlbestand.alleGeladen || !einrichtung.gruppenkennung) return [];
+    const kennung = einrichtung.gruppenkennung;
+    const roh = [
+      ...(einblendung.alternativen
+        ? alternativenDesTages(alleModule, entries, stand.wochentag, kennung)
+        : []),
+      ...(einblendung.alle ? nichtGewaehlteDesTages(alleModule, entries, stand.wochentag, kennung) : []),
+    ];
+    return termineDesTages(roh, stand.wochenanfang, stand.wochentag);
+  }, [
+    stand,
+    einblendung.alternativen,
+    einblendung.alle,
+    auswahlbestand.alleGeladen,
+    alleModule,
+    entries,
+    einrichtung.gruppenkennung,
+  ]);
+  // Die eingeblendeten Termine fließen unverändert in Zeitachse und Stapelung
+  // ein (`dayLayout.ts`, Merkmal `einblendung`) — keine eigene
   // Darstellungslogik an dieser Stelle.
   const tagesTermineAnzeige = useMemo(
-    () => sortiereNachBeginnzeit([...tagesTermine, ...alternativenTermine]),
-    [tagesTermine, alternativenTermine],
+    () => sortiereNachBeginnzeit([...tagesTermine, ...eingeblendeteTermine]),
+    [tagesTermine, eingeblendeteTermine],
   );
   const spanne = useMemo(() => spanneDesTages(tagesTermineAnzeige), [tagesTermineAnzeige]);
 
@@ -248,17 +307,24 @@ export function ScheduleScreen() {
   // „Alternative übernehmen": ein Tipp auf eine eingeblendete Alternative
   // öffnet das Übernahme-Blatt statt des Termindetails.
   const [alternativeUebernehmen, setAlternativeUebernehmen] = useState<PlanEntry | null>(null);
+  // Requirement „Aufnehmen eines Moduls aus der Einblendung": der angetippte,
+  // nicht gewählte Termin, für den die Rückfrage offen ist.
+  const [nichtGewaehltAufnehmen, setNichtGewaehltAufnehmen] = useState<PlanEntry | null>(null);
   function oeffneTermin(id: string) {
     const eintrag = tagesTermineAnzeige.find((e) => e.id === id);
-    if (eintrag?.istAlternative) {
+    if (eintrag?.einblendung?.art === 'alternative') {
       setAlternativeUebernehmen(eintrag);
+      return;
+    }
+    if (eintrag?.einblendung?.art === 'nichtGewaehlt') {
+      setNichtGewaehltAufnehmen(eintrag);
       return;
     }
     router.push({ pathname: '/detail', params: { id } });
   }
   function alternativeUebernehmenAls(anstelle: boolean) {
     if (!alternativeUebernehmen) return;
-    const { istAlternative: _istAlternative, id: _id, ...rest } = alternativeUebernehmen;
+    const { einblendung: _einblendung, id: _id, ...rest } = alternativeUebernehmen;
     const neu: PlanEntry = { ...rest, id: neueAlternativeId() } as PlanEntry;
     const zuEntfernen =
       anstelle && alternativeUebernehmen.kind === 'offiziell'
@@ -274,6 +340,18 @@ export function ScheduleScreen() {
         : [];
     mehrereUebernehmen([neu], zuEntfernen);
     setAlternativeUebernehmen(null);
+  }
+  /**
+   * Requirement „Aufnehmen eines Moduls aus der Einblendung", Szenario
+   * „Aufnahme bestätigt": der Planungsmodus führt das Modul aus dem
+   * Routenparameter als Kandidaten (design.md, Entscheidung 5). In den Plan
+   * kommt erst, was dort gewählt und gesichert wird.
+   */
+  function modulAufnehmen() {
+    const modulKey = nichtGewaehltAufnehmen?.einblendung?.modulKey;
+    setNichtGewaehltAufnehmen(null);
+    if (!modulKey) return;
+    router.push({ pathname: '/planung', params: { module: modulKey } });
   }
 
   return (
@@ -326,11 +404,16 @@ export function ScheduleScreen() {
                 showsVerticalScrollIndicator={false}
                 {...swipe.panHandlers}
               >
-                {einstellungen.alternativenEinblenden ? (
+                {einblendungAktiv ? (
                   <AlternativenStatus
-                    alleGeladen={auswahlbestand.alleGeladen}
-                    isError={auswahlbestand.isError}
-                    keineGewaehltenModule={gewaehlteModule(alleModule, entries).length === 0}
+                    alleGeladen={bestand.data !== undefined}
+                    isError={bestand.isError}
+                    onWiederholen={() => bestand.refetch()}
+                    keineGewaehltenModule={
+                      einblendung.alternativen &&
+                      !einblendung.alle &&
+                      gewaehlteModule(alleModule, entries).length === 0
+                    }
                   />
                 ) : null}
                 {wocheAusserhalbVorlesungszeit(
@@ -375,11 +458,52 @@ export function ScheduleScreen() {
         }
       </AsyncStates>
 
-      <AlternativeUebernehmenBlatt
-        alternative={alternativeUebernehmen}
-        onSchliessen={() => setAlternativeUebernehmen(null)}
-        onAnstelle={() => alternativeUebernehmenAls(true)}
-        onZusaetzlich={() => alternativeUebernehmenAls(false)}
+      {/* Requirements „Einblenden aller Veranstaltungen gewählter Module",
+          Szenario „Alternative übernehmen", und „Zurückgenommene Darstellung
+          eingeblendeter Termine", Szenario „Alternativtermin antippen": die
+          Rückfrage sagt zuerst, was der Termin ist, dann bietet sie die
+          Übernahme an (Change `alternativtermine-abgesetzt-und-sitzungsweise`,
+          design.md Entscheidung 4). */}
+      <ConfirmDialog
+        visible={alternativeUebernehmen !== null}
+        title={t('schedule.alternativeTitel')}
+        message={
+          alternativeUebernehmen
+            ? [
+                t('schedule.alternativeHinweis'),
+                einblendungsAngaben(alternativeUebernehmen, t),
+                t('schedule.alternativeUebernehmenFrage', { titel: titelVon(alternativeUebernehmen) }),
+              ].join('\n\n')
+            : ''
+        }
+        actions={[
+          { label: t('schedule.alternativeAnstelle'), variant: 'primary', onPress: () => alternativeUebernehmenAls(true) },
+          { label: t('schedule.alternativeZusaetzlich'), onPress: () => alternativeUebernehmenAls(false) },
+          { label: t('schedule.abbrechen'), onPress: () => setAlternativeUebernehmen(null) },
+        ]}
+        onDismiss={() => setAlternativeUebernehmen(null)}
+      />
+
+      {/* Requirement „Aufnehmen eines Moduls aus der Einblendung": vorbelegt auf
+          „nein" — die erste, hervorgehobene Aktion lässt die Auswahl unverändert,
+          ebenso Zurück-Taste und Escape. */}
+      <ConfirmDialog
+        visible={nichtGewaehltAufnehmen !== null}
+        title={t('schedule.nichtGewaehltTitel')}
+        message={
+          nichtGewaehltAufnehmen
+            ? [
+                t('schedule.nichtGewaehltHinweis'),
+                einblendungsAngaben(nichtGewaehltAufnehmen, t),
+                t('schedule.nichtGewaehltFrage', { titel: titelVon(nichtGewaehltAufnehmen) }),
+              ].join('\n\n')
+            : ''
+        }
+        actions={[
+          { label: t('schedule.nichtGewaehltAblehnen'), variant: 'primary', onPress: () => setNichtGewaehltAufnehmen(null) },
+          { label: t('schedule.nichtGewaehltAufnehmen'), onPress: modulAufnehmen },
+        ]}
+        onDismiss={() => setNichtGewaehltAufnehmen(null)}
       />
     </Screen>
   );
@@ -409,6 +533,7 @@ function useJetzt(): Date {
 function SemesterwechselHinweis() {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const glass = useLiquidGlassActive();
   const router = useRouter();
   const { einrichtung } = useEinrichtung();
   const { studiengaenge } = useStudiengaenge();
@@ -421,8 +546,12 @@ function SemesterwechselHinweis() {
   if (!ergebnis.geaendert) return null;
 
   return (
-    <View style={[styles.banner, { backgroundColor: colors.banner }]} accessibilityLiveRegion="polite">
-      <Text style={{ color: colors.onBanner }}>{t('schedule.semesterwechselHinweis')}</Text>
+    <GlassSurface
+      fallbackBackground={colors.banner}
+      style={[styles.banner, glass && styles.bannerIos]}
+      accessibilityLiveRegion="polite"
+    >
+      <Text style={{ color: glass ? colors.text : colors.onBanner }}>{t('schedule.semesterwechselHinweis')}</Text>
       <View style={styles.bannerAktionen}>
         <AppButton
           variant="secondary"
@@ -435,7 +564,7 @@ function SemesterwechselHinweis() {
           onPress={() => merkeEndpunkte(ergebnis.nachher)}
         />
       </View>
-    </View>
+    </GlassSurface>
   );
 }
 
@@ -499,14 +628,18 @@ function Wochenkopf({
   });
 
   return (
-    <View style={styles.wochenkopf}>
+    <GlassSurface
+      interactive
+      fallbackBackground="transparent"
+      style={[styles.wochenkopf, Platform.OS === 'ios' && styles.wochenkopfIos]}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('schedule.wocheVorige')}
         onPress={() => onWechsel({ ...stand, wochenanfang: verschiebeWoche(stand.wochenanfang, -1) })}
         style={styles.blaettern}
       >
-        <Text style={{ color: colors.accent, fontSize: 18 }}>‹</Text>
+        <BlaetterSymbol richtung="zurueck" />
       </Pressable>
 
       <Pressable
@@ -527,9 +660,9 @@ function Wochenkopf({
         onPress={() => onWechsel({ ...stand, wochenanfang: verschiebeWoche(stand.wochenanfang, 1) })}
         style={styles.blaettern}
       >
-        <Text style={{ color: colors.accent, fontSize: 18 }}>›</Text>
+        <BlaetterSymbol richtung="vor" />
       </Pressable>
-    </View>
+    </GlassSurface>
   );
 }
 
@@ -600,10 +733,12 @@ function LeererTag({ grund }: { grund: ReturnType<typeof leerGrund> }) {
 function AlternativenStatus({
   alleGeladen,
   isError,
+  onWiederholen,
   keineGewaehltenModule,
 }: {
   alleGeladen: boolean;
   isError: boolean;
+  onWiederholen: () => void;
   keineGewaehltenModule: boolean;
 }) {
   const { t } = useTranslation();
@@ -616,6 +751,7 @@ function AlternativenStatus({
         symbol={offline ? '⊘' : '⚠'}
         title={offline ? t('states.offlineTitle') : t('states.errorTitle')}
         body={t('schedule.alternativenNichtVerfuegbar')}
+        action={<AppButton label={t('common.retry')} onPress={onWiederholen} />}
         style={styles.hinweisFlaeche}
       />
     );
@@ -634,44 +770,6 @@ function AlternativenStatus({
     );
   }
   return null;
-}
-
-/** Requirement „Einblenden aller Veranstaltungen gewählter Module", Szenario „Alternative übernehmen". */
-function AlternativeUebernehmenBlatt({
-  alternative,
-  onSchliessen,
-  onAnstelle,
-  onZusaetzlich,
-}: {
-  alternative: PlanEntry | null;
-  onSchliessen: () => void;
-  onAnstelle: () => void;
-  onZusaetzlich: () => void;
-}) {
-  const { t } = useTranslation();
-  const { colors } = useTheme();
-
-  return (
-    <Modal visible={alternative !== null} animationType="slide" transparent onRequestClose={onSchliessen}>
-      <Pressable
-        style={styles.hintergrund}
-        onPress={onSchliessen}
-        accessibilityLabel={t('schedule.verwaltungSchliessen')}
-      />
-      <View style={[styles.blatt, { backgroundColor: colors.background, borderColor: colors.border }]}>
-        {alternative ? (
-          <>
-            <Text style={[styles.blattTitel, { color: colors.text }]}>
-              {t('schedule.alternativeUebernehmenFrage', { titel: titelVon(alternative) })}
-            </Text>
-            <AppButton label={t('schedule.alternativeAnstelle')} onPress={onAnstelle} />
-            <AppButton variant="secondary" label={t('schedule.alternativeZusaetzlich')} onPress={onZusaetzlich} />
-            <AppButton variant="secondary" label={t('schedule.abbrechen')} onPress={onSchliessen} />
-          </>
-        ) : null}
-      </View>
-    </Modal>
-  );
 }
 
 /**
@@ -861,8 +959,16 @@ export function TerminKachel({
   // Farbwahl bleibt sichtbar (`anzeigeFarbe`, `farbe.ts`).
   const { einstellungen } = useAnsichtEinstellungen();
   const farbe = anzeigeFarbe(entry, einstellungen.farbautomatik);
-  const textfarbe = textfarbeFuerHintergrund(farbe);
+  // Requirement „Zurückgenommene Darstellung eingeblendeter Termine": ein
+  // eingeblendeter Termin zeigt eine aufgehellte, deckende Fläche; die Schrift
+  // wird gegen genau diese Fläche gewählt und hält so 4,5:1 ein (`farbe.ts`).
+  const flaeche = entry.einblendung ? aufgehellteFlaeche(farbe, colors.background) : farbe;
+  const textfarbe = textfarbeFuerHintergrund(flaeche);
   const deaktiviert = !istAktiv(entry, jetztSek);
+  // Requirement „Geltungsbereich des eigenen Namens": allein die Kachel zeigt
+  // den eigenen Namen des Moduls (`modulnamen.ts`, design.md Entscheidung 4).
+  const { namen } = useModulnamen();
+  const titel = kachelTitel(entry, namen);
 
   const kennzeichen: string[] = [];
   // Requirement „Hinweis auf gesetzlichen Feiertag": steht voran, damit er bei
@@ -871,40 +977,39 @@ export function TerminKachel({
   if (feiertag !== null) {
     kennzeichen.push(t('schedule.feiertagHinweis', { feiertag: t(`schedule.feiertage.${feiertag}`) }));
   }
-  if (entry.istAlternative) kennzeichen.push(t('schedule.kennzeichenAlternative'));
+  if (entry.einblendung?.art === 'alternative') kennzeichen.push(t('schedule.kennzeichenAlternative'));
+  if (entry.einblendung?.art === 'nichtGewaehlt') kennzeichen.push(t('schedule.kennzeichenNichtGewaehlt'));
   if (entry.kind === 'eigen') kennzeichen.push(t('schedule.kennzeichenEigen'));
   if (deaktiviert) kennzeichen.push(t('schedule.kennzeichenDeaktiviert'));
   if (!entry.gruppenzugehoerig) kennzeichen.push(t('schedule.kennzeichenGruppenfremd'));
-  if (entry.istPruefung) kennzeichen.push(t('schedule.kennzeichenPruefung'));
   if (konflikte.hinweisIds.has(entry.id)) kennzeichen.push(t('schedule.konfliktHinweis'));
-  if (konflikte.angenommenIds.has(entry.id)) kennzeichen.push(t('schedule.konfliktAngenommen'));
+  if (konflikte.angenommenIds.has(entry.id)) kennzeichen.push(t('schedule.konfliktKennzeichen'));
   if (laeuft) kennzeichen.push(t('schedule.laeuftGerade'));
 
   const zeitraum = `${formatZeit(entry.timeBeginMin)}–${formatZeit(entry.timeEndMin)}`;
 
   return (
     <Pressable
+      testID={`kachel-${entry.id}`}
       accessibilityRole="button"
-      accessibilityLabel={[zeitraum, titelVon(entry), ...kennzeichen].join(' · ')}
+      accessibilityLabel={[zeitraum, titel, ...kennzeichen].join(' · ')}
       onPress={() => onOeffne(entry.id)}
       style={[
         styles.kachel,
-        { backgroundColor: farbe },
-        entry.istPruefung && [styles.kachelPruefung, { borderLeftColor: textfarbe }],
+        { backgroundColor: flaeche },
         laeuft && { borderColor: colors.text, borderWidth: 3 },
         deaktiviert && styles.kachelDeaktiviert,
-        // Requirement „Einblenden aller Veranstaltungen gewählter Module":
-        // eine Alternative steht abgesetzt von den eigenen Terminen — der
-        // gestrichelte Rahmen kommt zur Textkennzeichnung hinzu, ersetzt sie nie.
-        entry.istAlternative && styles.kachelAlternative,
+        // Requirement „Zurückgenommene Darstellung eingeblendeter Termine": der
+        // gestrichelte Rahmen in voller Veranstaltungsfarbe hält die Zuordnung
+        // sichtbar, während die Fläche zurücktritt — beides kommt zur
+        // Textkennzeichnung hinzu, ersetzt sie nie.
+        entry.einblendung !== undefined && [styles.kachelEingeblendet, { borderColor: farbe }],
       ]}
     >
       <Text style={[styles.kachelZeit, { color: textfarbe }]} numberOfLines={1}>
         {zeitraum}
       </Text>
-      <Text style={[styles.kachelTitel, { color: textfarbe }]} numberOfLines={2}>
-        {titelVon(entry)}
-      </Text>
+      <KachelTitel titel={titel} farbe={textfarbe} />
       {entry.kind === 'offiziell' ? (
         <Text style={[styles.kachelZeile, { color: textfarbe }]} numberOfLines={1}>
           {`${entry.courseType} · ${entry.roomId}`}
@@ -919,18 +1024,52 @@ export function TerminKachel({
   );
 }
 
+/**
+ * Requirement „Kürzung langer Veranstaltungsnamen unter Erhalt einer
+ * Endzahl" (design.md, Entscheidung 3): Endet der Name auf eine Zahl, stehen
+ * Stamm und Zahl nebeneinander — der Stamm schrumpft und wird vom Textlayout
+ * am Ende mit „…" gekürzt, die Zahl schrumpft nie. Ohne Endzahl kürzt ein
+ * einzelner Text am Ende. Keine Messung der verfügbaren Breite. Der
+ * Vorleser bekommt den ungekürzten Namen über das `accessibilityLabel` der
+ * Kachel.
+ */
+function KachelTitel({ titel, farbe }: { titel: string; farbe: string }) {
+  const { stamm, endzahl } = teileEndzahl(titel);
+  if (endzahl === null) {
+    return (
+      <Text testID="kachelTitel" style={[styles.kachelTitel, { color: farbe }]} numberOfLines={2} ellipsizeMode="tail">
+        {titel}
+      </Text>
+    );
+  }
+  return (
+    <View testID="kachelTitel" style={styles.kachelTitelZeile}>
+      <Text
+        testID="kachelTitelStamm"
+        style={[styles.kachelTitel, styles.kachelTitelStamm, { color: farbe }]}
+        numberOfLines={2}
+        ellipsizeMode="tail"
+      >
+        {stamm}
+      </Text>
+      <Text testID="kachelTitelEndzahl" style={[styles.kachelTitel, styles.kachelTitelEndzahl, { color: farbe }]} numberOfLines={1}>
+        {endzahl}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   inhalt: { flex: 1, gap: 12 },
   tagBereich: { flex: 1 },
   tagBereichInhalt: { flexGrow: 1 },
   banner: { padding: 12, borderRadius: 8, gap: 8 },
+  bannerIos: { borderRadius: 18 },
   bannerAktionen: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  hintergrund: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
-  blatt: { borderTopWidth: 1, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, gap: 12 },
-  blattTitel: { fontSize: 17, fontWeight: '700' },
   jetzt: { flexDirection: 'row', borderWidth: 1, borderRadius: 8, padding: 10, gap: 12 },
   jetztSpalte: { flex: 1 },
   wochenkopf: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  wochenkopfIos: { borderRadius: 22, paddingHorizontal: 6, paddingVertical: 2 },
   blaettern: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   wochenText: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   hinweisFlaeche: { flexGrow: 0, paddingVertical: 32 },
@@ -949,12 +1088,14 @@ const styles = StyleSheet.create({
   uhrzeitMarke: { position: 'absolute', left: 0, right: 0, height: 2, borderRadius: 1 },
   liste: { gap: 8 },
   kachel: { flex: 1, minHeight: 44, borderRadius: 8, padding: 8, gap: 2, justifyContent: 'flex-start' },
-  kachelPruefung: { borderLeftWidth: 6 },
   // Requirement „Wirkung eines deaktivierten Termins": zurückgenommen dargestellt,
   // die Bedeutung trägt zusätzlich das Textkennzeichen (nie allein die Opazität).
   kachelDeaktiviert: { opacity: 0.55 },
-  kachelAlternative: { borderWidth: 2, borderStyle: 'dashed' },
+  kachelEingeblendet: { borderWidth: 2, borderStyle: 'dashed' },
   kachelZeit: { fontSize: 12, fontWeight: '600' },
   kachelTitel: { fontSize: 14, fontWeight: '700' },
+  kachelTitelZeile: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
+  kachelTitelStamm: { flexShrink: 1 },
+  kachelTitelEndzahl: { flexShrink: 0 },
   kachelZeile: { fontSize: 12 },
 });

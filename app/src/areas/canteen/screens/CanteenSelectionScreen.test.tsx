@@ -39,7 +39,7 @@ describe('MENSA-F-020 Auswahl der angezeigten Mensen aus der Backend-Liste', () 
     expect(screen.getByText('Weitere Mensen')).toBeTruthy();
     expect(screen.getByText('Kostbar')).toBeTruthy();
 
-    fireEvent(screen.getAllByLabelText('Kostbar')[0], 'valueChange', true);
+    fireEvent(screen.getAllByLabelText('Kostbar')[0]!, 'valueChange', true);
     expect(toggle).toHaveBeenCalledWith('Kostbar');
   });
 });
@@ -49,7 +49,7 @@ describe('MENSA-F-025 Reihenfolge der gewählten Mensen', () => {
     renderScreen();
     // Zweite gewählte Mensa (Hauptmensa) nach oben — die erste Schaltfläche ist
     // für die oberste Mensa deaktiviert.
-    fireEvent.press(screen.getAllByLabelText('Nach oben')[1]);
+    fireEvent.press(screen.getAllByLabelText('Nach oben')[1]!);
     expect(move).toHaveBeenCalledWith('Mensa', -1);
   });
 });
@@ -59,6 +59,46 @@ describe('MENSA-F-075 Hinweis auf den Ausgangsbestand', () => {
     mockMensen = { ...mockMensen, istAusgangsbestand: true };
     renderScreen();
     expect(screen.getByText(/Ausgangsbestand/)).toBeTruthy();
+  });
+});
+
+describe('Standortangaben der Mensa', () => {
+  it('bietet Anschrift, Beschreibung und Kartenverweis an, wenn die Quelle alle drei führt', () => {
+    mockMensen = {
+      ...mockMensen,
+      mensen: [
+        {
+          ...mensa('Mensa', 'Hauptmensa', 10),
+          anschrift: 'Emil-Figge-Straße 42, 44227 Dortmund',
+          beschreibung: 'Größte Mensa am Campus',
+          kartenUrl: 'https://example.org/karte/hauptmensa',
+        },
+        mensa('Sued', 'Mensa Süd', 20),
+        mensa('Kostbar', 'Kostbar', 30),
+      ],
+    };
+    renderScreen();
+    expect(screen.getByText('Größte Mensa am Campus')).toBeTruthy();
+    expect(screen.getByText('Emil-Figge-Straße 42, 44227 Dortmund')).toBeTruthy();
+    expect(screen.getByText('Karte öffnen')).toBeTruthy();
+  });
+
+  it('lässt bei fehlender Anschrift allein diese entfallen und zeigt die übrigen Angaben weiterhin', () => {
+    mockMensen = {
+      ...mockMensen,
+      mensen: [
+        {
+          ...mensa('Mensa', 'Hauptmensa', 10),
+          beschreibung: 'Größte Mensa am Campus',
+          kartenUrl: 'https://example.org/karte/hauptmensa',
+        },
+        mensa('Sued', 'Mensa Süd', 20),
+        mensa('Kostbar', 'Kostbar', 30),
+      ],
+    };
+    renderScreen();
+    expect(screen.getByText('Größte Mensa am Campus')).toBeTruthy();
+    expect(screen.getByText('Karte öffnen')).toBeTruthy();
   });
 });
 

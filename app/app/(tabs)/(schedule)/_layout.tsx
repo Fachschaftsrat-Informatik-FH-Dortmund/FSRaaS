@@ -2,27 +2,47 @@ import { StyleSheet, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
+import { EinblendungChip } from '@/areas/schedule/ui/EinblendungChip';
 import { EinrichtungHeaderZugang } from '@/areas/schedule/ui/EinrichtungHeaderZugang';
 import { ModulauswahlVerwerfenZugang } from '@/areas/schedule/ui/ModulauswahlVerwerfenZugang';
 import { PlanungSpeichernZugang } from '@/areas/schedule/ui/PlanungSpeichernZugang';
 import { VerwaltungsblattZugang } from '@/areas/schedule/ui/VerwaltungsblattZugang';
+import { WeiterZugang } from '@/areas/schedule/ui/WeiterZugang';
+import { iosSheetOptions, nativeStackScreenOptions } from '@/navigation/stackOptions';
 import { useTheme } from '@/theme';
 import { useReducedMotion } from '@/ui/reducedMotion';
 
 // Requirements „Dauerhafter Zugang zur Einrichtung" und „Ansichts- und
 // Verwaltungsblatt in der Kopfzeile": zwei getrennte Kopfzeilen-Symbole der
-// Wochenansicht, nebeneinander wie bei `PlanungSpeichernZugang`.
+// Wochenansicht, nebeneinander wie bei `PlanungSpeichernZugang`. Davor steht,
+// solange eine Einblendung aktiv ist, der Chip aus dem Requirement „Hinweis
+// auf aktive Einblendung in der Kopfzeile".
 function WochenansichtKopfzeile() {
   return (
-    <View style={styles.kopfzeilenGruppe}>
+    <View style={[styles.kopfzeilenGruppe, styles.mitChip]}>
+      <EinblendungChip />
       <EinrichtungHeaderZugang />
       <VerwaltungsblattZugang />
     </View>
   );
 }
 
+// Requirements „Symbol für das Zurücksetzen der Auswahl" und „Weiterführender
+// Bedienweg in der Kopfzeile": In der Modulauswahl stehen beide Wege
+// nebeneinander — das Zurücksetzen links, der weiterführende Weg rechts außen
+// an derselben Stelle wie auf den beiden anderen Schritten.
+function ModulauswahlKopfzeile() {
+  return (
+    <View style={styles.kopfzeilenGruppe}>
+      <ModulauswahlVerwerfenZugang />
+      <WeiterZugang />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   kopfzeilenGruppe: { flexDirection: 'row' },
+  mitChip: { alignItems: 'center' },
 });
 
 // Verschachtelter Stack des Stundenplans (SHELL-F-050: Routendateien sind reine
@@ -40,28 +60,32 @@ export default function ScheduleLayout() {
   const reducedMotion = useReducedMotion();
 
   return (
-    <Stack
-      screenOptions={{
-        animation: reducedMotion ? 'none' : 'default',
-        headerStyle: { backgroundColor: colors.background },
-        headerTintColor: colors.text,
-        contentStyle: { backgroundColor: colors.background },
-      }}
-    >
+    <Stack screenOptions={nativeStackScreenOptions({ colors, reducedMotion })}>
       <Stack.Screen
         name="index"
         options={{ title: t('nav.schedule'), headerRight: () => <WochenansichtKopfzeile /> }}
       />
-      <Stack.Screen name="einrichtung" options={{ title: t('schedule.einrichtungTitel') }} />
+      <Stack.Screen
+        name="einrichtung"
+        options={{ title: t('schedule.einrichtungTitel'), headerRight: () => <WeiterZugang /> }}
+      />
       <Stack.Screen
         name="kurse"
-        options={{ title: t('schedule.kurseTitel'), headerRight: () => <ModulauswahlVerwerfenZugang /> }}
+        options={{ title: t('schedule.kurseTitel'), headerRight: () => <ModulauswahlKopfzeile /> }}
+      />
+      <Stack.Screen
+        name="gruppenkennung"
+        options={{ title: t('schedule.gruppenkennungTitel'), headerRight: () => <WeiterZugang /> }}
       />
       <Stack.Screen
         name="planung"
         options={{ title: t('schedule.planungTitel'), headerRight: () => <PlanungSpeichernZugang /> }}
       />
-      <Stack.Screen name="detail" options={{ title: t('schedule.detailTitel') }} />
+      <Stack.Screen
+        name="planung-einstellungen"
+        options={{ title: t('schedule.planungEinstellungenTitel'), ...iosSheetOptions }}
+      />
+      <Stack.Screen name="detail" options={{ title: t('schedule.detailTitel'), ...iosSheetOptions }} />
       <Stack.Screen name="termin" options={{ title: t('schedule.terminTitel') }} />
     </Stack>
   );

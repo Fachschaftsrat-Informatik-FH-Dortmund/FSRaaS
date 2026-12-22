@@ -1,3 +1,4 @@
+using Fb4.Backend.Endpoints;
 using Fb4.Backend.Domain;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,11 +20,14 @@ public class Fb4DbContext(DbContextOptions<Fb4DbContext> options) : DbContext(op
     public DbSet<LaufwegEintrag> Laufwege => Set<LaufwegEintrag>();
     public DbSet<SammlungsRevision> Revisionen => Set<SammlungsRevision>();
     public DbSet<Verwaltungsprotokoll> Verwaltungsprotokolle => Set<Verwaltungsprotokoll>();
+    public DbSet<RaumplanTerminEintrag> RaumplanTermine => Set<RaumplanTerminEintrag>();
+    public DbSet<RaumplanRaum> RaumplanRaeume => Set<RaumplanRaum>();
+    public DbSet<RaumplanStand> RaumplanStand => Set<RaumplanStand>();
+    public DbSet<Meldungseintrag> Meldungen => Set<Meldungseintrag>();
+    public DbSet<PruefungsterminEintrag> Pruefungstermine => Set<PruefungsterminEintrag>();
+    public DbSet<PruefungsbestandStand> PruefungsbestandStand => Set<PruefungsbestandStand>();
+    public DbSet<BesetztMeldung> BesetztMeldungen => Set<BesetztMeldung>();
 
-    // Mensa-Speiseplan-Zwischenspeicher (API-F-070/F-075, INT-015) — ab Roadmap-Schritt 4.
-    public DbSet<SpeiseplanTag> Speiseplaene => Set<SpeiseplanTag>();
-    public DbSet<MensaVerzeichnisEintrag> MensaVerzeichnis => Set<MensaVerzeichnisEintrag>();
-    public DbSet<MensaZwischenspeicherStand> MensaStand => Set<MensaZwischenspeicherStand>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -54,8 +58,67 @@ public class Fb4DbContext(DbContextOptions<Fb4DbContext> options) : DbContext(op
             e.HasIndex(x => x.ZeitpunktUtc);
         });
 
-        b.Entity<SpeiseplanTag>().HasKey(x => new { x.MensaId, x.Datum });
-        b.Entity<MensaVerzeichnisEintrag>().HasKey(x => new { x.Art, x.QuelleId });
-        b.Entity<MensaZwischenspeicherStand>().HasKey(x => x.Id);
+        // Raumplan-Zwischenspeicher (INT-009): wird je Abruf vollständig ersetzt.
+        b.Entity<RaumplanTerminEintrag>(e =>
+        {
+            e.ToTable("RaumplanTermine");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.RoomId, x.Beginn });
+        });
+        b.Entity<RaumplanRaum>(e =>
+        {
+            e.ToTable("RaumplanRaeume");
+            e.HasKey(x => x.RoomId);
+        });
+        b.Entity<RaumplanStand>(e =>
+        {
+            e.ToTable("RaumplanStand");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+        });
+
+        // Meldungen (Capability `news`, Redaktion ADMIN-F-040): Entwurf bis Rückzug
+        // in einem Datensatz. `Version` sichert die Bearbeitung gegen gleichzeitige
+        // Änderung ab (Requirement „Ablehnung bei gleichzeitiger Änderung einer
+        // Meldung"), wie `SammlungsRevision` bei den Stammdaten.
+        b.Entity<Meldungseintrag>(e =>
+        {
+            e.ToTable("Meldungen");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Titel).HasMaxLength(MeldungsRegeln.TitelMaxLaenge);
+            e.Property(x => x.Text).HasMaxLength(MeldungsRegeln.TextMaxLaenge);
+            e.Property(x => x.Zustand).HasMaxLength(20);
+            e.Property(x => x.Klassifizierung).HasMaxLength(20);
+            e.Property(x => x.Quelle).HasMaxLength(100);
+            e.Property(x => x.Version).IsConcurrencyToken();
+            e.HasIndex(x => new { x.Zustand, x.VeroeffentlichtAm });
+        });
+
+        // Prüfungsbestand, aus dem Raumplan abgeleitet: wird je Abruf vollständig ersetzt.
+        b.Entity<PruefungsterminEintrag>(e =>
+        {
+            e.ToTable("Pruefungstermine");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.Beginn);
+        });
+        b.Entity<PruefungsbestandStand>(e =>
+        {
+            e.ToTable("PruefungsbestandStand");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+        });
+
+        // Besetzt-Meldungen (Change `besetzt-meldungen`): Schlüssel ist der
+        // Idempotenz-Schlüssel der Meldung, kein Quellenbezug.
+        b.Entity<BesetztMeldung>(e =>
+        {
+            e.ToTable("BesetztMeldungen");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.RoomId).IsRequired();
+            e.Ignore(x => x.GueltigBis);
+            e.HasIndex(x => new { x.RoomId, x.GemeldetAm });
+        });
     }
 }

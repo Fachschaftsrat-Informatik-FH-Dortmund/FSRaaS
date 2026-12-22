@@ -242,6 +242,8 @@ function Editor({
       </Abschnitt>
 
       <Abschnitt titel={t('admin.stammdaten.ticket')}>
+        {/* Einheit nach Vertrag `Bildausschnitt` (Change `semesterticket`, design.md Entscheidung 4). */}
+        <Text style={[styles.feldLabel, { color: colors.textMuted }]}>{t('admin.stammdaten.ticketEinheit')}</Text>
         <Feld
           label={t('admin.stammdaten.ticketLinks')}
           value={String(ausschnitt.links)}

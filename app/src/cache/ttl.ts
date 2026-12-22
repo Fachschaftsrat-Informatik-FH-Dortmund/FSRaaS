@@ -19,6 +19,7 @@ export type CachedResource =
   | 'mensaVerzeichnisse'
   | 'news'
   | 'raumtermine'
+  | 'raumbelegungJetzt'
   | 'stammdaten'
   | 'events'
   | 'ekeyStatus'
@@ -33,6 +34,11 @@ const TTL: Record<CachedResource, Ttl> = {
   mensaVerzeichnisse: DAY,
   news: 15 * MINUTE,
   raumtermine: 15 * MINUTE,
+  // Belegung „jetzt" (Raumübersicht, laufende Veranstaltungen): Der Zustand
+  // altert mit der Uhr, nicht nur mit dem Bestand — eine vor 15 Minuten
+  // geholte Antwort verschweigt eine inzwischen begonnene Veranstaltung
+  // (Change `raumsuche-app`, design.md).
+  raumbelegungJetzt: MINUTE,
   stammdaten: DAY,
   events: DAY,
   ekeyStatus: 15 * MINUTE,
@@ -58,6 +64,29 @@ export function staleTime(resource: CachedResource): number {
 export function gcTime(resource: CachedResource): number {
   return Math.max(staleTime(resource), 7 * DAY);
 }
+
+/**
+ * Höchstalter, das ein von der **Quelle selbst** gemeldeter Datenstand haben
+ * darf, bevor die App ihn mit einem Altershinweis versieht — auch bei
+ * bestehender Netzverbindung (Capability `data-and-storage`, Requirement
+ * „Altershinweis bei veralteten Daten der Mensa-Schnittstelle").
+ *
+ * Mindestens ein Tag: der `staleTime` des Speiseplans endet mit dem laufenden
+ * Tag (`untilEndOfDay`) und ginge am Abend gegen null, sodass jeder Stand als
+ * veraltet gälte. Fachlich trägt ein Stand von gestern oder älter den heutigen
+ * Plan nicht mehr — die Messung vom 2026-09-22 fand 6,7 Tage alte Speisepläne
+ * bei weiterhin `ok` meldendem Zustandsendpunkt der Quelle.
+ */
+export function quelleMaxAlter(resource: CachedResource): number {
+  return Math.max(staleTime(resource), DAY);
+}
+
+/**
+ * Abruftakt des Raumplan-Zwischenspeichers im Backend (Change
+ * `raumplan-zwischenspeicher`): die „vorgesehene Aktualisierungsfrequenz" des
+ * Requirements „Alter eines veralteten Raumplan-Stands anzeigen".
+ */
+export const RAUMPLAN_ABRUFTAKT = HOUR;
 
 /**
  * Arbeitsziel-Obergrenze für den gesamten persistierten Zwischenspeicher

@@ -1,9 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { Modal } from 'react-native';
 
 import { writeJson } from '@/storage/kv';
 import { ThemeProvider } from '@/theme';
 import type { Modul } from '../kursbaum';
+import { __resetModulnamenForTest, readModulnamen } from '../modulnamen';
 import { farbeFuerVeranstaltung, kontrastZuHintergrund, textfarbeFuerHintergrund } from '../farbe';
 import { __resetScheduleEntriesForTest, readScheduleEntries } from '../planStore';
 import { ermittlePlanungsstand } from '../planungsstand';
@@ -43,7 +45,6 @@ function offiziell(over: Partial<OfficialPlanEntry> & { id: string }): OfficialP
     gruppenzugehoerig: true,
     abweichendeGruppe: false,
     akzeptierteKonflikte: [],
-    istPruefung: false,
     gueltigVon: null,
     gueltigBis: null,
     courseId: '43051',
@@ -67,7 +68,6 @@ function eigen(over: Partial<CustomPlanEntry> & { id: string }): CustomPlanEntry
     gruppenzugehoerig: true,
     abweichendeGruppe: false,
     akzeptierteKonflikte: [],
-    istPruefung: false,
     gueltigVon: null,
     gueltigBis: null,
     title: 'Lerngruppe',
@@ -80,6 +80,7 @@ async function seed(entries: PlanEntry[], id: string) {
   await AsyncStorage.clear();
   await writeJson('scheduleEntries', entries);
   __resetScheduleEntriesForTest();
+  __resetModulnamenForTest();
   mockParams = { id };
 }
 
@@ -463,7 +464,7 @@ describe('Bewusste Übernahme trotz Konflikt', () => {
     expect(screen.getByText('Überschneidung mit Sport')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Konflikt annehmen'));
 
-    await waitFor(() => expect(screen.getByText('Angenommene Überschneidung mit Sport')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Konflikt mit Sport')).toBeTruthy());
     const gespeichert = await readScheduleEntries();
     expect(gespeichert.map((e) => e.akzeptierteKonflikte)).toEqual([['b'], ['a']]);
   });
@@ -472,5 +473,128 @@ describe('Bewusste Übernahme trotz Konflikt', () => {
 describe('Routendatei der Termindetails', () => {
   it('ist ein reines Re-Export des Bildschirms (SHELL-F-050)', () => {
     expect(RouteDetail).toBe(TerminDetailScreen);
+  });
+});
+
+describe('Bestätigungsdialoge als Pop-up', () => {
+  function offenerDialog() {
+    const offen = screen.UNSAFE_getAllByType(Modal).filter((m) => m.props.visible);
+    expect(offen).toHaveLength(1);
+    return offen[0]!;
+  }
+
+  it('Rückfrage ohne zerstörende Wirkung: der Geltungsbereich der Farbwahl erscheint als Pop-up, Schließen bleibt auf dem Termindetail', async () => {
+    await seed([offiziell({ id: 'v', courseId: 'INF999', name: 'Mathematik 3' })], 'v');
+    await zeige();
+
+    fireEvent.press(screen.getByLabelText('Farbe #8E24AA wählen'));
+    act(() => letztePreventRemove!.callback({ data: { action: { type: 'POP' } } }));
+
+    const dialog = offenerDialog();
+    expect(
+      within(dialog).getByText(
+        'Soll die neue Farbe für alle Veranstaltungen dieses Moduls gelten oder nur für diesen Termin?',
+      ),
+    ).toBeTruthy();
+
+    act(() => dialog.props.onRequestClose());
+    expect(screen.UNSAFE_getAllByType(Modal).filter((m) => m.props.visible)).toHaveLength(0);
+    expect(mockDispatch).not.toHaveBeenCalled();
+    // Die Farbwahl bleibt offen: beim nächsten Verlassen wird erneut gefragt.
+    expect(letztePreventRemove!.verhindern).toBe(true);
+  });
+
+  it('Rückfrage vor einer zerstörenden Aktion: das Löschen eines eigenen Termins fragt im Pop-up', async () => {
+    await seed([eigen({ id: 'lern' })], 'lern');
+    await zeige();
+
+    fireEvent.press(screen.getByLabelText('Termin löschen'));
+    const dialog = offenerDialog();
+    expect(within(dialog).getByText('Diesen Termin wirklich aus deinem Plan löschen?')).toBeTruthy();
+    expect(within(dialog).getByLabelText('Endgültig löschen')).toBeTruthy();
+  });
+});
+
+describe('Geltungsbereich des eigenen Namens', () => {
+  it('Bedienweg im Termindetail: nennt die offizielle Bezeichnung und bietet darunter den Weg zum eigenen Namen', async () => {
+    await seed([offiziell({ id: 'aud', courseId: 'AUD', name: 'Algorithmen und Datenstrukturen' })], 'aud');
+    await zeige();
+
+    const bezeichnung = screen.getByText('Bezeichnung');
+    const eingabe = screen.getByLabelText('Eigener Name');
+    expect(screen.getAllByText('Algorithmen und Datenstrukturen').length).toBeGreaterThan(0);
+    expect(screen.getByText('Eigener Name in der Wochenansicht')).toBeTruthy();
+    expect(screen.getByLabelText('Übernehmen')).toBeTruthy();
+    // „unterhalb der offiziellen Bezeichnung": in der Reihenfolge des Baums nach der Angabe.
+    const alle = screen.root.findAll(() => true);
+    expect(alle.indexOf(eingabe)).toBeGreaterThan(alle.indexOf(bezeichnung));
+  });
+
+  it('führt trotz eigenem Namen im Termindetail die offizielle Bezeichnung', async () => {
+    await seed([offiziell({ id: 'aud', courseId: 'AUD', name: 'Algorithmen und Datenstrukturen' })], 'aud');
+    await writeJson('scheduleModuleNames', { AUD: 'AuD' });
+    __resetModulnamenForTest();
+    await zeige();
+
+    // Kopf und Angabe „Bezeichnung" — beide offiziell; „AuD" steht nur im Eingabefeld.
+    expect(screen.getAllByText('Algorithmen und Datenstrukturen')).toHaveLength(2);
+    expect(screen.queryByText('AuD')).toBeNull();
+    expect(screen.getByLabelText('Eigener Name').props.value).toBe('AuD');
+  });
+
+  it('bietet bei einem eigenen Termin keinen eigenen Modulnamen an', async () => {
+    await seed([eigen({ id: 'lern' })], 'lern');
+    await zeige();
+
+    expect(screen.queryByLabelText('Eigener Name')).toBeNull();
+  });
+});
+
+describe('Eigener Name je Modul', () => {
+  it('Modul umbenennen: „Übernehmen" speichert den Namen für das Modul', async () => {
+    await seed([offiziell({ id: 'aud', courseId: 'AUD', name: 'Algorithmen und Datenstrukturen' })], 'aud');
+    await zeige();
+
+    expect(screen.getByLabelText('Übernehmen')).toBeDisabled();
+    fireEvent.changeText(screen.getByLabelText('Eigener Name'), '  AuD  ');
+    fireEvent.press(screen.getByLabelText('Übernehmen'));
+
+    await waitFor(async () => expect(await readModulnamen()).toEqual({ AUD: 'AuD' }));
+    expect(await screen.findByLabelText('Eigenen Namen entfernen')).toBeTruthy();
+  });
+
+  it('Eigenen Namen entfernen: erst nach Bestätigung im Pop-up', async () => {
+    await seed([offiziell({ id: 'aud', courseId: 'AUD', name: 'Algorithmen und Datenstrukturen' })], 'aud');
+    await writeJson('scheduleModuleNames', { AUD: 'AuD' });
+    __resetModulnamenForTest();
+    await zeige();
+
+    fireEvent.press(screen.getByLabelText('Eigenen Namen entfernen'));
+    const dialog = screen.UNSAFE_getAllByType(Modal).filter((m) => m.props.visible)[0]!;
+    expect(
+      within(dialog).getByText(
+        'Den eigenen Namen „AuD“ entfernen? In der Wochenansicht erscheint dann wieder die offizielle Bezeichnung.',
+      ),
+    ).toBeTruthy();
+    expect(await readModulnamen()).toEqual({ AUD: 'AuD' });
+
+    fireEvent.press(within(dialog).getByLabelText('Entfernen'));
+    await waitFor(async () => expect(await readModulnamen()).toEqual({}));
+    await waitFor(() => expect(screen.queryByLabelText('Eigenen Namen entfernen')).toBeNull());
+    expect(screen.getByLabelText('Eigener Name').props.value).toBe('');
+  });
+
+  it('Abbrechen der Rückfrage lässt den eigenen Namen stehen', async () => {
+    await seed([offiziell({ id: 'aud', courseId: 'AUD', name: 'Algorithmen und Datenstrukturen' })], 'aud');
+    await writeJson('scheduleModuleNames', { AUD: 'AuD' });
+    __resetModulnamenForTest();
+    await zeige();
+
+    fireEvent.press(screen.getByLabelText('Eigenen Namen entfernen'));
+    const dialog = screen.UNSAFE_getAllByType(Modal).filter((m) => m.props.visible)[0]!;
+    fireEvent.press(within(dialog).getByLabelText('Abbrechen'));
+
+    expect(screen.UNSAFE_getAllByType(Modal).filter((m) => m.props.visible)).toHaveLength(0);
+    expect(await readModulnamen()).toEqual({ AUD: 'AuD' });
   });
 });

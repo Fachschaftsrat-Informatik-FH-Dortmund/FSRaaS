@@ -1,12 +1,22 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react-native';
+import { useEffect as mockUseEffect } from 'react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { Modal } from 'react-native';
 
+import { AppError } from '@/errors/AppError';
 import { ThemeProvider } from '@/theme';
 import { __resetModulauswahlAktionForTest } from '../modulauswahlAktion';
+import { __leseWeiterAktionForTest, __resetWeiterAktionForTest } from '../weiterAktion';
 import { ModulauswahlVerwerfenZugang } from '../ui/ModulauswahlVerwerfenZugang';
 import { CourseSelectionScreen } from './CourseSelectionScreen';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+// `useFocusEffect` (expo-router) verhält sich hier wie `useEffect`: Ohne
+// echten Navigations-Stapel gibt es keinen Fokuswechsel zu simulieren — der
+// Bildschirm ist beim Rendern schlicht fokussiert.
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  useFocusEffect: (effect: () => void | (() => void)) => mockUseEffect(effect, [effect]),
+}));
 
 let mockEinrichtung: any;
 let mockEntries: any[];
@@ -23,8 +33,26 @@ jest.mock('../planStore', () => ({
 let mockStudiengaenge: { sname: string; name: string; grades: string[]; po: string | null }[];
 let mockTermineQuery: any;
 
+/** Zustand der Endpunktliste, wie `quellenZustand.studiengaengeZustand` ihn bei Erfolg liefert. */
+function mockGeladen(data: unknown) {
+  return {
+    data,
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    isStale: false,
+    error: undefined,
+    dataUpdatedAt: Date.now(),
+    refetch: jest.fn(),
+  };
+}
+let mockStudiengaengeZustand: any;
+
 jest.mock('../api', () => ({
-  useStudiengaenge: () => ({ studiengaenge: mockStudiengaenge }),
+  useStudiengaenge: () => ({
+    studiengaenge: mockStudiengaenge,
+    zustand: mockStudiengaengeZustand ?? mockGeladen(mockStudiengaenge),
+  }),
   useTermineFuerEndpunkte: () => mockTermineQuery,
 }));
 
@@ -63,6 +91,8 @@ function perEndpunkt() {
 beforeEach(() => {
   jest.clearAllMocks();
   __resetModulauswahlAktionForTest();
+  __resetWeiterAktionForTest();
+  mockStudiengaengeZustand = undefined;
   mockEinrichtung = { endpunkte: ['INPBPI', 'TUPB'], gruppenkennung: 'C8', gruppenkennungVorschlag: null };
   mockEntries = [];
   mockStudiengaenge = [
@@ -91,6 +121,11 @@ function renderScreen() {
   );
 }
 
+// Der Weiter-Bedienweg sitzt in der Kopfzeile (`_layout.tsx`), also außerhalb
+// des Bildschirms. Hier wird geprüft, was der Bildschirm anmeldet; dass das
+// Kopfzeilen-Symbol daran hängt, prüft `WeiterZugang.test.tsx`.
+const weiterAktion = __leseWeiterAktionForTest;
+
 function offiziellerEintrag(over: Record<string, unknown>) {
   return {
     id: 'bestehend-1',
@@ -103,7 +138,6 @@ function offiziellerEintrag(over: Record<string, unknown>) {
     gruppenzugehoerig: true,
     abweichendeGruppe: false,
     akzeptierteKonflikte: [],
-    istPruefung: false,
     gueltigVon: null,
     gueltigBis: null,
     courseId: '43051',
@@ -123,6 +157,40 @@ describe('Gliederung des Auswahlbestands', () => {
     expect(screen.getByText('Tutorium Mathematik')).toBeTruthy();
     expect(screen.queryByLabelText('V übernehmen')).toBeNull();
     expect(screen.queryByLabelText(/Mo.*C-D/)).toBeNull();
+  });
+});
+
+describe('Eigener Schritt für die Gruppenkennung nach der Modulauswahl', () => {
+  it('Nach der Modulauswahl: führt auf den Schritt zur Gruppenkennung, bevor der Planungsmodus erreichbar ist', async () => {
+    renderScreen();
+    fireEvent.press(screen.getByLabelText('Softwaretechnik 1'));
+
+    expect(weiterAktion()?.freigegeben).toBe(true);
+    weiterAktion()?.weiter();
+
+    // Das Kopfzeilen-Symbol ist sofort abgemeldet, der Sprung folgt einen Frame
+    // später (Change `weiter-bedienweg-absturzschutz`, design.md Entscheidung 2).
+    expect(weiterAktion()).toBeNull();
+    await waitFor(() =>
+      expect(mockRouter.push).toHaveBeenCalledWith({
+        pathname: '/gruppenkennung',
+        params: { module: '43051|2' },
+      }),
+    );
+    expect(mockRouter.push).not.toHaveBeenCalledWith(expect.objectContaining({ pathname: '/planung' }));
+  });
+
+  it('bleibt zurückgenommen und führt nicht weiter, solange kein Modul angekreuzt ist', () => {
+    renderScreen();
+    expect(weiterAktion()?.freigegeben).toBe(false);
+    weiterAktion()?.weiter();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
+  it('führt den Weg nicht mehr am Seitenende, sondern allein in der Kopfzeile', () => {
+    renderScreen();
+    fireEvent.press(screen.getByLabelText('Softwaretechnik 1'));
+    expect(screen.queryByLabelText('Weiter zur Planung')).toBeNull();
   });
 });
 
@@ -245,5 +313,72 @@ describe('Kein Bedienweg ohne gewählte Endpunkte', () => {
     expect(screen.getByText('Noch keine Einrichtung')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Einrichtung öffnen'));
     expect(mockRouter.push).toHaveBeenCalledWith('/einrichtung');
+  });
+});
+
+describe('Bestätigungsdialoge als Pop-up', () => {
+  function offeneDialoge() {
+    return screen.UNSAFE_queryAllByType(Modal).filter((m) => m.props.visible);
+  }
+
+  it('Rückfrage vor einer zerstörenden Aktion: die Abwahl eines Moduls mit Planeinträgen fragt im Pop-up statt unter der Modulzeile', () => {
+    mockEntries = [offiziellerEintrag({ id: 'bestehend-1' })];
+    renderScreen();
+
+    fireEvent.press(screen.getByLabelText('Softwaretechnik 1'));
+    const dialoge = offeneDialoge();
+    expect(dialoge).toHaveLength(1);
+    expect(within(dialoge[0]!).getByText(/stehen bereits Termine/)).toBeTruthy();
+  });
+
+  it('Auslösender Bedienweg während der Rückfrage: Zurück-Taste bricht die Abwahl ab, das Modul bleibt angekreuzt', () => {
+    mockEntries = [offiziellerEintrag({ id: 'bestehend-1' })];
+    renderScreen();
+
+    fireEvent.press(screen.getByLabelText('Softwaretechnik 1'));
+    act(() => offeneDialoge()[0]!.props.onRequestClose());
+
+    expect(offeneDialoge()).toHaveLength(0);
+    expect(mockEntfernen).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Softwaretechnik 1').props.accessibilityState.checked).toBe(true);
+  });
+
+  it('Verwerfen der Modulauswahl: beide Stufen fragen im Pop-up; Zurück auf der zweiten Stufe behält die Termine', () => {
+    mockEntries = [offiziellerEintrag({ id: 'bestehend-1' })];
+    renderScreen();
+
+    fireEvent.press(screen.getByLabelText('Auswahl verwerfen'));
+    expect(within(offeneDialoge()[0]!).getByText('Verwerfen')).toBeTruthy();
+    fireEvent.press(screen.getByText('Verwerfen'));
+
+    const zweiteStufe = offeneDialoge()[0]!;
+    expect(within(zweiteStufe).getByText(/stehen bereits Termine/)).toBeTruthy();
+    act(() => zweiteStufe.props.onRequestClose());
+
+    expect(offeneDialoge()).toHaveLength(0);
+    expect(mockEntfernen).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Softwaretechnik 1').props.accessibilityState.checked).toBe(false);
+  });
+});
+
+/** Zustand der Endpunktliste bei ausgefallener Quelle ohne gespeicherten Stand. */
+function ausgefallen() {
+  return {
+    ...mockGeladen(undefined),
+    isError: true,
+    error: new AppError({ kind: 'server', message: 'error.fbws', retryable: true }),
+  };
+}
+
+describe('Fehlerzustand bei nicht abrufbarem Bestand des Lehrangebots', () => {
+  it('Modulauswahl ohne Endpunktliste: zeigt die nicht erreichbare Quelle mit Wiederholen statt „keine Treffer"', () => {
+    mockStudiengaenge = [];
+    mockStudiengaengeZustand = ausgefallen();
+    mockTermineQuery = { ...mockTermineQuery, termine: [], perEndpunkt: [] };
+    renderScreen();
+    expect(screen.getByText('Der Stundenplan-Dienst der Hochschule ist gerade nicht erreichbar.')).toBeTruthy();
+    expect(screen.queryByText('Keine Treffer')).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    expect(mockStudiengaengeZustand.refetch).toHaveBeenCalled();
   });
 });

@@ -8,18 +8,20 @@ import type { PriceGroup } from './priceGroup';
 // der Zusammenfassung (`consolidate.ts`): `wendeAn` nimmt die konsolidierten
 // Gerichte plus einen Kontext und ein Preset und liefert die Anzeigestruktur.
 //
-// Drei unabhängige Bausteine: Gruppierung (keine / nach Mensa / nach Kategorie),
-// Gruppenreihenfolge (Kriterium + Richtung, nur bei aktiver Gruppierung) und
+// Drei unabhängige Bausteine: Gruppierung (keine / nach Mensa / nach Kategorie /
+// nach CO₂-Klasse), Gruppenreihenfolge (Kriterium + Richtung, nur bei aktiver
+// Gruppierung) und
 // Gerichte-Sortierung (Kriterium + Richtung). Die maßgebliche Mensa bleibt an
 // die Mensa-Auswahlreihenfolge gebunden, unabhängig von der Gruppenreihenfolge.
 
-export type Gruppierung = 'keine' | 'mensa' | 'kategorie';
+export type Gruppierung = 'keine' | 'mensa' | 'kategorie' | 'co2';
 export type Sortierkriterium =
   | 'quelle'
   | 'bezeichnung'
   | 'preis'
   | 'eigeneBewertung'
-  | 'community';
+  | 'community'
+  | 'co2';
 /** Kriterium für die Reihenfolge der Gruppen selbst. */
 export type GruppenKriterium = 'reihenfolge' | 'alphabetisch';
 export type Richtung = 'auf' | 'ab';
@@ -50,6 +52,12 @@ export interface SortierKontext {
   mensaName: (id: string) => string;
   /** Oberflächensprache für lokalisierte Sortierung (`Intl.Collator`). */
   sprache: string;
+  /**
+   * Überschrift eines CO₂-Klassen-Abschnitts. Optional, damit vorhandene
+   * Aufrufer unverändert übersetzen; ohne sie trägt der Abschnitt den Schlüssel
+   * der Quelle als Titel.
+   */
+  co2Name?: (klasse: string) => string;
   /** Bis Roadmap-Schritt 9 liefert der Resolver immer `undefined` (D4). */
   bewertung?: BewertungResolver;
 }
@@ -59,10 +67,12 @@ export interface Abschnitt {
   /** `null` = keine Überschrift (Gruppierung „keine" oder kategorielose Sammelgruppe). */
   titel: string | null;
   /**
-   * `'geschlossen'` = gewählte Mensa ohne Angebot am Tag, mit leerer Gerichtsliste;
-   * entsteht nur bei Gruppierung „nach Mensa" (design.md D2). Sonst `'gerichte'`.
+   * `'geschlossen'` = gewählte Mensa, die die Schnittstelle am Tag als geschlossen
+   * führt; `'ohneSpeiseplan'` = gewählte Mensa ohne Gericht, die die Schnittstelle
+   * nicht als geschlossen führt. Beide tragen eine leere Gerichtsliste und
+   * entstehen nur bei Gruppierung „nach Mensa" (design.md D2). Sonst `'gerichte'`.
    */
-  zustand: 'gerichte' | 'geschlossen';
+  zustand: 'gerichte' | 'geschlossen' | 'ohneSpeiseplan';
   gerichte: KonsolidiertesGericht[];
 }
 
@@ -78,6 +88,7 @@ const ALLE_KRITERIEN: readonly Sortierkriterium[] = [
   'preis',
   'eigeneBewertung',
   'community',
+  'co2',
 ];
 
 // -------------------------------------------------------------- Gerichte-Sortierung
@@ -112,6 +123,28 @@ export function sortiereGerichte(
     return [...gerichte].sort(
       (a, b) => vz * c.compare(a.massgeblich.bezeichnung, b.massgeblich.bezeichnung) || nachQuelle(a, b),
     );
+  }
+
+  if (kriterium === 'co2') {
+    // Die Quelle führt die Klassen als Buchstaben (Stand 2026-09-22 `A`, `B`,
+    // `C`, `E`); aufsteigend sortiert steht damit die beste zuerst. Verglichen
+    // wird der Schlüssel selbst, damit ein von der Quelle neu aufgenommener Code
+    // einsortiert wird, statt zu verschwinden. Gerichte ohne Klasse stehen —
+    // unabhängig von der Richtung — am Ende, wie unbepreiste und unbewertete.
+    const c = collator(kontext.sprache);
+    const mitKlasse: KonsolidiertesGericht[] = [];
+    const ohneKlasse: KonsolidiertesGericht[] = [];
+    for (const g of gerichte) {
+      if (g.massgeblich.co2Klasse) mitKlasse.push(g);
+      else ohneKlasse.push(g);
+    }
+    mitKlasse.sort(
+      (a, b) =>
+        vz * c.compare(a.massgeblich.co2Klasse ?? '', b.massgeblich.co2Klasse ?? '') ||
+        nachQuelle(a, b),
+    );
+    ohneKlasse.sort(nachQuelle);
+    return [...mitKlasse, ...ohneKlasse];
   }
 
   if (kriterium === 'preis') {
@@ -206,13 +239,15 @@ export function wendeAn(
       proMensa.get(id)!.push(g);
     }
     // Zusätzlich zu den Mensen mit Angebot erhält jede gewählte Mensa ohne
-    // Angebot einen Abschnitt mit leerer Gerichtsliste (design.md D2). Beide
-    // Arten durchlaufen dieselbe Gruppenordnung — eine geschlossene Mensa steht
-    // an genau der Stelle, an der sie stünde, wenn sie geöffnet hätte.
+    // Gericht einen Abschnitt mit leerer Gerichtsliste (design.md D2) — als
+    // geschlossene oder als geöffnete ohne Speiseplan. Alle Arten durchlaufen
+    // dieselbe Gruppenordnung: eine Mensa steht an genau der Stelle, an der sie
+    // stünde, wenn sie ein Angebot geführt hätte.
     const geschlossen = new Set(konsolidierung.geschlossene);
+    const ohneSpeiseplan = new Set(konsolidierung.ohneSpeiseplan);
     const gruppen = [
       ...[...proMensa.entries()].map(([id, gs]) => ({ id, gerichte: gs })),
-      ...konsolidierung.geschlossene.map((id) => ({
+      ...[...konsolidierung.geschlossene, ...konsolidierung.ohneSpeiseplan].map((id) => ({
         id,
         gerichte: [] as KonsolidiertesGericht[],
       })),
@@ -229,39 +264,86 @@ export function wendeAn(
       abschnitte: geordnet.map((gr) => ({
         id: gr.id,
         titel: gr.titel,
-        zustand: geschlossen.has(gr.id) ? ('geschlossen' as const) : ('gerichte' as const),
+        zustand: geschlossen.has(gr.id)
+          ? ('geschlossen' as const)
+          : ohneSpeiseplan.has(gr.id)
+            ? ('ohneSpeiseplan' as const)
+            : ('gerichte' as const),
         gerichte: sortiert(gr.gerichte),
       })),
       gruppierungAktiv: true,
     };
   }
 
-  // gruppierung === 'kategorie': ein Abschnitt je Kategorie über alle gewählten
-  // Mensen; kategorielose Sammelgruppe (ohne Überschrift) und Beilagen am Ende.
-  const proKategorie = new Map<string, KonsolidiertesGericht[]>();
-  for (const g of alle) {
-    const kategorie = g.massgeblich.kategorie?.trim() ?? '';
-    if (!proKategorie.has(kategorie)) proKategorie.set(kategorie, []);
-    proKategorie.get(kategorie)!.push(g);
-  }
-  const gruppen = [...proKategorie.entries()].map(([kategorie, gs]) => ({
-    id: kategorie === '' ? '__ohne' : `kat:${kategorie}`,
-    titel: kategorie === '' ? null : kategorie,
-    rang: kategorieRang(kategorie),
-    // Reihenfolge der Ausgabestellen in der Quelle: erstes Auftreten der Kategorie.
-    ersteQuelle: Math.min(...gs.map((x) => x.quellrang)),
-    gerichte: gs,
-  }));
-  const geordnet = ordneGruppen(gruppen, kombination.gruppenreihenfolge, kontext, true);
-  return {
-    abschnitte: geordnet.map((gr) => ({
+  // Gruppierungen über alle gewählten Mensen: Gruppen ordnen, Sammel- und
+  // Beilagengruppe fest am Ende, Gerichte je Gruppe sortieren.
+  const alsAbschnitte = (gruppen: ReturnType<typeof gruppiereNach>): AngezeigteStruktur => ({
+    abschnitte: ordneGruppen(gruppen, kombination.gruppenreihenfolge, kontext, true).map((gr) => ({
       id: gr.id,
       titel: gr.titel,
       zustand: 'gerichte',
       gerichte: sortiert(gr.gerichte),
     })),
     gruppierungAktiv: true,
-  };
+  });
+
+  if (kombination.gruppierung === 'co2') {
+    // Ein Abschnitt je CO₂-Klasse über alle gewählten Mensen (Requirement „Wahl
+    // der Gruppierung"). Gerichte, zu denen die Quelle keine Klasse führt,
+    // sammeln sich ohne Überschrift am Ende — dieselbe Form wie die
+    // kategorielose Sammelgruppe, über `rang` von der Gruppenordnung ausgenommen.
+    return alsAbschnitte(
+      gruppiereNach(
+        alle,
+        (g) => g.massgeblich.co2Klasse ?? '',
+        (klasse) => ({
+          id: klasse === '' ? '__ohneCo2' : `co2:${klasse}`,
+          titel: klasse === '' ? null : (kontext.co2Name?.(klasse) ?? klasse),
+          rang: klasse === '' ? 1 : 0,
+        }),
+      ),
+    );
+  }
+
+  // gruppierung === 'kategorie': ein Abschnitt je Kategorie über alle gewählten
+  // Mensen; kategorielose Sammelgruppe (ohne Überschrift) und Beilagen am Ende.
+  return alsAbschnitte(
+    gruppiereNach(
+      alle,
+      (g) => g.massgeblich.kategorie?.trim() ?? '',
+      (kategorie) => ({
+        id: kategorie === '' ? '__ohne' : `kat:${kategorie}`,
+        titel: kategorie === '' ? null : kategorie,
+        rang: kategorieRang(kategorie),
+      }),
+    ),
+  );
+}
+
+/**
+ * Bündelt Gerichte nach einem Schlüssel zu Gruppen für `ordneGruppen` — der
+ * gemeinsame Kern der Gruppierungen „nach Kategorie" und „nach CO₂-Klasse".
+ * `ersteQuelle` ist das erste Auftreten der Gruppe in der Reihenfolge der
+ * Ausgabestellen, wie die Mensa-Schnittstelle sie für den angezeigten Tag
+ * liefert (INT-020; vor der Ablösung INT-015) — der Wert stammt aus
+ * `quellrang`, den die Konsolidierung aus der Antwortreihenfolge bildet.
+ */
+function gruppiereNach(
+  gerichte: KonsolidiertesGericht[],
+  schluesselVon: (g: KonsolidiertesGericht) => string,
+  gruppeZu: (schluessel: string) => { id: string; titel: string | null; rang: number },
+) {
+  const proSchluessel = new Map<string, KonsolidiertesGericht[]>();
+  for (const g of gerichte) {
+    const schluessel = schluesselVon(g);
+    if (!proSchluessel.has(schluessel)) proSchluessel.set(schluessel, []);
+    proSchluessel.get(schluessel)!.push(g);
+  }
+  return [...proSchluessel.entries()].map(([schluessel, gs]) => ({
+    ...gruppeZu(schluessel),
+    ersteQuelle: Math.min(...gs.map((x) => x.quellrang)),
+    gerichte: gs,
+  }));
 }
 
 function indexOderEnde(liste: string[], wert: string): number {
@@ -338,7 +420,7 @@ export function loeseAuf(
 
 // -------------------------------------------------------------- Validierung
 
-const GRUPPIERUNGEN: readonly Gruppierung[] = ['keine', 'mensa', 'kategorie'];
+const GRUPPIERUNGEN: readonly Gruppierung[] = ['keine', 'mensa', 'kategorie', 'co2'];
 const GRUPPEN_KRITERIEN: readonly GruppenKriterium[] = ['reihenfolge', 'alphabetisch'];
 const RICHTUNGEN: readonly Richtung[] = ['auf', 'ab'];
 

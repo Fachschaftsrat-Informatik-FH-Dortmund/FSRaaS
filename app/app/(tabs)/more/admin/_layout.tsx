@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
+import { nativeStackScreenOptions } from '@/navigation/stackOptions';
 import { useTheme } from '@/theme';
 import { useReducedMotion } from '@/ui/reducedMotion';
 
@@ -15,15 +16,10 @@ export default function AdminLayout() {
   const reducedMotion = useReducedMotion();
 
   return (
-    <Stack
-      screenOptions={{
-        animation: reducedMotion ? 'none' : 'default',
-        headerStyle: { backgroundColor: colors.background },
-        headerTintColor: colors.text,
-        contentStyle: { backgroundColor: colors.background },
-      }}
-    >
+    <Stack screenOptions={nativeStackScreenOptions({ colors, reducedMotion })}>
       <Stack.Screen name="index" options={{ title: t('admin.title') }} />
+      <Stack.Screen name="meldungen/index" options={{ title: t('admin.sections.meldungen') }} />
+      <Stack.Screen name="meldungen/[entwurfId]" options={{ title: t('admin.meldungen.titelBearbeiten') }} />
       <Stack.Screen name="rollen" options={{ title: t('admin.sections.rollen') }} />
       <Stack.Screen name="stammdaten" options={{ title: t('admin.sections.stammdaten') }} />
       <Stack.Screen name="laufwege" options={{ title: t('admin.sections.laufwege') }} />
