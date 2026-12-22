@@ -1222,3 +1222,121 @@ describe('Hinweis auf automatisch vorbelegte Termine', () => {
     expect(gewaehlt(montagVorlesung())).toBe(true);
   });
 });
+
+const eigenerTerminAm = (over: Record<string, unknown> = {}) => ({ ...eigenerTerminAmDienstag(570, 630), ...over });
+const sichernMitAenderungen = () =>
+  fireEvent.press(screen.getByLabelText('Planung sichern — ungesicherte Änderungen vorhanden'));
+
+describe('Ausdrückliches Sichern der Planung', () => {
+  beforeEach(() => __resetPlanungsEinstellungenForTest());
+
+  const gespeichert = () =>
+    offiziellerEintrag({
+      color: '#123456',
+      angepinnt: true,
+      deaktiviertBis: 'dauerhaft',
+      gueltigVon: 1000,
+      gueltigBis: 4102444800,
+      akzeptierteKonflikte: ['anderer'],
+    });
+  const vorlesung = () => screen.getByLabelText(/^08:00–09:30 Mathematik/);
+
+  it('Abgewählten Termin wieder anwählen: der gespeicherte Eintrag bleibt, nichts ist ungesichert', () => {
+    mockEntries = [gespeichert()];
+    renderScreen();
+    fireEvent.press(vorlesung());
+    fireEvent.press(vorlesung());
+
+    expect(gewaehlt(vorlesung())).toBe(true);
+    expect(screen.getByLabelText('Planung sichern')).toBeTruthy();
+  });
+
+  it('Abgewählten Termin wieder anwählen: das Sichern entfernt ihn nicht und legt keinen zweiten an', () => {
+    mockEntries = [gespeichert()];
+    renderScreen();
+    fireEvent.press(vorlesung());
+    fireEvent.press(vorlesung());
+    fireEvent.press(screen.getByLabelText('Dienstag'));
+    fireEvent.press(uebungZehn());
+    sichernMitAenderungen();
+
+    const [hinzuzufuegen, entfernen, aktualisierungen] = mockMehrereUebernehmen.mock.calls[0]!;
+    expect(entfernen).toEqual([]);
+    expect(aktualisierungen).toEqual([]);
+    expect(hinzuzufuegen).toEqual([expect.objectContaining({ courseType: 'Ü' })]);
+  });
+});
+
+describe('Bewusste Übernahme trotz Konflikt', () => {
+  beforeEach(() => __resetPlanungsEinstellungenForTest());
+
+  it('Wieder angewählter Termin mit Kollision: hält die Annahme beidseitig fest', () => {
+    mockEntries = [
+      offiziellerEintrag({}),
+      eigenerTerminAm({ weekday: 'Mon', timeBeginMin: 540, timeEndMin: 600, akzeptierteKonflikte: ['alt'] }),
+    ];
+    renderScreen();
+    fireEvent.press(screen.getByLabelText(/^08:00–09:30 Mathematik/));
+    fireEvent.press(screen.getByLabelText(/^08:00–09:30 Mathematik/));
+    sichernMitAenderungen();
+
+    const [hinzuzufuegen, entfernen, aktualisierungen] = mockMehrereUebernehmen.mock.calls[0]!;
+    expect(hinzuzufuegen).toEqual([]);
+    expect(entfernen).toEqual([]);
+    expect(aktualisierungen).toEqual(
+      expect.arrayContaining([
+        { id: 'bestehend-1', patch: { akzeptierteKonflikte: ['job'] } },
+        { id: 'job', patch: { akzeptierteKonflikte: ['alt', 'bestehend-1'] } },
+      ]),
+    );
+  });
+});
+
+describe('Konfliktprüfung paralleler Termine', () => {
+  beforeEach(() => __resetPlanungsEinstellungenForTest());
+
+  const zeile = () => within(screen.getByTestId(/^zeile-INF999[|]Ü[|]Tue[|]600[|]690/));
+  const dienstag = () => {
+    renderScreen();
+    fireEvent.press(screen.getByLabelText('Dienstag'));
+  };
+
+  it('kennzeichnet die Kollision mit einem eigenen Termin des gesicherten Plans', () => {
+    mockEntries = [eigenerTerminAm()];
+    dienstag();
+
+    expect(zeile().getByText(/Zeitkonflikt/)).toBeTruthy();
+  });
+
+  it('hält die Übernahme trotz eigenen Termins beidseitig fest und behält dessen bisherige Vermerke', () => {
+    mockEntries = [eigenerTerminAm({ akzeptierteKonflikte: ['alt'] })];
+    dienstag();
+    fireEvent.press(uebungZehn());
+    sichernMitAenderungen();
+
+    const [hinzuzufuegen, , aktualisierungen] = mockMehrereUebernehmen.mock.calls[0]!;
+    const neu = hinzuzufuegen.find((e: any) => e.courseType === 'Ü');
+    expect(neu.akzeptierteKonflikte).toEqual(['job']);
+    expect(aktualisierungen).toEqual([{ id: 'job', patch: { akzeptierteKonflikte: ['alt', neu.id] } }]);
+  });
+
+  it.each([
+    ['ein vergangener einmaliger Termin', { wiederkehrend: false, gueltigVon: 1000, gueltigBis: 1000 }],
+    ['ein deaktivierter eigener Termin', { deaktiviertBis: 'dauerhaft' }],
+  ])('wertet %s nicht als Kollision', (_fall, over) => {
+    mockEntries = [eigenerTerminAm(over)];
+    dienstag();
+
+    expect(zeile().queryByText(/Zeitkonflikt/)).toBeNull();
+    fireEvent.press(uebungZehn());
+    sichernMitAenderungen();
+    expect(mockMehrereUebernehmen.mock.calls[0]![2]).toEqual([]);
+  });
+
+  it('wertet eine übernommene Prüfung nicht als Kollision', () => {
+    mockEntries = [{ ...eigenerTerminAm(), kind: 'pruefung', gueltigVon: 4102444800, gueltigBis: 4102444800 }];
+    dienstag();
+
+    expect(zeile().queryByText(/Zeitkonflikt/)).toBeNull();
+  });
+});

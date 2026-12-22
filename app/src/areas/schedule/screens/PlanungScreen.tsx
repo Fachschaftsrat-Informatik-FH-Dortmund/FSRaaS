@@ -42,6 +42,9 @@ import {
   type VeranstaltungsartStand,
   type ZeilenStand,
 } from '../planungsstand';
+import { istAktiv, ueberschneidenSich } from '../time';
+import { isoDatumVon } from '../wochenansicht';
+import { imGueltigkeitszeitraum } from '../wochenrechnung';
 import { useScheduleEntries } from '../planStore';
 import type { OfficialPlanEntry, OfficialTermin, PlanEntry, Weekday } from '../typen';
 import { SCHLUSS_SYMBOL, SchlussZeile } from '../ui/SchlussZeile';
@@ -238,9 +241,33 @@ export function PlanungScreen() {
     () => ermittlePlanungsstand(relevanteModule, zwischenstand),
     [relevanteModule, zwischenstand],
   );
+  // Der übrige gesicherte Plan (eigene Termine, andere Module): Prüfungen
+  // belegen das Wochenraster nicht, und ein abgelaufener Eintrag erscheint in
+  // keiner kommenden Woche mehr.
+  const umgebung = useMemo(() => {
+    const relevanteIds = new Set(gespeicherterPlanRelevant.map((e) => e.id));
+    const heute = isoDatumVon(new Date());
+    return entries.filter(
+      (e) => !relevanteIds.has(e.id) && e.kind !== 'pruefung' && imGueltigkeitszeitraum(heute, null, e.gueltigBis),
+    );
+  }, [entries, gespeicherterPlanRelevant]);
+  /** Bezugsgröße der Konfliktprüfung: der gesicherte Plan samt Sitzungsentscheidungen. */
+  const pruefstand = useMemo(() => [...zwischenstand, ...umgebung], [zwischenstand, umgebung]);
 
+  // Ein wieder angewählter Termin kann als einzige Änderung neue Vermerke
+  // hinterlassen. Vermerke zu inzwischen abgewählten Terminen zählen nicht.
+  const hatNeueVermerke = Object.entries(gespeicherteAktualisierungen).some(([id, partner]) => {
+    const eintrag = pruefstand.find((e) => e.id === id);
+    return (
+      eintrag !== undefined &&
+      partner.some((p) => !eintrag.akzeptierteKonflikte.includes(p) && pruefstand.some((e) => e.id === p))
+    );
+  });
   const hatUngesicherteAenderungen =
-    sessionEntscheidungen.length > 0 || entfernteIds.size > 0 || Object.keys(anpinnAenderungen).length > 0;
+    sessionEntscheidungen.length > 0 ||
+    entfernteIds.size > 0 ||
+    Object.keys(anpinnAenderungen).length > 0 ||
+    hatNeueVermerke;
 
   const verwerfeZwischenstand = useCallback(() => {
     setSessionEntscheidungen([]);
@@ -256,7 +283,7 @@ export function PlanungScreen() {
     for (const [id, zusaetzlich] of Object.entries(gespeicherteAktualisierungen)) {
       patches.set(id, {
         akzeptierteKonflikte: [
-          ...new Set([...(gespeichertSichtbar.find((e) => e.id === id)?.akzeptierteKonflikte ?? []), ...zusaetzlich]),
+          ...new Set([...(entries.find((e) => e.id === id)?.akzeptierteKonflikte ?? []), ...zusaetzlich]),
         ],
       });
     }
@@ -273,7 +300,7 @@ export function PlanungScreen() {
     entfernteIds,
     gespeicherteAktualisierungen,
     anpinnAenderungen,
-    gespeichertSichtbar,
+    entries,
     mehrereUebernehmen,
     verwerfeZwischenstand,
   ]);
@@ -353,23 +380,28 @@ export function PlanungScreen() {
       return;
     }
 
-    const neu = baueSessionEintrag(slot);
+    // Ein abgewählter gespeicherter Termin kommt mit seinem Eintrag zurück —
+    // Farbe, Pin, Zeitraum, Deaktivierung und Vermerke bleiben erhalten.
+    const entfernter = gespeicherterPlanRelevant.find((e) => entfernteIds.has(e.id) && terminEntsprichtEintrag(slot, e));
+    const neu = entfernter ? { ...entfernter } : baueSessionEintrag(slot);
 
     // Requirement „Bewusste Übernahme trotz Konflikt": eine Wahl trotz
     // erkannter Kollision bleibt möglich (kein Ausblenden, kein Verhindern,
     // Requirement „Kennzeichnung des Planungsstands je Veranstaltung") und
     // wird dauerhaft beidseitig als angenommener Konflikt festgehalten. Ein
-    // deaktivierter Termin des gesicherten Plans zählt dabei nicht als
-    // Kollisionspartner (Requirement „Konfliktprüfung paralleler Termine").
-    const kollidierende = zwischenstand.filter(
-      (e) =>
-        e.weekday === slot.weekday &&
-        e.timeBeginMin < slot.timeEndMin &&
-        slot.timeBeginMin < e.timeEndMin &&
-        (e.kind !== 'offiziell' || e.deaktiviertBis === null),
-    );
+    // deaktivierter Termin zählt dabei nicht, auf keiner der beiden Seiten
+    // (Requirement „Konfliktprüfung paralleler Termine").
+    const kollidierende = istAktiv(neu, jetztSek)
+      ? pruefstand.filter(
+          (e) =>
+            e.weekday === slot.weekday &&
+            istAktiv(e, jetztSek) &&
+            ueberschneidenSich(slot.timeBeginMin, slot.timeEndMin, e.timeBeginMin, e.timeEndMin),
+        )
+      : [];
     if (kollidierende.length > 0) {
-      neu.akzeptierteKonflikte = kollidierende.map((e) => e.id);
+      const partnerIds = kollidierende.map((e) => e.id);
+      if (!entfernter) neu.akzeptierteKonflikte = partnerIds;
       const sessionIds = new Set(sessionEntscheidungen.map((e) => e.id));
       setSessionEntscheidungen((bisher) =>
         bisher.map((e) =>
@@ -379,18 +411,28 @@ export function PlanungScreen() {
         ),
       );
       const gespeicherteGegenparte = kollidierende.filter((e) => !sessionIds.has(e.id));
-      if (gespeicherteGegenparte.length > 0) {
+      // Ein wiederhergestellter Eintrag ist selbst gespeichert: auch seine
+      // Seite der Annahme wird erst beim Sichern geschrieben.
+      const ergaenzungen: [string, string[]][] = [
+        ...gespeicherteGegenparte.map((e): [string, string[]] => [e.id, [neu.id]]),
+        ...(entfernter ? [[entfernter.id, partnerIds] as [string, string[]]] : []),
+      ];
+      if (ergaenzungen.length > 0) {
         setGespeicherteAktualisierungen((bisher) => {
           const naechster = { ...bisher };
-          for (const e of gespeicherteGegenparte) {
-            naechster[e.id] = [...new Set([...(naechster[e.id] ?? []), neu.id])];
+          for (const [id, partner] of ergaenzungen) {
+            naechster[id] = [...new Set([...(naechster[id] ?? []), ...partner])];
           }
           return naechster;
         });
       }
     }
 
-    setSessionEntscheidungen((bisher) => [...bisher, neu]);
+    if (entfernter) {
+      setEntfernteIds((bisher) => new Set([...bisher].filter((id) => id !== entfernter.id)));
+    } else {
+      setSessionEntscheidungen((bisher) => [...bisher, neu]);
+    }
   }
 
   // Requirement „Anpinnen eines Termins": schaltet den Pin des gewählten
@@ -456,11 +498,10 @@ export function PlanungScreen() {
   }
 
   function planungsEingabe() {
-    const relevanteIds = new Set(gespeicherterPlanRelevant.map((e) => e.id));
     return {
       module: relevanteModule,
       zwischenstand,
-      umgebung: entries.filter((e) => !relevanteIds.has(e.id)),
+      umgebung,
       gruppenkennung: einrichtung.gruppenkennung ?? '',
       jetztSek,
     };
@@ -615,7 +656,7 @@ export function PlanungScreen() {
       eigeneGruppe: gruppenzugehoerig(gruppenkennung, termin.studentSet),
       konfliktstufe: pruefeKandidatGegenZwischenstand(
         termin,
-        zwischenstand.filter((e) => !terminEntsprichtEintrag(termin, e)),
+        pruefstand.filter((e) => !terminEntsprichtEintrag(termin, e)),
         jetztSek,
       ),
       hervorgehoben: hervorgehoben === kennung,
@@ -720,7 +761,7 @@ export function PlanungScreen() {
 
       <AusstehendLeiste
         ausstehend={ausstehend}
-        zwischenstand={zwischenstand}
+        zwischenstand={pruefstand}
         jetztSek={jetztSek}
         gruppenkennung={gruppenkennung}
         onSpringeZu={springeZu}
