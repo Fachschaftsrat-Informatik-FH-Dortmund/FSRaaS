@@ -45,6 +45,11 @@ jest.mock('../planungAktion', () => {
   };
 });
 
+let mockBerechtigt = true;
+jest.mock('@/auth/AuthProvider', () => ({
+  useAuth: () => ({ status: mockBerechtigt ? 'signed-in' : 'signed-out', istFb4Angehoerig: mockBerechtigt }),
+}));
+
 let mockEinrichtung: { endpunkte: string[]; gruppenkennung: string | null };
 let mockEntries: any[];
 const mockMehrereUebernehmen = jest.fn();
@@ -143,6 +148,10 @@ function offiziellerEintrag(over: Record<string, unknown>) {
     ...over,
   };
 }
+
+beforeEach(() => {
+  mockBerechtigt = true;
+});
 
 beforeEach(async () => {
   jest.clearAllMocks();
@@ -1338,5 +1347,55 @@ describe('Konfliktprüfung paralleler Termine', () => {
     dienstag();
 
     expect(zeile().queryByText(/Zeitkonflikt/)).toBeNull();
+  });
+});
+
+describe('Einrichtung des Stundenplans nur nach Anmeldung', () => {
+  const baum = () => (
+    <ThemeProvider>
+      <PlanungScreen />
+      <PlanungSpeichernZugang />
+    </ThemeProvider>
+  );
+
+  it('zeigt den Planungsmodus ohne Anmeldung nicht, auch mit zwischengespeicherten Terminen', () => {
+    mockBerechtigt = false;
+    render(baum());
+
+    expect(screen.getByText(/nur für FB4-Angehörige/)).toBeTruthy();
+    expect(screen.queryByText(/08:00–09:30/)).toBeNull();
+    expect(screen.queryByLabelText(/Planung sichern/)).toBeNull();
+    expect(screen.queryByLabelText('Auswahl verwerfen')).toBeNull();
+    expect(letztePreventRemove?.verhindern).toBe(false);
+  });
+
+  it('Sitzungsablauf während der Planung: ungesicherte Änderungen bleiben, mit Rückfrage beim Verlassen', () => {
+    const { rerender } = render(baum());
+    fireEvent.press(screen.getByLabelText('Dienstag'));
+    fireEvent.press(screen.getByLabelText(/10:00–11:30 Mathematik für Informatik 3 Ü/));
+
+    mockBerechtigt = false;
+    rerender(baum());
+
+    expect(screen.queryByText(/nur für FB4-Angehörige/)).toBeNull();
+    expect(screen.getByText(/10:00–11:30/)).toBeTruthy();
+    expect(letztePreventRemove?.verhindern).toBe(true);
+    act(() => letztePreventRemove!.callback({ data: { action: { type: 'GO_BACK' } } }));
+    expect(screen.getByText('Es gibt ungesicherte Änderungen. Was möchtest du tun?')).toBeTruthy();
+
+    fireEvent.press(screen.getByLabelText(/Planung sichern/));
+    expect(mockMehrereUebernehmen).toHaveBeenCalled();
+  });
+
+  it('Sitzungsablauf ohne ungesicherte Änderungen: die Sperre greift', () => {
+    // Die Vorlesung steht schon im Plan — nichts wird vorbelegt.
+    mockEntries = [offiziellerEintrag({})];
+    const { rerender } = render(baum());
+
+    mockBerechtigt = false;
+    rerender(baum());
+
+    expect(screen.getByText(/nur für FB4-Angehörige/)).toBeTruthy();
+    expect(screen.queryByLabelText(/Planung sichern/)).toBeNull();
   });
 });

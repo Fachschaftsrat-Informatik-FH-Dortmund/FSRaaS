@@ -48,8 +48,10 @@ Die Antwort ist ein JSON-**Objekt** (Map von Schlüssel auf Studiengangsdatensat
 
 **Status:** Seit spätestens 2026-11-27 ausgefallen, Zugang offen.
 
+**Bezug seit 2026-12-22 (ADR 0022).** Die oben beschriebene Schnittstelle gibt es nicht mehr. Der Nachfolger ist nur im Netz der Hochschule erreichbar; ihn ruft allein der Abrufdienst ab und liefert den Bestand an das eigene Backend (`PUT /annahme/…`, `api-contract.yaml`). Weder App noch Backend sprechen den FBWS selbst an.
+
 #### Scenario: Studiengangsliste erfolgreich geladen
-- **WHEN** die App den Endpunkt über HTTPS mit `Accept=application/json` abruft
+- **WHEN** der Abrufdienst den Endpunkt über HTTPS mit `Accept=application/json` abruft
 - **THEN** liefert das System eine ausgewertete Liste der Studiengänge mit Kurzname und Fachsemestern, Einträge mit `grades: null` verworfen
 
 #### Scenario: Prüfungsordnung ausgewertet
@@ -148,8 +150,10 @@ Die Werte sind identisch mit denen der regulären Veranstaltungen desselben Seme
 
 Quelle: `alte apps/fb4_app-main/fb4_app-main/lib/areas/schedule/repositories/schedule_repository.dart`, Modell `alte apps/fb4_app-main/fb4_app-main/lib/areas/schedule/models/schedule_item.dart`
 
+**Bezug seit 2026-12-22 (ADR 0022).** Die oben beschriebene Schnittstelle gibt es nicht mehr. Der Nachfolger ist nur im Netz der Hochschule erreichbar; ihn ruft allein der Abrufdienst ab und liefert den Bestand an das eigene Backend (`PUT /annahme/…`, `api-contract.yaml`). Weder App noch Backend sprechen den FBWS selbst an.
+
 #### Scenario: Termine für Studiengang/Semester geladen
-- **WHEN** die App `{sname}/{grade}/Events` mit `studentSet=*` abruft
+- **WHEN** der Abrufdienst `{sname}/{grade}/Events` mit `studentSet=*` abruft
 - **THEN** liefert das System alle 26 dokumentierten Felder je Termin, `timeBegin`/`timeEnd` mit führenden Nullen normalisiert
 
 #### Scenario: Wahlpflichtangebot über WFPB
@@ -157,11 +161,11 @@ Quelle: `alte apps/fb4_app-main/fb4_app-main/lib/areas/schedule/repositories/sch
 - **THEN** liefert das System die vollständige aktuelle Liste der Bachelor-Wahlpflichtmodule, ohne zusätzlichen Abruf über andere Fachsemester
 
 #### Scenario: Alle Fachsemester eines Endpunkts in einem Abruf
-- **WHEN** die App `{sname}/*/Events` für einen Bachelor-Endpunkt abruft
+- **WHEN** der Abrufdienst `{sname}/*/Events` für einen Bachelor-Endpunkt abruft
 - **THEN** liefert das System die Termine sämtlicher Fachsemester dieses Endpunkts, jeder Termin mit seinem eigenen `grade`-Wert
 
 #### Scenario: Endpunkt ohne Fachsemesterstaffelung
-- **WHEN** die App einen Endpunkt abruft, dessen INT-001-`grades` nur `*` enthält
+- **WHEN** der Abrufdienst einen Endpunkt abruft, dessen INT-001-`grades` nur `*` enthält
 - **THEN** tragen sämtliche gelieferten Termine `grade: 0`, und die App gliedert sie nicht nach Fachsemester
 
 ### Requirement: INT-003 — News-Feed
@@ -470,6 +474,8 @@ Die übrigen Felder (`name`, `roomId`, `weekday`, `timeBegin`/`timeEnd` im Forma
 **Befund 2026-11-27: nicht mehr öffentlich abrufbar.** `Room/*/AllEvents` antwortete mit **301** auf `/fbws/timetable/…`, dort mit **401**. Am 2026-12-03 abweichend beobachtet: `Room/`, `Room/{roomId}/Events` und `Room/*/AllEvents` (auch mit `From`/`To`) antworten mit **301** auf `https://www.fh-dortmund.de/`, dort **200** mit HTML. Der Statuscode allein zeigt den Ausfall damit nicht; ein Abruf muss eine Antwort, die keine JSON-Liste ist, als Fehler werten. Der Fachbereich hat den Dienst hinter einen Authentifizierungs-Proxy mit Anmeldung über das Entra ID der Hochschule gelegt. Ein Zugang über eine Entra-Anwendungsberechtigung ist bei der Hochschul-IT angefragt; die Antwort steht aus. Die Angabe „Authentifizierung: Keine" gilt nicht mehr.
 
 **Status:** Seit spätestens 2026-11-27 ausgefallen, Zugang offen. Davor bestätigt und produktiv erprobt, Verhalten am 2026-09-07 im Spike vermessen.
+
+**Bezug seit 2026-12-22 (ADR 0022).** Die oben beschriebene Schnittstelle gibt es nicht mehr. Der Nachfolger ist nur im Netz der Hochschule erreichbar; ihn ruft allein der Abrufdienst ab und liefert den Bestand an das eigene Backend (`PUT /annahme/…`, `api-contract.yaml`). Weder App noch Backend sprechen den FBWS selbst an.
 
 #### Scenario: Alle Raumtermine in einem Aufruf
 - **WHEN** der Platzhalter-Aufruf `Room/*/AllEvents` mit `From` und `To` genutzt wird
@@ -782,47 +788,6 @@ Quelle: `specs/decisions/0014-selbstbetriebene-fehlertelemetrie.md`
 - **WHEN** die GlitchTip-Instanz nicht erreichbar ist
 - **THEN** bleibt jede fachliche App-Funktion unbeeinträchtigt; nur die Fehlerübermittlung entfällt
 
-### Requirement: INT-019 — FBWS Gruppenkennung zur Matrikelnummer
-
-Das System muss zu einer eingegebenen Matrikelnummer die vom Fachbereich zugeteilte Gruppenkennung (`studentSet`) abrufen können, damit die Nutzerin ihre Kennung nicht kennen oder von Hand eintippen muss. Herkunft: Recherche: ws.inf.fh-dortmund.de, 2026-09-04.
-
-**Aufruf**
-```
-GET https://ws.inf.fh-dortmund.de/timetable/current/rest/Student/{matrikelnummer}/Set?Accept=application/json
-```
-`{matrikelnummer}` ist die Matrikelnummer der Nutzerin. **Der Kopf `Accept: application/json` oder der gleichnamige Abfrageparameter ist zwingend** — ohne ihn antwortet der Dienst mit `501 Not Implemented`. Beide Pfadpräfixe (`/fbws/` und `/timetable/`) liefern dasselbe Ergebnis; für die Neuentwicklung gilt wie bei INT-001/INT-002 einheitlich `/timetable/`.
-
-**Antwortstruktur**
-Der Endpunkt kennt **drei** Antwortgestalten, alle mit Status 200:
-
-| Fall | Antwort | Auswertung |
-|---|---|---|
-| Kennung hinterlegt | Objekt mit `fhDoStudentSet` als **Zeichenkette**, z. B. `{"fhDoStudentSet":"O7"}` | Kennung übernehmen (nach Bestätigung) |
-| Keine Kennung hinterlegt | Objekt mit `fhDoStudentSet` als **`false`**, also `{"fhDoStudentSet":false}` | Wie „nicht gefunden" behandeln |
-| Kein Datensatz | leere **Liste** `[]` | Wie „nicht gefunden" behandeln |
-
-Alle drei liefern Status 200; der Unterschied steckt allein in der Gestalt. Ein Client muss daher **auf eine nicht-leere Zeichenkette prüfen**, nicht auf Vorhandensein des Feldes und nicht auf Wahrheitswert — `false` und `undefined` sind beide falsy, aber nur ein String ist eine Kennung. Stillschweigendes Durchreichen eines leeren Werts ist unzulässig (Capability `security-and-privacy`).
-
-**Authentifizierung:** Keine. **Eigentümer/Betreiber:** Fachbereich Informatik, FH Dortmund (dieselbe FBWS-Infrastruktur wie INT-001/INT-002/INT-009). **Verfügbarkeit:** Nicht dokumentiert, kein bekanntes SLA.
-
-**Cache-Regel (Vorschlag):** Nicht zwischenspeichern. Der Abruf erfolgt einmalig bei der Einrichtung; das Ergebnis wird als Gruppenkennung gespeichert, nicht die Antwort selbst.
-
-**Risiko und Datenschutz.** Der Endpunkt ist unauthentifiziert und beantwortet **jede** übergebene Matrikelnummer. Daraus folgen zwei Dinge: (1) **Der Endpunkt taugt nicht zur Prüfung der Matrikelnummer.** Mehrere offensichtlich ungültige Nummern lieferten am 2026-09-04 plausibel aussehende Kennungen (`0000000` → `B3`, `9999999` → `A9`), während zwei benachbarte, plausibel gebildete Nummern `false` ergaben. Eine erfolgreiche Antwort belegt also **nicht**, dass die eingegebene Nummer die eigene ist — die App legt die ermittelte Kennung deshalb der Nutzerin zur Bestätigung vor. (2) **Personenbeziehbare Zuordnung ohne Zugangsschutz.** Wer eine Matrikelnummer kennt, erfährt die zugehörige Gruppe — eine Eigenschaft des Hochschulsystems, nicht dieser App. Für die App gilt: Die Matrikelnummer wird ausschließlich für den Abruf der **eigenen** Kennung verwendet, verlässt das Gerät nur an diesen Endpunkt und niemals an das eigene Backend; es findet kein Durchprobieren und keine Abfrage fremder Nummern statt.
-
-**Ersatzoption:** Manuelle Eingabe der Gruppenkennung — bleibt ohnehin als gleichwertiger Weg bestehen, da nicht jede Person ihre Matrikelnummer eingeben möchte.
-
-**Status:** Bestätigt, live erprobt am 2026-09-04.
-
-Quelle: Hinweis des Nutzers (studierende Person) mit Beispielaufruf, 2026-09-04; live nachgeprüft am selben Tag gegen beide Pfadpräfixe sowie gegen eine unbekannte und eine ungültige Nummer.
-
-#### Scenario: Antwort ohne hinterlegte Kennung
-- **WHEN** der Endpunkt `{"fhDoStudentSet":false}` oder eine leere Liste liefert
-- **THEN** behandelt das System dies als „nicht gefunden", nicht als Fehler
-
-#### Scenario: Kennung zur Bestätigung vorgelegt
-- **WHEN** der Endpunkt eine nicht-leere Zeichenkette als Kennung liefert
-- **THEN** legt die App sie der Nutzerin zur Bestätigung vor, statt sie stillschweigend zu übernehmen
-
 ### Requirement: INT-020 — Mensa-API des FSR (mensa.fb4.it)
 
 **Status: bestätigt, live erprobt.** Das System muss Speisepläne, Öffnungszeiten, Schließtage, Mensa-Stammdaten und das Verzeichnis der Kennzeichnungen über die vom FSR betriebene Mensa-API laden. Ersetzt INT-015. Herkunft: Recherche: `mensa.fb4.it` (OpenAPI 3.1 unter `/openapi.json`, Fassung 0.2.0; live abgefragt, Feldstruktur und Öffnungsangaben verifiziert, Legende nach ihrer Erweiterung um `labelEn`/`noteEn` am 2026-09-24 erneut geprüft), 2026-09-22.
@@ -904,6 +869,14 @@ Quelle: `https://mensa.fb4.it/openapi.json` (Fassung 0.2.0), Repository `Fachsch
 - **THEN** wertet das System den gemeldeten Stand aus und nicht den Zustand allein
 
 ## Entfallene Anforderungen (historisch)
+
+### Ehemals INT-019 — FBWS Gruppenkennung zur Matrikelnummer
+
+Status: entfallen (entschieden 2026-12-22, ADR 0022).
+
+**Grund.** Der Aufruf ist von außerhalb der Hochschule nicht mehr möglich; über das eigene Backend würden Matrikelnummern verarbeitet.
+
+**Ersetzt durch:** Eingabe der Gruppenkennung von Hand (Capability `schedule`).
 
 ### Ehemals INT-013 — Prüfungsplan (Intranet-Excel)
 

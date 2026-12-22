@@ -42,7 +42,7 @@ Das System muss die zur Auswahl gestellten Endpunkte in benannte Gruppen glieder
 
 #### Scenario: Prüfungsordnung fehlt im Feld po
 - **WHEN** ein Endpunkt kein auswertbares `po`-Feld trägt, seine Prüfungsordnung aber im Klarnamen steht
-- **THEN** leitet das System die Prüfungsordnung aus dem Klarnamen ab, sodass die Gruppierung auch über die Rückfallliste des eigenen Backends trägt, die kein `po` liefert
+- **THEN** leitet das System die Prüfungsordnung aus dem Klarnamen ab, sodass die Gruppierung auch ohne dieses Feld trägt
 
 ### Requirement: Auffangkorb für nicht zuzuordnende Endpunkte
 
@@ -102,11 +102,11 @@ Das System muss den Bedienweg zum nächsten Schritt der Einrichtung, der Modulau
 
 ### Requirement: Terminabruf nach Auswahl
 
-Wenn mindestens ein Endpunkt gewählt ist, muss das System für jeden gewählten Endpunkt die zugehörigen Termine über INT-002 (Capability `integrations`) mit `grade=*` abrufen und den Wochentagen zuordnen. Das Fachsemester eines Termins muss dabei aus dem Termin selbst entnommen werden, nicht aus einer vorherigen Auswahl. Herkunft: Alt: lib/areas/schedule/repositories/schedule_repository.dart, auf Endpunkte und `grade=*` umgestellt 2026-09-08; vormals SCHED-F-030. Die Live-Abfrage vom 2026-09-08 belegt, dass `grade=*` auch für Bachelor-Endpunkte trägt: `INPBPI/2` liefert 77 Termine, `INPBPI/*` liefert 126 mit den Fachsemestern 2, 4 und 6.
+Wenn mindestens ein Endpunkt gewählt ist, muss das System für jeden gewählten Endpunkt die zugehörigen Termine aller Fachsemester (INT-002, Capability `integrations`) über das eigene Backend abrufen und den Wochentagen zuordnen. Das Fachsemester eines Termins muss dabei aus dem Termin selbst entnommen werden, nicht aus einer vorherigen Auswahl. Herkunft: Alt: lib/areas/schedule/repositories/schedule_repository.dart, auf Endpunkte und `grade=*` umgestellt 2026-09-08; vormals SCHED-F-030; Bezug über das eigene Backend seit Change `fbws-datenannahme`, 2026-12-22 (ADR 0022). Die Live-Abfrage vom 2026-09-08 belegt, dass `grade=*` auch für Bachelor-Endpunkte trägt: `INPBPI/2` liefert 77 Termine, `INPBPI/*` liefert 126 mit den Fachsemestern 2, 4 und 6.
 
 #### Scenario: Termine nach Auswahl
 - **WHEN** mindestens ein Endpunkt gewählt ist
-- **THEN** ruft das System je Endpunkt die Termine über INT-002 mit `grade=*` ab und ordnet sie den Wochentagen zu
+- **THEN** ruft das System je Endpunkt die Termine aller Fachsemester beim eigenen Backend ab und ordnet sie den Wochentagen zu
 
 #### Scenario: Mehrere Endpunkte gewählt
 - **WHEN** drei Endpunkte gewählt sind
@@ -270,11 +270,15 @@ Das System muss im Termindetail zwischen dem Entfernen eines offiziellen Termins
 
 ### Requirement: Zweckbestimmung eigener Termine
 
-Eigene Termine dienen der Abbildung wiederkehrender Lehrveranstaltungen, die der FBWS nicht führt — etwa einer von einer lehrenden Person nebenher angebotenen Arbeitsgruppe oder eines Angebots, dessen Endpunkt keine verwertbaren Daten liefert. Das System darf sich nicht als allgemeiner Terminkalender darstellen und muss den Bedienweg zum Anlegen eigener Termine im Planungsmodus führen, nicht in der Wochenansicht. Herkunft: NEU, entschieden 2026-09-08. Die Zweckbestimmung fehlte bislang in der Capability, weshalb die Anforderungen zu eigenen Terminen offenließen, ob private Termine dazugehören. Sie tun es nicht.
+Eigene Termine dienen der Abbildung wiederkehrender Lehrveranstaltungen, die der FBWS nicht führt — etwa einer von einer lehrenden Person nebenher angebotenen Arbeitsgruppe oder eines Angebots, dessen Endpunkt keine verwertbaren Daten liefert. Das System darf sich nicht als allgemeiner Terminkalender darstellen und muss den Bedienweg zum Anlegen eigener Termine im Planungsmodus führen, nicht in der Wochenansicht. Ohne Anmeldung ist der Planungsmodus nicht erreichbar; dann muss es denselben Bedienweg auf der gesperrten Einrichtung anbieten. Herkunft: NEU, entschieden 2026-09-08; Weg ohne Anmeldung ergänzt im Change `fbws-datenannahme`, 2026-12-22. Die Zweckbestimmung fehlte bislang in der Capability, weshalb die Anforderungen zu eigenen Terminen offenließen, ob private Termine dazugehören. Sie tun es nicht.
 
 #### Scenario: Bedienweg zum Anlegen
 - **WHEN** die Nutzerin einen eigenen Termin anlegen will
 - **THEN** bietet das System den Bedienweg dazu im Planungsmodus an
+
+#### Scenario: Anlegen ohne Anmeldung
+- **WHEN** eine Person ohne Anmeldung die Einrichtung öffnet
+- **THEN** bietet das System dort neben der Anmeldung das Anlegen eines eigenen Termins an
 
 ### Requirement: Erfassung von Uhrzeit und Datum über systemeigene Auswahl
 
@@ -370,7 +374,7 @@ Das System muss den dargestellten Stundenplan als iCal-Datei (.ics) exportierbar
 
 ### Requirement: Hinweis bei Semesterwechsel
 
-Wenn sich die über INT-001 gelieferte Endpunktliste gegenüber dem zuletzt gesehenen Stand ändert, muss das System die Nutzerin darauf hinweisen und ihr die Anpassung von Endpunktauswahl und Gruppenkennung anbieten. Der Hinweis darf keine Auswahl und keinen Planeintrag von sich aus verändern. Liegt noch kein gesehener Stand vor und besteht eine Einrichtung mit Endpunkten, muss das System die erste erfolgreich von INT-001 geladene, nicht leere Endpunktliste als Stand merken. Die Rückfallliste gilt dafür nicht und wird auch nicht mit dem gemerkten Stand verglichen. Herkunft: Recherche: WhatsApp-Chat praktische-informatik-ws-23-24, 2026-08-25, auf Endpunkte umgestellt 2026-09-08; vormals SCHED-F-180. Der bisherige Anker — die Fachsemesterliste des gewählten Studiengangs — entfällt mit der Endpunktauswahl. Die Endpunktliste ist der bessere Anker: Zum Semesterbeginn wechseln die Blockwochen-Endpunkte sichtbar, und der bislang gar nicht abgedeckte Fall „ein gewählter Endpunkt existiert nicht mehr" wird mit erfasst.
+Wenn sich die über INT-001 gelieferte Endpunktliste gegenüber dem zuletzt gesehenen Stand ändert, muss das System die Nutzerin darauf hinweisen und ihr die Anpassung von Endpunktauswahl und Gruppenkennung anbieten. Der Hinweis darf keine Auswahl und keinen Planeintrag von sich aus verändern. Liegt noch kein gesehener Stand vor und besteht eine Einrichtung mit Endpunkten, muss das System die erste erfolgreich von INT-001 geladene, nicht leere Endpunktliste als Stand merken. Ohne Anmeldung findet kein Abgleich statt. Herkunft: Recherche: WhatsApp-Chat praktische-informatik-ws-23-24, 2026-08-25, auf Endpunkte umgestellt 2026-09-08; vormals SCHED-F-180. Der bisherige Anker — die Fachsemesterliste des gewählten Studiengangs — entfällt mit der Endpunktauswahl. Die Endpunktliste ist der bessere Anker: Zum Semesterbeginn wechseln die Blockwochen-Endpunkte sichtbar, und der bislang gar nicht abgedeckte Fall „ein gewählter Endpunkt existiert nicht mehr" wird mit erfasst.
 
 #### Scenario: Semesterbeginn erkannt
 - **WHEN** INT-001 Endpunkte liefert, die im zuletzt gesehenen Stand fehlten — etwa die Blockwochen des neuen Semesters
@@ -385,7 +389,11 @@ Wenn sich die über INT-001 gelieferte Endpunktliste gegenüber dem zuletzt gese
 - **THEN** merkt das System sie ohne Hinweis als gesehenen Stand
 
 #### Scenario: INT-001 nicht erreichbar
-- **WHEN** nur die Rückfallliste vorliegt und sie vom gemerkten Stand abweicht
+- **WHEN** die Endpunktliste nicht aufgefrischt werden kann
+- **THEN** zeigt das System keinen Hinweis und behält den gemerkten Stand
+
+#### Scenario: Abgleich ohne Anmeldung
+- **WHEN** der Stundenplan ohne Anmeldung geöffnet wird
 - **THEN** zeigt das System keinen Hinweis und behält den gemerkten Stand
 
 ### Requirement: Auswahl aus dem offiziellen Prüfungsplan
@@ -639,26 +647,6 @@ Das System muss die Termine eines Wochentags aufsteigend nach Beginnzeit sortier
 #### Scenario: Mehrere Termine an einem Tag
 - **WHEN** ein Wochentag mehrere Termine führt
 - **THEN** stellt das System sie aufsteigend nach Beginnzeit sortiert dar
-
-### Requirement: Rückfallliste bei Studiengangsabruf
-
-Falls die Studiengangsliste aus INT-001 nicht abrufbar ist, muss das System die vom Backend vorgehaltene Rückfallliste verwenden. Liegt noch eine zuvor aus INT-001 geladene Liste vor, geht diese der Rückfallliste vor; das System zeigt sie mit einem Hinweis, dass die Quelle nicht erreichbar ist, und mit ihrem Alter. Liegt keine solche Liste vor und ist die Rückfallliste leer oder ebenfalls nicht abrufbar, muss das System den Fehler- oder Offline-Zustand mit Wiederholen-Aktion zeigen und darf keinen Leerzustand zeigen. Herkunft: Recherche: alte apps/android-fb4, retrofit/TimeTableFallbackApi.java, 2026-08-25 (vormals SCHED-F-254).
-
-#### Scenario: INT-001 nicht erreichbar
-- **WHEN** INT-001 nicht erreichbar ist
-- **THEN** verwendet das System die vom eigenen Backend vorgehaltene Rückfallliste
-
-#### Scenario: Rückfallliste leer
-- **WHEN** INT-001 nicht erreichbar ist, keine zuvor geladene Liste vorliegt und die Rückfallliste leer ist
-- **THEN** zeigt die Einrichtung den Zustand „Quelle nicht erreichbar" mit Wiederholen-Aktion und keinen Leerzustand
-
-#### Scenario: Rückfallliste ebenfalls nicht abrufbar
-- **WHEN** INT-001 und die Rückfallliste beide nicht abrufbar sind und keine zuvor geladene Liste vorliegt
-- **THEN** zeigt die Einrichtung den Zustand „Quelle nicht erreichbar" mit Wiederholen-Aktion
-
-#### Scenario: Zuvor geladene Liste vorhanden
-- **WHEN** INT-001 nicht erreichbar ist und eine zuvor aus INT-001 geladene Liste vorliegt
-- **THEN** zeigt die Einrichtung diese Liste mit dem Hinweis auf die nicht erreichbare Quelle und auf das Alter der Liste
 
 ### Requirement: Einsicht in Termine anderer Gruppen
 
@@ -1469,7 +1457,7 @@ Das System muss den Bedienweg „Auswahl zurücksetzen" der Modulauswahl mit ein
 
 ### Requirement: Eigener Schritt für die Gruppenkennung nach der Modulauswahl
 
-Das System muss die Festlegung der Gruppenkennung als eigenen Schritt zwischen der Modulauswahl und dem Planungsmodus führen. Dieser Schritt trägt beide Wege — die Ermittlung über die Matrikelnummer und die Eingabe von Hand —; die Einrichtung selbst verlangt danach allein die Wahl der Endpunkte. Herkunft: Recherche: Gerätetest (Issue #68), 2026-09-09, Ausgestaltung entschieden 2026-09-11. Erst nach der Modulauswahl steht ein von der Nutzerin selbst gewählter Terminbestand fest, gegen den die Rückmeldung während der Eingabe zählen kann (Requirement „Rückmeldung während der Eingabe der Gruppenkennung").
+Das System muss die Festlegung der Gruppenkennung als eigenen Schritt zwischen der Modulauswahl und dem Planungsmodus führen. Die Kennung wird dort von Hand eingegeben; die Einrichtung selbst verlangt danach allein die Wahl der Endpunkte. Herkunft: Recherche: Gerätetest (Issue #68), 2026-09-09, Ausgestaltung entschieden 2026-09-11. Erst nach der Modulauswahl steht ein von der Nutzerin selbst gewählter Terminbestand fest, gegen den die Rückmeldung während der Eingabe zählen kann (Requirement „Rückmeldung während der Eingabe der Gruppenkennung").
 
 #### Scenario: Nach der Modulauswahl
 - **WHEN** die Nutzerin die Modulauswahl abschließt
@@ -1566,54 +1554,6 @@ Das System muss der Nutzerin ermöglichen, aus den Kandidaten der Planungsauswah
 #### Scenario: Keine konfliktfreie Konstellation
 - **WHEN** keine Anordnung ohne Konflikt gefunden wird
 - **THEN** zeigt das System die beste gefundene mit markiertem Konflikt, benennt die beteiligten Veranstaltungen und weist auf die „Pflicht"-Markierung hin
-
-### Requirement: Ermittlung der Gruppenkennung über Matrikelnummer
-
-Das System muss der Nutzerin anbieten, die Gruppenkennung anhand ihrer Matrikelnummer über INT-019 (Capability `integrations`) zu ermitteln, statt sie von Hand einzugeben. Herkunft: Recherche: Rücksprache Studierender mit Beispielaufruf, 2026-09-04 (vormals SCHED-F-690).
-
-#### Scenario: Ermittlung über Matrikelnummer
-- **WHEN** die Nutzerin ihre Matrikelnummer eingibt
-- **THEN** ermittelt das System die Gruppenkennung über INT-019
-
-### Requirement: Bestätigung der ermittelten Gruppenkennung
-
-Wenn eine Gruppenkennung ermittelt wurde, muss das System sie der Nutzerin zur Bestätigung anzeigen, bevor sie übernommen wird. Herkunft: Recherche: FBWS live abgefragt, 2026-09-04 (vormals SCHED-F-700). INT-019 beantwortet auch offensichtlich ungültige Nummern mit einer plausibel aussehenden Kennung und meldet eine unbekannte Nummer nicht als Fehler, sondern mit Status 200 in einer von zwei stillen Gestalten (`{"fhDoStudentSet":false}` oder `[]`); die Auswertung prüft auf eine nicht-leere Zeichenkette, nicht auf bloßes Vorhandensein des Feldes.
-
-#### Scenario: Ermittelte Kennung bestätigen
-- **WHEN** INT-019 eine Kennung liefert
-- **THEN** zeigt das System sie zur Bestätigung an, bevor sie übernommen wird
-
-#### Scenario: Unbekannte Matrikelnummer
-- **WHEN** INT-019 mit `{"fhDoStudentSet":false}` oder `[]` antwortet
-- **THEN** behandelt das System beide Fälle gleich als „keine Gruppe hinterlegt" und übernimmt keine Kennung
-
-### Requirement: Keine Speicherung der Matrikelnummer
-
-Das System darf die Matrikelnummer nicht dauerhaft speichern. Es verwendet sie ausschließlich für den Abruf nach INT-019 (Capability `integrations`) und überträgt sie an kein anderes Ziel. Gespeichert wird allein die daraus ermittelte und von der Nutzerin bestätigte Gruppenkennung. Herkunft: NEU, entschieden 2026-09-06; vormals SCHED-F-710. Die Matrikelnummer ist personenbeziehbar und wird nach der Ermittlung nicht mehr gebraucht; die Gruppenkennung bleibt auch ohne sie jederzeit von Hand festlegbar.
-
-#### Scenario: Matrikelnummer im Netzwerkmitschnitt
-- **WHEN** ein Netzwerkmitschnitt während der Nutzung erstellt wird
-- **THEN** erscheint die Matrikelnummer in keinem Aufruf außer gegen INT-019
-
-#### Scenario: Nach Abschluss der Einrichtung
-- **WHEN** die Nutzerin die ermittelte Gruppenkennung bestätigt hat und die App neu startet
-- **THEN** ist die Gruppenkennung vorhanden und die Matrikelnummer nirgends gespeichert
-
-### Requirement: Gruppenkennung ohne Matrikelnummer
-
-Das System muss die Gruppenkennung auch ohne Angabe einer Matrikelnummer festlegbar machen; die manuelle Angabe erfolgt über ein einzelnes Textfeld und verlangt Buchstabe und Zahl. Beide Wege stehen auf dem eigenen Schritt zur Gruppenkennung nach der Modulauswahl. Die Ermittlung über die Matrikelnummer (INT-019) bleibt der voreingestellte Weg, weil sie die vollständige Kennung samt Zahl liefert, ohne dass die Nutzerin sie kennen muss; ihr Vorrang muss sich aus Anordnung und Betonung ergeben, ein Umschalter zwischen beiden Wegen ist nicht erforderlich. Herkunft: Recherche: Rücksprache Studierender, 2026-09-04, Zahlenpflicht ergänzt 2026-09-06, Eingabeform auf ein Textfeld umgestellt 2026-09-08, auf den eigenen Schritt nach der Modulauswahl verlegt 2026-09-11 nach dem Gerätetest vom 2026-09-09 (Issue #68). Die bisherige Umsetzung bot ein Antippgitter aus allen 26 Buchstaben nebst getrenntem Zahlenfeld und brauchte dafür einen Umschalter; eine Kennung wie `C8` steht auf jedem Aushang als zwei Zeichen und wird mit der gewöhnlichen Tastatur schneller eingegeben.
-
-#### Scenario: Einrichtung ohne Matrikelnummer
-- **WHEN** die Nutzerin keine Matrikelnummer angibt
-- **THEN** lässt sich der Schritt dennoch durch Eingabe der vollständigen Kennung in das Textfeld abschließen
-
-#### Scenario: Voreingestellter Weg
-- **WHEN** die Nutzerin den Schritt zur Gruppenkennung öffnet
-- **THEN** steht die Ermittlung über die Matrikelnummer an erster Stelle und die manuelle Eingabe unmittelbar darunter erreichbar
-
-#### Scenario: Kleinschreibung eingegeben
-- **WHEN** die Nutzerin `c8` in das Textfeld eingibt
-- **THEN** übernimmt das System die Eingabe als `C8`, ohne sie zurückzuweisen
 
 ### Requirement: Gruppenkennung verpflichtend vor dem Planungsmodus
 
@@ -1947,6 +1887,50 @@ Das System muss die Auswahl aus dem offiziellen Prüfungsplan und den Abgleich m
 - **WHEN** der Stundenplan ohne Anmeldung geöffnet wird
 - **THEN** fragt das System den Änderungszeitpunkt des Prüfungsplans nicht ab und zeigt deshalb keinen Fehler
 
+### Requirement: Einrichtung des Stundenplans nur nach Anmeldung
+
+Das System muss Endpunktauswahl, Modulauswahl und Planungsmodus nur berechtigten Personen zeigen und sonst den Grund samt Anmeldeweg nennen. Der persönliche Stundenplan, eigene Termine, der Export und die Eingabe der Gruppenkennung müssen ohne Anmeldung nutzbar bleiben, ebenso bereits geladene Termine. Herkunft: NEU, Change `fbws-datenannahme`, 2026-12-22 (ADR 0022).
+
+#### Scenario: Einrichtung ohne Anmeldung
+- **WHEN** eine Person ohne Anmeldung die Einrichtung öffnet
+- **THEN** nennt das System den Grund und bietet die Anmeldung an, ohne Daten abzurufen
+
+#### Scenario: Stundenplan nach dem Abmelden
+- **WHEN** sich eine Person mit eingerichtetem Stundenplan abmeldet
+- **THEN** bleiben Termine, eigene Termine und Export vollständig nutzbar
+
+#### Scenario: Ohne eingerichteten Plan
+- **WHEN** eine Person ohne Anmeldung und ohne Plan den Stundenplan öffnet
+- **THEN** kann sie eigene Termine anlegen und erreicht die Einrichtung mit dem Anmeldeweg
+
+### Requirement: Letzter Stand des Lehrangebots bei Ausfall
+
+Falls das Backend Endpunkte oder Termine nicht auffrischen kann, muss das System den zuletzt geladenen Stand weiterverwenden und in der Einrichtung dessen Zeitpunkt nennen. Dasselbe gilt, wenn das Backend selbst nur einen älteren Stand ausliefert. Herkunft: NEU, Change `fbws-datenannahme`, 2026-12-22 (ADR 0022). Ersetzt das Requirement „Rückfallliste bei Studiengangsabruf" (vormals SCHED-F-254).
+
+#### Scenario: Backend nicht erreichbar
+- **WHEN** das Backend nicht erreichbar ist und eine früher geladene Endpunktliste vorliegt
+- **THEN** zeigt die Einrichtung diese Liste mit Hinweis und Zeitpunkt
+
+#### Scenario: Backend liefert einen älteren Stand
+- **WHEN** das Backend meldet, dass die Quelle zuletzt nicht erreichbar war
+- **THEN** zeigt die Einrichtung die Liste mit dem Zeitpunkt dieses Stands
+
+#### Scenario: Kein Stand vorhanden
+- **WHEN** weder das Backend noch das Gerät einen Stand hat
+- **THEN** zeigt die Einrichtung den Zustand „Quelle nicht erreichbar" mit Wiederholen-Aktion und keinen Leerzustand
+
+### Requirement: Eingabe der Gruppenkennung von Hand
+
+Das System muss die Gruppenkennung über ein einzelnes Textfeld festlegbar machen, das Buchstabe und Zahl verlangt. Eine Matrikelnummer darf es dafür nicht erfragen. Herkunft: Recherche: Rücksprache Studierender, 2026-09-04, Zahlenpflicht ergänzt 2026-09-06, Eingabeform auf ein Textfeld umgestellt 2026-09-08; alleiniger Weg seit Change `fbws-datenannahme`, 2026-12-22. Ersetzt das Requirement „Gruppenkennung ohne Matrikelnummer".
+
+#### Scenario: Kennung eingeben
+- **WHEN** die Nutzerin den Schritt zur Gruppenkennung öffnet
+- **THEN** kann sie ihn durch Eingabe der vollständigen Kennung abschließen, ohne nach einer Matrikelnummer gefragt zu werden
+
+#### Scenario: Kleinschreibung eingegeben
+- **WHEN** die Nutzerin `c8` in das Textfeld eingibt
+- **THEN** übernimmt das System die Eingabe als `C8`, ohne sie zurückzuweisen
+
 ## Entfallene Anforderungen (historisch)
 
 ### Ehemals SCHED-F-190: Eigenen Termin als Prüfung kennzeichnen
@@ -2049,7 +2033,7 @@ Status: entfallen (Entscheidung 2026-09-11, nach dem Gerätetest vom 2026-09-09,
 - Deaktivieren eines Termins — dauerhaft oder nur für das nächste Vorkommen —, um sich mehrere zeitgleiche Angebote bewusst offenzuhalten, ohne den geparkten Termin wahrzunehmen.
 - Lokale Filterung nach Gruppenkennung (`studentSet`-Abgleich, siehe „Beispieltabelle Gruppenzuordnung").
 - Anlegen, Bearbeiten und Löschen eigener, nicht-offizieller Einträge — wahlweise wöchentlich wiederkehrend oder einmalig an einem Datum —.
-- Ermittlung der Gruppenkennung aus der Matrikelnummer (INT-019) als Alternative zur manuellen Eingabe.
+- Eingabe der Gruppenkennung von Hand.
 - Lokale Persistenz des Stundenplans über App-Neustarts hinweg (siehe Capability `data-and-storage`, DATA-F-010).
 - Auswahl relevanter Prüfungstermine aus dem vom Backend aus dem Raumplan (INT-009) abgeleiteten Prüfungsbestand und deren Anzeige im Stundenplan, gesondert gekennzeichnet.
 - Benachrichtigung bei Änderungen an ausgewählten Prüfungsterminen.
@@ -2094,7 +2078,6 @@ Status: entfallen (Entscheidung 2026-09-11, nach dem Gerätetest vom 2026-09-09,
 - Als Studierende möchte ich beim Zusammenstellen meines Plans einzelne Veranstaltungsarten weglassen können, weil ich zum Beispiel das Praktikum einer Veranstaltung nicht belege.
 - Als Wiederholerin möchte ich eine Veranstaltung aus einem anderen Fachsemester in meinen Plan aufnehmen und dabei auf Kollisionen geprüft werden, wie bei einem Wahlpflichtmodul auch.
 - Als Studierende möchte ich meinen Plan auch für kommende Wochen ansehen, damit ich erkenne, wann eine Veranstaltung endet oder wann vorlesungsfreie Zeit beginnt.
-- Als Studierende möchte ich meine Gruppenkennung nicht kennen oder nachschlagen müssen, sondern sie über meine Matrikelnummer ermitteln lassen.
 - Als Studierende möchte ich eine Gruppenkennung auch dann angeben können, wenn ich nur den Buchstaben kenne, weil die Zahl im Alltag keine Rolle spielt.
 - Als Studierende möchte ich sowohl eine wöchentliche Lerngruppe als auch einen einmaligen Termin eintragen können, ohne dass die App beides gleich behandelt.
 
@@ -2130,7 +2113,7 @@ Status: entfallen (Entscheidung 2026-09-11, nach dem Gerätetest vom 2026-09-09,
 
 **Farbwahl.** Die Capability `ux-and-theming` setzt in UX-F-040 (Textfarbe aus der Hintergrundfarbe ableiten), UX-N-010 (Mindestkontrast) und UX-F-090 (sichtbarer Bedienweg für Gestenaktionen) durchgehend voraus, dass Termine eine wählbare Farbe haben — eine Anforderung dafür fehlte bis zum 2026-08-25 jedoch in dieser Spec. Die Anforderung zur Farbwahl schließt die Lücke.
 
-**Rückfallliste.** Die Android-Alt-App hält eine vom eigenen Backend ausgelieferte Studiengangsliste vor, falls das Hochschulsystem nicht erreichbar ist (`retrofit/TimeTableFallbackApi.java`). Da die Studiengangsauswahl der Einstieg in den gesamten Stundenplan ist, macht ein Ausfall an dieser Stelle sonst das Anlegen unmöglich — auch für Nutzerinnen, die ihren Plan längst haben, aber ihn ändern wollen. Entspricht API-F-240.
+**Rückfallliste (entfallen 2026-12-22).** Die Android-Alt-App hielt eine vom eigenen Backend ausgelieferte Studiengangsliste vor, falls das Hochschulsystem nicht erreichbar ist (`retrofit/TimeTableFallbackApi.java`). Seit ADR 0022 kommt das Lehrangebot selbst aus dem eigenen Backend, das bei einem Ausfall der Quelle den letzten gelieferten Stand weiter ausliefert; eine zweite Liste ist damit überflüssig.
 
 **Fünf-Tage-Ansicht** vs. Capability `architecture` Abschnitt 3 — die fünf-Tage-Ansicht bleibt für den Stundenplan selbst bestehen, unabhängig von der übergeordneten Navigationsstruktur (SHELL).
 
@@ -2169,9 +2152,9 @@ Die Spalte „zugehörig" beantwortet die Frage, ob ein Termin als zur eigenen G
 
 **Befund zu den real vorkommenden `studentSet`-Formen (FBWS live abgefragt, 2026-09-04).** Der Bestand von `INPBPI/2` führt 21 verschiedene Werte: `A-P`, `M-N`, `I-J`, `K-L`, `O-P`, `E-F`, `C-D`, `A-B`, `G-H`, `G-I`, `K-M`, `N-P`, `C5-E`, `M5-P`, `J-M4`, `H5-J`, `F-H4`, `A`, `B`, `C`, `D`. Daraus folgen drei Dinge, die die bisherige Beispieltabelle nicht abbildete: Bereiche ohne Zahlen an **beiden** Grenzen sind der Normalfall, Einzelwerte bestehen aus einem Buchstaben **ohne** Zahl, und gemischte Grenzen (`C5-E`, `J-M4`) kommen vor. Die Wildcard `*` trat im gesamten geprüften Bestand **nicht** auf. Die Anforderung bleibt dennoch bestehen (bestätigt 2026-09-06), aber nicht mit der zuvor hier stehenden Begründung, die Capability `integrations` führe den Abrufparameter `studentSet=*`: Das ist ein Anfrageparameter und sagt nichts darüber, welche Feldwerte in einer Antwort vorkommen können. Tragend ist eine andere Begründung — `*` bedeutet unstrittig „gilt für alle Gruppen", und die Android-Alt-App kehrt genau diese Bedeutung um (N-007). Drei Zeilen Logik, die einen Bedeutungsfehler ausschließen, brauchen keinen Vorkommensnachweis. Die Zuordnungslogik trägt alle beobachteten Formen unverändert; ergänzt wurden nur die Prüffälle.
 
-**Geklärt am 2026-09-04:** Die Frage, was eine Studierende als Gruppenkennung eintragen soll, ist beantwortet. Der Fachbereich hält die Zuteilung selbst vor und gibt sie zu einer Matrikelnummer heraus (INT-019).
+**Geklärt am 2026-09-04, der Bezugsweg ist seit 2026-12-22 entfallen (ADR 0022):** Die Frage, was eine Studierende als Gruppenkennung eintragen soll, ist beantwortet. Der Fachbereich hält die Zuteilung selbst vor und gibt sie zu einer Matrikelnummer heraus (INT-019).
 
-**Berichtigt am 2026-09-06: die Zahl ist wieder verpflichtend.** Die Fassung vom 2026-09-04 schloss aus der Auskunft einer studierenden Person, „der Buchstabe ist die maßgebliche Angabe; die Zahl wird so gut wie nie gebraucht", und erweiterte das Eingabeformat auf `^[A-Z][0-9]*$`. Der eigene Befund im selben Abschnitt widerlegt das: Fünf der 21 vorkommenden `studentSet`-Werte — `C5-E`, `M5-P`, `J-M4`, `H5-J`, `F-H4` — tragen eine Zahl an einer Bereichsgrenze, an der sie mitentscheidet. Das ist knapp ein Viertel des Bestands, nicht „so gut wie nie". Richtig an der Auskunft bleibt, dass Studierende ihre Zahl selten im Kopf haben — daraus folgt aber nicht, sie wegzulassen, sondern sie über die Matrikelnummer zu beschaffen. Deshalb ist der Weg über INT-019 seit dem 2026-09-06 der voreingestellte, und die manuelle Angabe verlangt beide Teile.
+**Berichtigt am 2026-09-06: die Zahl ist wieder verpflichtend.** Die Fassung vom 2026-09-04 schloss aus der Auskunft einer studierenden Person, „der Buchstabe ist die maßgebliche Angabe; die Zahl wird so gut wie nie gebraucht", und erweiterte das Eingabeformat auf `^[A-Z][0-9]*$`. Der eigene Befund im selben Abschnitt widerlegt das: Fünf der 21 vorkommenden `studentSet`-Werte — `C5-E`, `M5-P`, `J-M4`, `H5-J`, `F-H4` — tragen eine Zahl an einer Bereichsgrenze, an der sie mitentscheidet. Das ist knapp ein Viertel des Bestands, nicht „so gut wie nie". Richtig an der Auskunft bleibt, dass Studierende ihre Zahl selten im Kopf haben — daraus folgt aber nicht, sie wegzulassen, sondern sie über die Matrikelnummer zu beschaffen. Deshalb war der Weg über INT-019 vom 2026-09-06 bis zu seinem Wegfall am 2026-12-22 (ADR 0022) der voreingestellte. Die manuelle Angabe verlangt weiterhin beide Teile.
 
 **Die weggelassene Zahl war nicht neutral, sondern ausschließend.** Die Umsetzung führte eine fehlende Zahl als `0` (`groupMatch.ts`, `Number('')`). Eine Kennung `H` wurde damit gegen `H5-J` als (H,0) verglichen, 0 < 5 — der Termin galt als gruppenfremd und verschwand bei aktivem Ausblenden-Schalter aus dem Plan. Das steht gegen den Grundsatz „sichtbar statt fälschlich als fremd markiert", den dieselbe Spec im Abschnitt „Fehlerfälle" für unbekannte `studentSet`-Muster vorschreibt, und blieb unentdeckt, weil die Beispieltabelle keinen solchen Fall führte. Eine neue Rückfallregel braucht es dafür nicht: Mit dem engeren Muster passt `H` nicht mehr auf die Gruppenkennung und läuft in den bereits bestehenden defensiven Rückfall (unbekanntes Muster → zugehörig, protokolliert). Die vier neuen Zeilen der Beispieltabelle halten das als Prüfvorgabe fest.
 
@@ -2214,7 +2197,7 @@ Ein weiterer Beleg (`fh-informatik-22-23`, 2022-12-14) nennt ausdrücklich das R
 
 **Die Optimierung ist ein Hilfsmittel, kein Zustand (2026-09-06).** Der Ausgangszustand ist die Einteilung nach Gruppenbuchstabe, ohne jede Optimierung; die Nutzerin stellt ihren Plan selbst zusammen und ruft die Optimierung auf, wenn sie sie braucht. Eine übernommene Optimierung ist über einen sichtbaren Weg zurücknehmbar — ohne Rückweg wird ein Knopf, der den ganzen Plan umstellen kann, aus Sorge vor Unumkehrbarkeit gar nicht erst gedrückt. Die Optimierung darf dabei jeden nicht angepinnten Termin auf einen anderen Gruppen-Slot derselben Veranstaltung umlegen, aber nie eine Veranstaltung weglassen; findet sie keine konfliktfreie Anordnung, zeigt sie die beste gefundene mit markiertem Konflikt und benennt die „Pflicht"-Markierung als Weg, den Vorrang zu bestimmen.
 
-**Raumplan-Abgleich.** Der Fachbereich pflegt Termine im FBWS an zwei Stellen, die dieselben Veranstaltungen aus unterschiedlicher Richtung zeigen: der studiengangsbezogene Terminplan (INT-002), aus dem der Stundenplan entsteht, und der raumbezogene Raumplan (INT-009), den das Backend alle paar Minuten neu abruft (Capability `backend-and-api` API-F-045). Die App speichert den einmal angelegten Stundenplan lokal und aktualisiert ihn nicht von selbst — ein zwischenzeitlicher Raumwechsel im FBWS bleibt der Nutzerin daher verborgen. Der Raumplan-Abgleich schließt diese Lücke, indem er den lokal gespeicherten Termin gegen den frischen Raumplan hält. Der Abgleich läuft vollständig auf dem Gerät; das Backend liefert nur die Raumplan-Termine (Capability `backend-and-api` API-F-056), der Stundenplan verlässt das Gerät nicht (API-F-100).
+**Raumplan-Abgleich.** Der Fachbereich pflegt Termine im FBWS an zwei Stellen, die dieselben Veranstaltungen aus unterschiedlicher Richtung zeigen: der studiengangsbezogene Terminplan (INT-002), aus dem der Stundenplan entsteht, und der raumbezogene Raumplan (INT-009), den der Abrufdienst dem Backend stündlich liefert (Capability `backend-and-api`, „Raumtermine des Abrufdienstes annehmen"). Die App speichert den einmal angelegten Stundenplan lokal und aktualisiert ihn nicht von selbst — ein zwischenzeitlicher Raumwechsel im FBWS bleibt der Nutzerin daher verborgen. Der Raumplan-Abgleich schließt diese Lücke, indem er den lokal gespeicherten Termin gegen den frischen Raumplan hält. Der Abgleich läuft vollständig auf dem Gerät; das Backend liefert nur die Raumplan-Termine (Capability `backend-and-api` API-F-056), der Stundenplan verlässt das Gerät nicht (API-F-100).
 
 **Korrektur vom 2026-09-04 (FBWS live abgefragt).** Die vorige Fassung hielt fest, INT-002 und INT-009 teilten keine gemeinsame Veranstaltungskennung, und baute die Zuordnung deshalb allein auf den Merkmalssatz Bezeichnung + Wochentag + Beginnzeit + `studentSet`. Das ist widerlegt: **beide** Bestände führen `courseId` — in INT-002 als offizielle Modulnummer (z. B. `42012` für „Algorithmen und Datenstrukturen", identisch mit der Modul-Nr. im Curricula-Bestand des Fachbereichs), in INT-009 bei allen Einträgen mit `eventType: "Course"`. Der Raumplan-Abgleich nutzt daher `courseId` als vorrangigen Schlüssel; der Merkmalssatz bleibt als Rückfall für Einträge ohne `courseId` (in INT-009 die Einzelbuchungen mit `eventType: "Event"`). Damit entfällt der größte Teil des Mehrdeutigkeitsrisikos; die verbleibende Trennschärfe ist vor Umsetzung an echten Daten zu prüfen (siehe „Offene Fragen").
 
@@ -2232,9 +2215,9 @@ Der Hinweis ist bewusst schwach: Er ändert den Eintrag nicht, verschwindet bei 
 
 **Kursbasierte Auswahl.** Die Live-Prüfung vom 2026-09-04 ergab 121 Termine für ein einzelnes Fachsemester (`INPBPI/2`) und 161 für die Wahlpflicht-Sammelkategorie. Eine flache Auswahlliste einzelner Termine, wie sie beide Alt-Apps und die vorige Fassung der Anlege-Auswahl vorsehen, ist in dieser Größenordnung nicht bedienbar. Die dreistufige Gliederung Veranstaltung → Veranstaltungsart → Gruppen-Slot bildet zugleich ab, wie Studierende denken, und deckt drei bisher getrennte Anforderungen in einem Bedienweg ab: die Auswahl selbst, die Einsicht in Termine anderer Gruppen und deren Übernahme. Die Abwahl-Anforderung trägt den Fall, dass eine Person Praktikum oder Übung einer Veranstaltung bewusst auslässt; die Mehrfach-Slot-Anforderung den Fall zweier gleichzeitig geführter Gruppen-Slots. Die Erweiterung um weitere Fachsemester ersetzt in der Sache die entfallene Anforderung zur manuellen Fachsemester-Auswahl: die Wahlpflicht-Zuordnung leistet zwar `WFPB`, das Problem der Wiederholerinnen und Vorzieherinnen — eine Veranstaltung aus einem anderen Fachsemester im eigenen Plan — bleibt davon jedoch unberührt. Die automatische Farbzuweisung vergibt Farben selbsttätig, damit ein frisch angelegter Plan ohne Handarbeit lesbar ist; die Textfarbe folgt daraus nach UX-F-040 und UX-N-010.
 
-**Gruppenkennung ohne Ratespiel.** Bis zum 2026-09-04 war ungeklärt, was eine Studierende überhaupt als Gruppenkennung eintragen soll; die Werte im FBWS-Bestand legten eine Zuordnung nach Nachnamen nahe, der Zahlenteil blieb unerklärt. Der Hinweis einer studierenden Person vom selben Tag löst das auf zwei Wegen auf. Erstens gibt es einen Endpunkt, der die Kennung zu einer Matrikelnummer direkt liefert (INT-019) — der bequemste Weg. Zweitens gilt in der Praxis: **der Buchstabe ist die maßgebliche Angabe, die Zahl wird so gut wie nie gebraucht.** Deshalb ist das Eingabeformat von `^[A-Z][0-9]+$` auf `^[A-Z][0-9]*$` erweitert — die Zahl ist freiwillig. Das erweitert nur, was zulässig ist: jede bisher gültige Eingabe bleibt gültig, `C8` also unverändert. Es passt außerdem zum beobachteten Datenbestand, in dem Einzelwerte durchweg aus einem Buchstaben ohne Zahl bestehen (`A`, `B`, `C`, `D`) und die Zahl nur an Bereichsgrenzen überhaupt eine Rolle spielt (`C5-E`, `J-M4`).
+**Gruppenkennung ohne Ratespiel (historisch; die Ermittlung über die Matrikelnummer ist seit 2026-12-22 entfallen, ADR 0022).** Bis zum 2026-09-04 war ungeklärt, was eine Studierende überhaupt als Gruppenkennung eintragen soll; die Werte im FBWS-Bestand legten eine Zuordnung nach Nachnamen nahe, der Zahlenteil blieb unerklärt. Der Hinweis einer studierenden Person vom selben Tag löst das auf zwei Wegen auf. Erstens gibt es einen Endpunkt, der die Kennung zu einer Matrikelnummer direkt liefert (INT-019) — der bequemste Weg. Zweitens gilt in der Praxis: **der Buchstabe ist die maßgebliche Angabe, die Zahl wird so gut wie nie gebraucht.** Deshalb ist das Eingabeformat von `^[A-Z][0-9]+$` auf `^[A-Z][0-9]*$` erweitert — die Zahl ist freiwillig. Das erweitert nur, was zulässig ist: jede bisher gültige Eingabe bleibt gültig, `C8` also unverändert. Es passt außerdem zum beobachteten Datenbestand, in dem Einzelwerte durchweg aus einem Buchstaben ohne Zahl bestehen (`A`, `B`, `C`, `D`) und die Zahl nur an Bereichsgrenzen überhaupt eine Rolle spielt (`C5-E`, `J-M4`).
 
-Die Bestätigungs-Anforderung ist keine Höflichkeit, sondern eine Notwendigkeit: INT-019 beantwortet auch offensichtlich ungültige Nummern mit einer plausibel aussehenden Kennung (belegt für `0000000` → `B3` und `9999999` → `A9`) und meldet eine unbekannte Nummer nicht als Fehler, sondern mit Status 200 in einer von zwei stillen Gestalten — `{"fhDoStudentSet":false}` oder `[]`. Eine erfolgreiche Antwort belegt damit nicht, dass die eingegebene Nummer die eigene ist; eine stillschweigende Übernahme würde einen Tippfehler in einen wochenlang falschen Stundenplan verwandeln. Die Auswertung prüft auf eine nicht-leere Zeichenkette, nicht auf Vorhandensein des Feldes — `false` ist ebenso falsy wie `undefined`, aber nur eine Zeichenkette ist eine Kennung. Die Anforderung zur lokalen Speicherung der Matrikelnummer zieht die datenschutzrechtliche Grenze: Die Matrikelnummer ist personenbeziehbar, sie bleibt auf dem Gerät und geht an keinen anderen Empfänger — insbesondere nicht an das eigene Backend, im Einklang mit API-F-100 und Capability `security-and-privacy`.
+Die mit ihr entfallene Bestätigungs-Anforderung war keine Höflichkeit, sondern eine Notwendigkeit: INT-019 beantwortet auch offensichtlich ungültige Nummern mit einer plausibel aussehenden Kennung (belegt für `0000000` → `B3` und `9999999` → `A9`) und meldet eine unbekannte Nummer nicht als Fehler, sondern mit Status 200 in einer von zwei stillen Gestalten — `{"fhDoStudentSet":false}` oder `[]`. Eine erfolgreiche Antwort belegt damit nicht, dass die eingegebene Nummer die eigene ist; eine stillschweigende Übernahme würde einen Tippfehler in einen wochenlang falschen Stundenplan verwandeln. Die Auswertung prüft auf eine nicht-leere Zeichenkette, nicht auf Vorhandensein des Feldes — `false` ist ebenso falsy wie `undefined`, aber nur eine Zeichenkette ist eine Kennung. Die Anforderung zur lokalen Speicherung der Matrikelnummer zieht die datenschutzrechtliche Grenze: Die Matrikelnummer ist personenbeziehbar, sie bleibt auf dem Gerät und geht an keinen anderen Empfänger — insbesondere nicht an das eigene Backend, im Einklang mit API-F-100 und Capability `security-and-privacy`.
 
 **Eigener Eintrag: wiederkehrend oder einmalig.** Die Alt-Apps kennen nur wochentagsgebundene Einträge ohne Datum; ein eigener Eintrag war dort zwangsläufig „jede Woche". Mit dem Datumsbezug entsteht eine Lücke, die vorher nicht existierte: Eine Lerngruppe jeden Dienstag und ein einmaliger Beratungstermin am 17. Oktober sind zwei verschiedene Dinge, die bisher gleich behandelt würden. Die entsprechende Anforderung schließt sie. Bei wiederkehrenden Einträgen wirkt der Gültigkeitszeitraum wie bei offiziellen Terminen; bei einmaligen fallen Beginn und Ende des Zeitraums auf dasselbe Datum.
 
@@ -2247,8 +2230,6 @@ Jeder Termin des persönlichen Plans, offiziell wie eigen, trägt zusätzlich `d
 Termin (offiziell): siehe INT-002-Felder in Capability `integrations`, ergänzt um Kennzeichnung `istOffiziell: true`, `gruppenzugehoerig: boolean`, `abweichendeGruppe: boolean` (Termin einer anderen Gruppe übernommen statt des eigenen), `ausWahlpflicht: boolean` (aus der Wahlpflicht-Sammelkategorie statt aus dem eigenen Fachsemester übernommen), `ausFremdemFachsemester: boolean` und `akzeptierterKonflikt: boolean`.
 
 Termin (eigen): Titel, Wochentag, Beginnzeit, Endzeit, `istOffiziell: false`, `istPruefung: boolean` sowie `wiederkehrend: boolean` (bei `false` fallen `gueltigVon` und `gueltigBis` auf dasselbe Datum). Kein Bezug zu INT-002-Feldern wie `courseType`, `lecturerName`, `studentSet`.
-
-Matrikelnummer (flüchtig, freiwillig): wird ausschließlich für den Abruf nach INT-019 verwendet und **nicht gespeichert** — weder auf dem Gerät noch serverseitig. Persistiert wird allein die daraus ermittelte und bestätigte Gruppenkennung; die Einrichtung ist auch ohne Matrikelnummer abschließbar.
 
 Auswahlbestand (flüchtig, nicht persistiert): die aus INT-002 abgerufenen Termine des eigenen Fachsemesters, der zusätzlich gewählten Fachsemester und der Wahlpflicht-Sammelkategorie, verdichtet zu Veranstaltung → Veranstaltungsart → Gruppen-Slot. Persistiert wird nur, was die Nutzerin daraus übernimmt.
 
@@ -2264,7 +2245,7 @@ Raumplan-Abgleich (lokal, berechnet): je offiziellem Termin ein Status `überein
 
 ## Externe Schnittstellen
 
-Nutzt INT-001 (FBWS Studiengänge) für die Studiengangs-/Semesterauswahl, INT-019 (FBWS Gruppenkennung zur Matrikelnummer) für die Ermittlung der Gruppenkennung, INT-002 (FBWS Termine) für den Terminabruf und den vom Backend (INT-008) aus dem Raumplan abgeleiteten Prüfungsbestand für die Prüfungsauswahl. Für den Planungsmodus ruft die App INT-002 zusätzlich für die FBWS-Sammelkategorie der Wahlpflichtmodule ab — technisch derselbe Endpunkt, keine neue Integration. Für den Raumplan-Abgleich ruft die App zusätzlich die zwischengespeicherten Raumplan-Termine über das Backend ab (INT-008, `openspec/specs/api-contract.yaml` `/raumplan/termine`, API-F-056); die Rohquelle ist INT-009, kein direkter FBWS-Aufruf aus der App. Keine weiteren Endpunktdetails hier — siehe Capability `integrations` und `openspec/specs/api-contract.yaml`.
+Bezieht Studiengänge (INT-001) und Termine (INT-002) ausschließlich über das eigene Backend (INT-008, ADR 0022), ebenso den vom Backend (INT-008) aus dem Raumplan abgeleiteten Prüfungsbestand für die Prüfungsauswahl. Für den Planungsmodus ruft die App die Termine zusätzlich für die FBWS-Sammelkategorie der Wahlpflichtmodule ab — technisch derselbe Endpunkt, keine neue Integration. Für den Raumplan-Abgleich ruft die App zusätzlich die zwischengespeicherten Raumplan-Termine über das Backend ab (INT-008, `openspec/specs/api-contract.yaml` `/raumplan/termine`, API-F-056); die Rohquelle ist INT-009, kein direkter FBWS-Aufruf aus der App. Keine weiteren Endpunktdetails hier — siehe Capability `integrations` und `openspec/specs/api-contract.yaml`.
 
 ## UI-Flows & Zustände
 
@@ -2291,10 +2272,7 @@ Nutzt INT-001 (FBWS Studiengänge) für die Studiengangs-/Semesterauswahl, INT-0
 | Aktiver und deaktivierter Termin überschneiden sich | Beide nebeneinander dargestellt, kein Konflikthinweis |
 | Kursauswahl: Suche oder Filter ohne Treffer | Leerzustand mit Nennung des wirksamen Filters und einem Weg, ihn zurückzunehmen (UX-F-110) |
 | Gruppenkennung schließt keinen einzigen Termin ein | Rückmeldung „0 von N Terminen" unmittelbar bei der Eingabe, Eingabe wird nicht verworfen |
-| INT-019 antwortet ohne Kennung — leere Liste `[]` **oder** `{"fhDoStudentSet":false}` | Beide gleich behandeln: Hinweis „zu dieser Matrikelnummer ist keine Gruppe hinterlegt", Eingabe bleibt stehen, manuelle Angabe wird angeboten |
-| INT-019 nicht erreichbar | Hinweis mit Wiederholen-Option; manuelle Angabe von Buchstabe und Zahl bleibt jederzeit möglich, die Einrichtung ist dadurch nicht blockiert |
-| Gruppenkennung liegt ohne Zahl vor (Altbestand oder unerwartete INT-019-Antwort) | Termine an Bereichsgrenzen mit Zahl als zugehörig behandeln, Vorfall protokollieren (SEC-F-060), Nachtrag der Zahl anbieten |
-| Nach der Matrikelnummer-Ermittlung erhaltene Kennung wird von der Nutzerin abgelehnt | Kennung wird nicht übernommen, Eingabefeld für die manuelle Angabe erhält den Fokus |
+| Gruppenkennung liegt ohne Zahl vor (Altbestand) | Termine an Bereichsgrenzen mit Zahl als zugehörig behandeln, Vorfall protokollieren (SEC-F-060), Nachtrag der Zahl anbieten |
 | Persönlicher Plan aus einer früheren Fassung der App trägt keine Gruppenkennung | Termine des Plans bleiben unverändert erhalten; beim Öffnen des Stundenplans wird die Nutzerin auf den Schritt zur Gruppenkennung geführt |
 | Schritt zur Gruppenkennung ohne festgelegte Kennung verlassen | Übergang in den Planungsmodus wird verwehrt, die fehlende Angabe benannt; ein Überspringen wird nicht angeboten |
 
@@ -2309,7 +2287,7 @@ Der Stundenplan ist einer der drei in Capability `architecture` (ARCH-F-100) ben
 | INT-001 liefert keinen zur vorherigen Auswahl passenden Studiengang mehr (z. B. nach Umbenennung) | Hinweis anzeigen, erneute Auswahl anbieten |
 | INT-002 liefert ein `studentSet`, das keinem der Muster aus der Beispieltabelle entspricht | Termin als gruppenzugehörig behandeln (sicherer Rückfall: sichtbar statt fälschlich als fremd markiert), Vorfall protokollieren (SEC-F-060) |
 | Kalenderberechtigung wird verweigert | Vorgang offen halten und beide Auswege anbieten: Weg in die Systemeinstellungen der App und Datei-Export |
-| INT-001 nicht erreichbar | Zuvor geladene Liste, sonst Rückfallliste des Backends verwenden, Alter der Liste sichtbar machen; ist beides nicht vorhanden, Fehlerzustand mit Wiederholen statt Leerzustand |
+| Lehrangebot nicht auffrischbar | Zuletzt geladenen Stand verwenden und dessen Zeitpunkt nennen; ohne einen solchen Stand Fehlerzustand mit Wiederholen statt Leerzustand |
 | Eigener Termin überschneidet sich zeitlich mit einem offiziellen Termin | Beide Termine anzeigen, zusätzlich sichtbarer Konflikthinweis, keine automatische Konfliktauflösung |
 | Raumplan-Termine nicht abrufbar | Stundenplan normal anzeigen, keinen Abgleichhinweis zeigen, kein Fehler in der Stundenplanansicht |
 | Mehrere Raumplan-Termine passen mehrdeutig auf denselben Stundenplan-Termin | Keinen Abweichungshinweis erzeugen (sicherer Rückfall), Vorfall protokollieren (SEC-F-060) |
@@ -2362,11 +2340,9 @@ Diese Capability führt keine eigenen nicht-funktionalen Anforderungen mehr. Es 
 - Die Eingabe einer Gruppenkennung meldet unmittelbar die Zahl der eingeschlossenen Termine, auch wenn diese null ist.
 - Ein frisch angelegter Plan ist ohne manuelle Farbwahl farblich unterscheidbar, und dieselbe Veranstaltung trägt nach erneutem Anlegen dieselbe Farbe.
 - Der erzeugte Gesamtvorschlag ist vor der Übernahme einsehbar und einzeln änderbar; ohne Bestätigung ändert sich der Plan nicht.
-- Die Eingabe der Matrikelnummer führt zu einer angezeigten, noch nicht übernommenen Gruppenkennung; erst die Bestätigung übernimmt sie.
-- Eine unbekannte Matrikelnummer führt zu einem verständlichen Hinweis, nicht zu einer stillschweigend leeren Kennung.
-- Die Einrichtung lässt sich vollständig ohne Angabe einer Matrikelnummer abschließen; eine Gruppenkennung aus nur einem Buchstaben wird dabei als unvollständig zurückgewiesen.
+- Eine Gruppenkennung aus nur einem Buchstaben wird als unvollständig zurückgewiesen.
 - Liegt dennoch eine Kennung ohne Zahl vor, verschwindet kein Termin: An einer Bereichsgrenze mit Zahl gilt er als zugehörig und der Vorfall wird protokolliert.
-- Die Matrikelnummer erscheint in keiner Anfrage an das eigene Backend und ist nach Abschluss der Einrichtung nirgends gespeichert; die bestätigte Gruppenkennung überlebt den Neustart.
+- Die App fragt an keiner Stelle der Einrichtung nach einer Matrikelnummer; die festgelegte Gruppenkennung überlebt den Neustart.
 - Ein eigener Eintrag lässt sich als wöchentlich wiederkehrend anlegen und erscheint dann in jeder Woche des Zeitraums; ein einmaliger Eintrag erscheint nur in der Woche seines Datums.
 
 ## Bewusst nicht übernommenes Altverhalten
@@ -2383,7 +2359,7 @@ Diese Capability führt keine eigenen nicht-funktionalen Anforderungen mehr. Es 
 - Gegenstandslos seit 2026-09-06: Format der Prüfungsplan-Excel-Datei. Der manuelle Excel-Import ist entfallen, der Prüfungsbestand wird aus dem Raumplan abgeleitet; INT-013 ist als REMOVED geführt, die Formatanalyse dort erhalten.
 - Zweiwöchentliche Veranstaltungen: Teilweise beantwortet 2026-08-26 (Live-Prüfung aller aktuell angebotenen Studiengang/Fachsemester-Kombinationen, siehe Capability `integrations` INT-002): `interval` ist im gesamten aktuellen Bestand ausschließlich `weekly`. Die als Beispiel genannte Veranstaltung „Lern- und Arbeitstechniken" ist wöchentlich, kein Beleg für den Zweiwochen-Fall. Ob `interval` überhaupt einen anderen Wert führen kann, bleibt unverifiziert, bis eine tatsächlich zweiwöchentliche Veranstaltung im Bestand auftaucht — bei Umsetzung erneut zu prüfen.
 - Beantwortet 2026-09-04: „Lern- und Arbeitstechniken" wird parallel in zwei Räumen mit identischem `studentSet` angeboten (`courseId 411031`). Der Curricula-Bestand des Fachbereichs (`resources/Curricula.pdf`, Stand 24.07.2026) führt die Modulnummer `411031` als „Lern- u. Arbeitstechniken/Studium Generale/Mentoring" — ein Bündel dreier Angebote unter einer Modulnummer. Die zwei parallelen Räume sind damit zwei verschiedene Angebote, kein Datenfehler und keine Mehrdeutigkeit. Die App zeigt beide Varianten nebeneinander; ein Scheinkonflikt entsteht nicht, solange höchstens eine davon aktiv ist — die andere lässt sich deaktivieren. Welche der drei Teilveranstaltungen eine einzelne Person besucht, bleibt ihre Auswahl. Ergänzt 2026-09-08 (Issue #62, Requirement „Zusammenfassen deckungsgleicher Rohtermine"): Der Bestand liefert daneben auch echte Duplikate — Termine, die sich in **keinem** Merkmal unterscheiden, nicht einmal im Raum (belegt für `courseId 44232`). Die Abgrenzung zu diesem Fall bleibt der Raum: Zwei Termine, die sich allein darin unterscheiden, sind zwei Angebote wie hier beschrieben und bleiben getrennt; stimmen sie auch im Raum überein, ist es keine Mehrdeutigkeit, sondern ein Datenduplikat, das vor der Darstellung zusammengefasst wird.
-- Beantwortet am 2026-09-04: Welche Bedeutung hat der Zahlenteil einer Gruppenkennung (`C5`, `M4`)? Die Zuteilung ist über INT-019 zur Matrikelnummer abrufbar, und in der Praxis zählt der Buchstabe, die Zahl wird so gut wie nie gebraucht. Offen bleibt allein, wie der Fachbereich die Zuteilung intern bildet — für die App ohne Belang, da sie die Kennung nicht selbst herleiten muss.
+- Beantwortet am 2026-09-04: Welche Bedeutung hat der Zahlenteil einer Gruppenkennung (`C5`, `M4`)? Die Zuteilung war über INT-019 (entfallen 2026-12-22) zur Matrikelnummer abrufbar, und in der Praxis zählt der Buchstabe, die Zahl wird so gut wie nie gebraucht. Offen bleibt allein, wie der Fachbereich die Zuteilung intern bildet — für die App ohne Belang, da sie die Kennung nicht selbst herleiten muss.
 - Beantwortet 2026-09-06: Prüfungstermine erscheinen in INT-009 als Einträge mit `eventType: "Event"` und dem Namensmuster `Prüfung <Modulnummer> <Bezeichnung>`. Entschieden, sie als alleinige Quelle zu nutzen; der zweistufige manuelle Import entfällt. **Offen bleibt**, ob dieser Bestand vollständig und rechtzeitig gepflegt wird — der INT-009-Spike vor Roadmap-Schritt 6 prüft das mit. Findet er eine Lücke, ist das eine neue Entscheidung, kein stiller Rückfall auf den Upload.
 - Neu (2026-09-04), präzisiert 2026-09-10: Gesetzliche Feiertage sind beantwortet — die App berechnet sie selbst (Requirement „Hinweis auf gesetzlichen Feiertag"). Offen bleiben vorlesungsfreie Einzeltage ohne Feiertagsstatus (z. B. Rosenmontag), Brückentage und Semesterferien: Dafür gibt es keine berechenbare Quelle. Die Kennzeichnung vorlesungsfreier Wochen stützt sich vorerst allein auf Semesterbeginn und -ende aus den Stammdaten (API-F-230). Eine vom FSR gepflegte Liste ist verworfen (jährlich wechselnde Freiwilligen-Abhängigkeit, vgl. Entscheidung 2026-09-06 zum Prüfungsplan-Import); infrage kommt allenfalls eine vom Backend bezogene Angabe, etwa aus den Fristen- und Termine-Seiten der FH Dortmund.
 - Neu (2026-09-04): Führt FBWS jemals `Sat` oder `Sun` im Feld `weekday`? Der am 2026-09-04 geprüfte Bestand tut es nicht. Die Wochentagsleiste baut dynamisch und ist damit unabhängig von der Antwort; `openspec/specs/api-contract.yaml` beschränkt den Wochentag im Schema `RaumplanTermin` jedoch auf `Mon`–`Fri` und wäre bei einem Gegenbeleg zu erweitern.

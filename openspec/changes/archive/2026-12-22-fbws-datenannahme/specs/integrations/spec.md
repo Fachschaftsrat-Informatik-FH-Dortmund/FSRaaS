@@ -43,7 +43,7 @@ Die Antwort ist ein JSON-**Objekt** (Map von Schlüssel auf Studiengangsdatensat
 **Bezug seit 2026-12-22 (ADR 0022).** Die oben beschriebene Schnittstelle gibt es nicht mehr. Der Nachfolger ist nur im Netz der Hochschule erreichbar; ihn ruft allein der Abrufdienst ab und liefert den Bestand an das eigene Backend (`PUT /annahme/…`, `api-contract.yaml`). Weder App noch Backend sprechen den FBWS selbst an.
 
 #### Scenario: Studiengangsliste erfolgreich geladen
-- **WHEN** die App den Endpunkt über HTTPS mit `Accept=application/json` abruft
+- **WHEN** der Abrufdienst den Endpunkt über HTTPS mit `Accept=application/json` abruft
 - **THEN** liefert das System eine ausgewertete Liste der Studiengänge mit Kurzname und Fachsemestern, Einträge mit `grades: null` verworfen
 
 #### Scenario: Prüfungsordnung ausgewertet
@@ -145,7 +145,7 @@ Quelle: `alte apps/fb4_app-main/fb4_app-main/lib/areas/schedule/repositories/sch
 **Bezug seit 2026-12-22 (ADR 0022).** Die oben beschriebene Schnittstelle gibt es nicht mehr. Der Nachfolger ist nur im Netz der Hochschule erreichbar; ihn ruft allein der Abrufdienst ab und liefert den Bestand an das eigene Backend (`PUT /annahme/…`, `api-contract.yaml`). Weder App noch Backend sprechen den FBWS selbst an.
 
 #### Scenario: Termine für Studiengang/Semester geladen
-- **WHEN** die App `{sname}/{grade}/Events` mit `studentSet=*` abruft
+- **WHEN** der Abrufdienst `{sname}/{grade}/Events` mit `studentSet=*` abruft
 - **THEN** liefert das System alle 26 dokumentierten Felder je Termin, `timeBegin`/`timeEnd` mit führenden Nullen normalisiert
 
 #### Scenario: Wahlpflichtangebot über WFPB
@@ -153,11 +153,11 @@ Quelle: `alte apps/fb4_app-main/fb4_app-main/lib/areas/schedule/repositories/sch
 - **THEN** liefert das System die vollständige aktuelle Liste der Bachelor-Wahlpflichtmodule, ohne zusätzlichen Abruf über andere Fachsemester
 
 #### Scenario: Alle Fachsemester eines Endpunkts in einem Abruf
-- **WHEN** die App `{sname}/*/Events` für einen Bachelor-Endpunkt abruft
+- **WHEN** der Abrufdienst `{sname}/*/Events` für einen Bachelor-Endpunkt abruft
 - **THEN** liefert das System die Termine sämtlicher Fachsemester dieses Endpunkts, jeder Termin mit seinem eigenen `grade`-Wert
 
 #### Scenario: Endpunkt ohne Fachsemesterstaffelung
-- **WHEN** die App einen Endpunkt abruft, dessen INT-001-`grades` nur `*` enthält
+- **WHEN** der Abrufdienst einen Endpunkt abruft, dessen INT-001-`grades` nur `*` enthält
 - **THEN** tragen sämtliche gelieferten Termine `grade: 0`, und die App gliedert sie nicht nach Fachsemester
 
 ### Requirement: INT-009 — FBWS Raumplan

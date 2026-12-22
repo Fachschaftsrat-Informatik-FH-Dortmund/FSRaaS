@@ -4,6 +4,8 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 
+import { useAuth } from '@/auth/AuthProvider';
+import { NurFuerBerechtigte } from '@/auth/NurFuerBerechtigte';
 import { useTheme } from '@/theme';
 import { useOnlineStatus } from '@/state/useOnlineStatus';
 import { BlaetterSymbol } from '@/ui/BlaetterSymbol';
@@ -143,6 +145,7 @@ export function ScheduleScreen() {
   const { loaded: modulnamenGeladen } = useModulnamen();
   const vorlesungszeit = useVorlesungszeit();
   const { studiengaenge, zustand: studiengaengeQuery } = useStudiengaenge();
+  const { istFb4Angehoerig } = useAuth();
 
   // Requirements „Einblenden aller Veranstaltungen gewählter Module" und
   // „Einblenden nicht gewählter Veranstaltungen": der Auswahlbestand kommt nur
@@ -184,11 +187,13 @@ export function ScheduleScreen() {
   const kennungNachgefordert = useRef(false);
   useEffect(() => {
     if (!allesGeladen || kennungNachgefordert.current) return;
-    // Eine Prüfung braucht keine Gruppenkennung.
+    // Eine Prüfung braucht keine Gruppenkennung, und ohne Einrichtung auch ein
+    // eigener Termin nicht.
     if (einrichtung.gruppenkennung !== null || entries.every((e) => e.kind === 'pruefung')) return;
+    if (einrichtung.endpunkte.length === 0 && entries.every((e) => e.kind !== 'offiziell')) return;
     kennungNachgefordert.current = true;
     router.push('/gruppenkennung');
-  }, [allesGeladen, einrichtung.gruppenkennung, entries, router]);
+  }, [allesGeladen, einrichtung.gruppenkennung, einrichtung.endpunkte, entries, router]);
 
   // Requirement „Sprung zum aktuellen Wochentag": einmalig beim Öffnen, sobald
   // alle gerätelokalen Stände vorliegen. Der Ausweichtag am Wochenende gilt
@@ -372,8 +377,8 @@ export function ScheduleScreen() {
 
       <AsyncStates<PlanEntry[]>
         query={planQuery}
-        // Übernommene Prüfungen stehen auch ohne Einrichtung im Plan.
-        isEmpty={(alle) => alle.length === 0 || (keineEinrichtung && pruefungenImPlan(alle).length === 0)}
+        // Übernommene Prüfungen und eigene Termine stehen auch ohne Einrichtung im Plan.
+        isEmpty={(alle) => alle.length === 0 || (keineEinrichtung && alle.every((e) => e.kind === 'offiziell'))}
         emptyTitle={keineEinrichtung ? t('schedule.kurseKeineEinrichtungTitel') : t('schedule.planLeerTitel')}
         emptyNextStep={
           keineEinrichtung ? t('schedule.kurseKeineEinrichtungHinweis') : t('schedule.planLeerHinweis')
@@ -417,7 +422,11 @@ export function ScheduleScreen() {
                 showsVerticalScrollIndicator={false}
                 {...swipe.panHandlers}
               >
-                {einblendungAktiv ? (
+                {einblendungAktiv && !istFb4Angehoerig && bestand.data === undefined ? (
+                  // Ohne Anmeldung und ohne Zwischenspeicher: Anmeldeweg statt
+                  // Fehler oder dauerhafter Ladeanzeige.
+                  <NurFuerBerechtigte eingebettet>{null}</NurFuerBerechtigte>
+                ) : einblendungAktiv ? (
                   <AlternativenStatus
                     alleGeladen={bestand.data !== undefined}
                     isError={bestand.isError}
@@ -559,26 +568,24 @@ function SemesterwechselHinweis() {
   const glass = useLiquidGlassActive();
   const router = useRouter();
   const { einrichtung } = useEinrichtung();
-  const { studiengaenge, istRueckfall, zustand } = useStudiengaenge();
+  const { studiengaenge, bestaetigt } = useStudiengaenge();
   const { gespeicherteEndpunkte, loaded, merkeEndpunkte } = useSemesterstand();
 
   // Ohne Ausgangsstand gäbe es nie etwas zu vergleichen: der erste erfolgreich
-  // geladene Stand wird gemerkt. Rückfallliste, fehlgeschlagener Abruf und
-  // leere Liste gelten nicht als abgeglichen.
+  // geladene Stand wird gemerkt. Eine nicht aufgefrischte Liste (auch: ohne
+  // Anmeldung) und eine leere gelten nicht als abgeglichen und dürfen nicht als
+  // Semesterwechsel erscheinen.
   const ausgangsstandFehlt =
     loaded &&
     einrichtung.endpunkte.length > 0 &&
     gespeicherteEndpunkte === null &&
     studiengaenge.length > 0 &&
-    !istRueckfall &&
-    !zustand.error;
+    bestaetigt;
   useEffect(() => {
     if (ausgangsstandFehlt) merkeEndpunkte(studiengaenge.map((s) => s.sname));
   }, [ausgangsstandFehlt, studiengaenge, merkeEndpunkte]);
 
-  // Die Rückfallliste sagt nichts über das aktuelle Angebot: Ein Ausfall von
-  // INT-001 darf nicht als Semesterwechsel erscheinen.
-  if (!loaded || istRueckfall || einrichtung.endpunkte.length === 0 || studiengaenge.length === 0) return null;
+  if (!loaded || !bestaetigt || einrichtung.endpunkte.length === 0 || studiengaenge.length === 0) return null;
 
   const aktuelle = studiengaenge.map((s) => s.sname);
   const ergebnis = erkenneSemesterwechsel(gespeicherteEndpunkte, aktuelle);

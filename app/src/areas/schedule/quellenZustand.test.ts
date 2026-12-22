@@ -31,21 +31,15 @@ function termine(over: Partial<Parameters<typeof auswahlbestandZustand>[1]> = {}
   };
 }
 
-describe('Rückfallliste bei Studiengangsabruf', () => {
-  it('bleibt im Ladezustand, solange die Rückfallliste noch aussteht', () => {
-    const zustand = studiengaengeZustand(fehlgeschlagen(), abfrage({ isPending: true }));
-    expect(zustand.isPending).toBe(true);
+describe('Letzter Stand des Lehrangebots bei Ausfall', () => {
+  it('lässt eine vorliegende Liste trotz Fehler stehen', () => {
+    const zustand = studiengaengeZustand(abfrage({ data: LISTE, isError: true, error: new Error('503') }));
+    expect(zustand.data).toEqual(LISTE);
     expect(zustand.isError).toBe(false);
   });
 
-  it('zeigt eine gespeicherte Rückfallliste nicht, solange die Primärquelle noch lädt', () => {
-    const zustand = studiengaengeZustand(abfrage({ isPending: true }), abfrage({ data: LISTE }));
-    expect(zustand.data).toBeUndefined();
-    expect(zustand.isPending).toBe(true);
-  });
-
-  it('lässt eine leere Antwort der Primärquelle einen Leerzustand bleiben', () => {
-    const zustand = studiengaengeZustand(abfrage({ data: [] }), abfrage({ isPending: true }));
+  it('lässt eine leere Antwort einen Leerzustand bleiben', () => {
+    const zustand = studiengaengeZustand(abfrage({ data: [] }));
     expect(zustand.data).toEqual([]);
     expect(zustand.isError).toBe(false);
   });
@@ -64,7 +58,7 @@ describe('Rückfallliste bei Studiengangsabruf', () => {
 });
 
 describe('Fehlerzustand bei nicht abrufbarem Bestand des Lehrangebots', () => {
-  const ausgefallen = studiengaengeZustand(fehlgeschlagen(), abfrage({ data: [] }));
+  const ausgefallen = studiengaengeZustand(fehlgeschlagen());
 
   it('übernimmt den Fehler der Endpunktliste, obwohl die leere Terminabfrage als geladen gilt', () => {
     const bestand = auswahlbestandZustand(ausgefallen, termine(), 1);
@@ -79,7 +73,7 @@ describe('Fehlerzustand bei nicht abrufbarem Bestand des Lehrangebots', () => {
   });
 
   it('meldet fehlgeschlagene Terminabrufe als nicht erreichbare Quelle', () => {
-    const geladen = studiengaengeZustand(abfrage({ data: LISTE }), abfrage({ isPending: true }));
+    const geladen = studiengaengeZustand(abfrage({ data: LISTE }));
     const bestand = auswahlbestandZustand(
       geladen,
       termine({ alleGeladen: false, isError: true, error: new Error('401') }),

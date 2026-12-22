@@ -18,7 +18,7 @@ Das System muss Endpunktauswahl, Modulauswahl und Planungsmodus nur berechtigten
 
 ### Requirement: Letzter Stand des Lehrangebots bei Ausfall
 
-Falls das Backend Endpunkte oder Termine nicht auffrischen kann, muss das System den zuletzt geladenen Stand weiterverwenden und in der Einrichtung dessen Zeitpunkt nennen. Dasselbe gilt, wenn das Backend selbst nur einen älteren Stand ausliefert. Herkunft: NEU, Change `fbws-datenannahme`, 2026-12-22 (ADR 0022). Ersetzt das Requirement „Rückfallliste bei Studiengangsabruf".
+Falls das Backend Endpunkte oder Termine nicht auffrischen kann, muss das System den zuletzt geladenen Stand weiterverwenden und in der Einrichtung dessen Zeitpunkt nennen. Dasselbe gilt, wenn das Backend selbst nur einen älteren Stand ausliefert. Herkunft: NEU, Change `fbws-datenannahme`, 2026-12-22 (ADR 0022). Ersetzt das Requirement „Rückfallliste bei Studiengangsabruf" (vormals SCHED-F-254).
 
 #### Scenario: Backend nicht erreichbar
 - **WHEN** das Backend nicht erreichbar ist und eine früher geladene Endpunktliste vorliegt
@@ -93,6 +93,18 @@ Wenn sich die über INT-001 gelieferte Endpunktliste gegenüber dem zuletzt gese
 #### Scenario: Abgleich ohne Anmeldung
 - **WHEN** der Stundenplan ohne Anmeldung geöffnet wird
 - **THEN** zeigt das System keinen Hinweis und behält den gemerkten Stand
+
+### Requirement: Zweckbestimmung eigener Termine
+
+Eigene Termine dienen der Abbildung wiederkehrender Lehrveranstaltungen, die der FBWS nicht führt — etwa einer von einer lehrenden Person nebenher angebotenen Arbeitsgruppe oder eines Angebots, dessen Endpunkt keine verwertbaren Daten liefert. Das System darf sich nicht als allgemeiner Terminkalender darstellen und muss den Bedienweg zum Anlegen eigener Termine im Planungsmodus führen, nicht in der Wochenansicht. Ohne Anmeldung ist der Planungsmodus nicht erreichbar; dann muss es denselben Bedienweg auf der gesperrten Einrichtung anbieten. Herkunft: NEU, entschieden 2026-09-08; Weg ohne Anmeldung ergänzt im Change `fbws-datenannahme`, 2026-12-22. Die Zweckbestimmung fehlte bislang in der Capability, weshalb die Anforderungen zu eigenen Terminen offenließen, ob private Termine dazugehören. Sie tun es nicht.
+
+#### Scenario: Bedienweg zum Anlegen
+- **WHEN** die Nutzerin einen eigenen Termin anlegen will
+- **THEN** bietet das System den Bedienweg dazu im Planungsmodus an
+
+#### Scenario: Anlegen ohne Anmeldung
+- **WHEN** eine Person ohne Anmeldung die Einrichtung öffnet
+- **THEN** bietet das System dort neben der Anmeldung das Anlegen eines eigenen Termins an
 
 ## REMOVED Requirements
 

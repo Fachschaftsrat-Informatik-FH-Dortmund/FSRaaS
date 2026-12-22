@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppError } from '@/errors/AppError';
@@ -13,7 +13,21 @@ import { useAuth } from './AuthProvider';
 // kein geschützter Abruf. Die Rolle aus dem Token steuert nur die Anzeige;
 // maßgeblich bleibt das Backend.
 
-export function NurFuerBerechtigte({ children }: { children: ReactNode }) {
+function Bildschirm({ children }: { children: ReactNode }) {
+  return <Screen center>{children}</Screen>;
+}
+
+export function NurFuerBerechtigte({
+  children,
+  eingebettet = false,
+  zusatz,
+}: {
+  children: ReactNode;
+  /** Sperrhinweis innerhalb eines Bildschirms statt als ganzer Bildschirm. */
+  eingebettet?: boolean;
+  /** Weiterer Bedienweg unter dem Sperrhinweis, der ohne Anmeldung offensteht. */
+  zusatz?: ReactNode;
+}) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const { status, istFb4Angehoerig, signIn, signOut } = useAuth();
@@ -22,32 +36,36 @@ export function NurFuerBerechtigte({ children }: { children: ReactNode }) {
 
   if (status === 'signed-in' && istFb4Angehoerig) return <>{children}</>;
 
+  const Rahmen = eingebettet ? View : Bildschirm;
+
   if (status === 'loading') {
     return (
-      <Screen center>
+      <Rahmen>
         <MessageView busy title={t('states.loading')} />
-      </Screen>
+      </Rahmen>
     );
   }
 
   if (status === 'unavailable') {
     return (
-      <Screen center>
+      <Rahmen>
         <MessageView symbol="🔒" title={t('admin.authNotConfigured')} body={t('zugang.nichtEingerichtet')} />
-      </Screen>
+        {zusatz}
+      </Rahmen>
     );
   }
 
   if (status === 'signed-in') {
     return (
-      <Screen center>
+      <Rahmen>
         <MessageView
           symbol="⛔"
           title={t('admin.noRole')}
           body={t('zugang.nichtBerechtigt')}
           action={<AppButton label={t('admin.signOut')} variant="secondary" onPress={() => void signOut()} />}
         />
-      </Screen>
+        {zusatz}
+      </Rahmen>
     );
   }
 
@@ -64,7 +82,7 @@ export function NurFuerBerechtigte({ children }: { children: ReactNode }) {
   };
 
   return (
-    <Screen center>
+    <Rahmen>
       <MessageView
         symbol="🔑"
         title={t('admin.signInPrompt')}
@@ -72,7 +90,8 @@ export function NurFuerBerechtigte({ children }: { children: ReactNode }) {
         action={<AppButton label={t('admin.signIn')} onPress={() => void anmelden()} disabled={beschaeftigt} />}
       />
       {fehler ? <Text style={[styles.fehler, { color: colors.danger }]}>{t(fehler)}</Text> : null}
-    </Screen>
+      {zusatz}
+    </Rahmen>
   );
 }
 

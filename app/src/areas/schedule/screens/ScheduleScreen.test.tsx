@@ -52,14 +52,14 @@ function mockGeladen(data: unknown) {
   };
 }
 let mockStudiengaengeZustand: any;
-let mockIstRueckfall = false;
+let mockBestaetigt = true;
 
 jest.mock('../api', () => ({
   useVorlesungszeit: () => mockVorlesungszeit,
   useStudiengaenge: () => ({
     studiengaenge: mockStudiengaenge,
     zustand: mockStudiengaengeZustand ?? mockGeladen(mockStudiengaenge),
-    istRueckfall: mockIstRueckfall,
+    bestaetigt: mockBestaetigt,
   }),
   useTermineFuerEndpunkte: () => mockAuswahlbestand,
 }));
@@ -178,11 +178,7 @@ const PROGRAMMIEREN = offiziell({
 async function seed(entries: PlanEntry[], einstellungen: Record<string, unknown> = {}) {
   await AsyncStorage.clear();
   await writeJson('scheduleEntries', entries);
-  await writeJson('scheduleSetup', {
-    endpunkte: ['INPBPI'],
-    gruppenkennung: 'C8',
-    gruppenkennungVorschlag: null,
-  });
+  await writeJson('scheduleSetup', { endpunkte: ['INPBPI'], gruppenkennung: 'C8' });
   await writeJson('scheduleViewSettings', {
     zeitachse: true,
     sprungZuHeute: true,
@@ -217,7 +213,7 @@ beforeEach(() => {
   mockBerechtigt = true;
   mockVorlesungszeit = { data: { von: null, bis: null } };
   mockStudiengaengeZustand = undefined;
-  mockIstRueckfall = false;
+  mockBestaetigt = true;
   mockStudiengaenge = [];
   mockAuswahlbestand = {
     termine: [],
@@ -658,13 +654,9 @@ describe('Hinweis bei Semesterwechsel', () => {
   });
 
   it.each([
-    ['aus der Rückfallliste', () => { mockStudiengaenge = [INPBPI]; mockIstRueckfall = true; }],
-    ['bei fehlgeschlagenem Abruf', () => {
-      mockStudiengaenge = [INPBPI];
-      mockStudiengaengeZustand = { ...mockGeladen([INPBPI]), error: new Error('offline') };
-    }],
+    ['ohne aufgefrischte Liste (Abruffehler oder älterer Stand)', () => { mockStudiengaenge = [INPBPI]; mockBestaetigt = false; }],
     ['bei leerer Liste', () => { mockStudiengaenge = []; }],
-  ])('Abgleich nicht möglich: merkt %s keinen Stand', async (_fall, vorbereiten) => {
+  ])('INT-001 nicht erreichbar: merkt %s keinen Stand', async (_fall, vorbereiten) => {
     vorbereiten();
     await seed([ANALYSIS]);
     await zeige();
@@ -673,9 +665,10 @@ describe('Hinweis bei Semesterwechsel', () => {
     expect(await gemerkt()).toBeNull();
   });
 
-  it('Rückfallliste weicht ab: kein Hinweis, der gemerkte Stand bleibt', async () => {
+  it('Abgleich ohne Anmeldung: zeigt keinen Hinweis und behält den gemerkten Stand', async () => {
+    mockBerechtigt = false;
+    mockBestaetigt = false;
     mockStudiengaenge = [BLOCKWOCHE];
-    mockIstRueckfall = true;
     await seed([ANALYSIS]);
     await writeJson('scheduleSemesterstand', { endpunkte: ['INPBPI'] });
     __resetSemesterstandForTest();
@@ -723,7 +716,6 @@ describe('Gruppenkennung verpflichtend vor dem Planungsmodus', () => {
     await writeJson('scheduleSetup', {
       endpunkte: ['INPBPI'],
       gruppenkennung: null,
-      gruppenkennungVorschlag: null,
     });
     __resetEinrichtungForTest();
   }
@@ -1377,5 +1369,71 @@ describe('Kein kommentarloses Löschen bei inkonsistentem Bestand', () => {
     await mitRohbestand({ irgendwas: true });
 
     expect(await screen.findByText(/Dein gespeicherter Stundenplan ließ sich nicht lesen/)).toBeTruthy();
+  });
+});
+
+describe('Einrichtung des Stundenplans nur nach Anmeldung', () => {
+  beforeEach(() => {
+    mockBerechtigt = false;
+    mockBestaetigt = false;
+  });
+
+  /** Ohne Anmeldung und ohne Zwischenspeicher: keine Liste, keine Termine, kein Laden, kein Fehler. */
+  function ohneBestand() {
+    mockStudiengaengeZustand = { ...mockGeladen(undefined), dataUpdatedAt: 0 };
+  }
+
+  it('Stundenplan nach dem Abmelden: Termine und eigene Termine bleiben vollständig nutzbar', async () => {
+    ohneBestand();
+    await seed([ANALYSIS, eigen({ id: 'lern' })]);
+    await zeige();
+
+    expect(screen.getByLabelText(/08:00–09:30 · Analysis/)).toBeTruthy();
+    expect(screen.getByLabelText(/Lerngruppe/)).toBeTruthy();
+    expect(screen.queryByText(/nur für FB4-Angehörige/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).toBeNull();
+    expect(mockGeschuetzt).not.toHaveBeenCalled();
+    fireEvent.press(screen.getByLabelText(/08:00–09:30 · Analysis/));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/detail', params: { id: 'analysis' } });
+  });
+
+  it('Ohne eingerichteten Plan: erreicht die Einrichtung, und ein eigener Termin erscheint im Plan', async () => {
+    ohneBestand();
+    await seed([]);
+    await writeJson('scheduleSetup', { endpunkte: [], gruppenkennung: null });
+    __resetEinrichtungForTest();
+    await zeige();
+    fireEvent.press(screen.getByLabelText('Einrichtung öffnen'));
+    expect(mockPush).toHaveBeenCalledWith('/einrichtung');
+
+    screen.unmount();
+    mockPush.mockClear();
+    await writeJson('scheduleEntries', [eigen({ id: 'lern' })]);
+    __resetScheduleEntriesForTest();
+    __resetAnsichtsstandForTest();
+    await zeige();
+
+    expect(await screen.findByLabelText(/Lerngruppe/)).toBeTruthy();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('Einblendung ohne Anmeldung und ohne Zwischenspeicher: nennt den Anmeldeweg statt Fehler oder Laden', async () => {
+    await seed([ANALYSIS]);
+    __setzeEinblendungsStandForTest({ alle: true });
+    ohneBestand();
+    await zeige();
+
+    expect(screen.getByText(/nur für FB4-Angehörige/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Anmelden' })).toBeTruthy();
+    expect(screen.queryByText(/Auswahlbestand ist derzeit nicht verfügbar/)).toBeNull();
+    expect(screen.getByLabelText(/08:00–09:30 · Analysis/)).toBeTruthy();
+  });
+
+  it('zeigt die Einblendung aus dem Zwischenspeicher ohne Anmeldung', async () => {
+    await seedMitAllen([ANALYSIS_EIGEN]);
+    await zeige();
+
+    expect(screen.getByLabelText(/Rechnernetze.*Nicht gewählt/)).toBeTruthy();
+    expect(screen.queryByText(/nur für FB4-Angehörige/)).toBeNull();
   });
 });

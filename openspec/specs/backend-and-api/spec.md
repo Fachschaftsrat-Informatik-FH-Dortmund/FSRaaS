@@ -76,40 +76,6 @@ Das System sollte ursprünglich die Termine aller Studiengang/Semester-Kombinati
 - **WHEN** geprüft wird, ob das Backend Raumtermine über mehrere Studiengang/Semester-Abfragen zusammenführt
 - **THEN** trifft das nicht mehr zu — ein einzelner Platzhalter-Aufruf genügt
 
-### Requirement: Raumtermine über Platzhalter-Aufruf beziehen
-
-Das System muss die Raumtermine über den Platzhalter-Aufruf `Room/*/AllEvents` aus INT-009 periodisch abrufen und der App ausschließlich aus dem eigenen Zwischenspeicher ausliefern. Der abzurufende Zeitraum ist dabei mit den Parametern `From` und `To` **ausdrücklich anzugeben**; ohne sie liefert der Endpunkt nur sieben Tage ab dem Folgetag. Beim Ablegen im Zwischenspeicher muss das System für Termine mit der Pseudo-Raumkennung `*` den tatsächlichen Raum aus dem Namensfeld lesen, weil die Belegung sonst um rund ein Drittel zu niedrig ausfällt. Herkunft: Recherche: alte apps/android-fb4, retrofit/TimetableApi.java, 2026-08-25; Abrufweg berichtigt nach dem INT-009-Spike, 2026-09-07; Zeitraum, Takt und Ersatzregeln festgelegt im Change `raumplan-zwischenspeicher`, 2026-11-26 (vormals API-F-045).
-
-Die frühere Fassung ließ den Zeitraum offen, weil sie das Standardfenster für den gesamten Bestand hielt. Der Spike hat gezeigt, dass der Endpunkt beliebige Zeiträume bedient — belegt von Februar 2024 bis September 2027 — und dass die Aggregation über Studiengang/Semester-Kombinationen damit erst recht entbehrlich bleibt.
-
-Der Abruf läuft stündlich und umfasst den Zeitraum vom Beginn des laufenden Tages (Ortszeit Europe/Berlin) bis 28 Tage danach. Stündlich, weil kurzfristige Einzelabsagen sich nur als Verschwinden einer Instanz zeigen (INT-009) und eine Belegungsauskunft für „jetzt" sonst bis zu einen Tag hinterherliefe; 28 Tage, weil das den Stundenplan-Abgleich über die nächsten Wochen trägt, ohne den Bestand unnötig aufzublähen.
-
-Der Abruf muss prüfen, ob die Antwort den angeforderten Zeitraum abdeckt, und einen Fehlschlag protokollieren statt ihn zu verschlucken (SEC-F-060). Grund: Der FBWS ignoriert unbekannte Abfrageparameter stillschweigend und antwortet dann mit dem Sieben-Tage-Fenster. Eine Umbenennung der Parameter würde ohne diese Prüfung nicht als Fehler auffallen, sondern den Zwischenspeicher unbemerkt auf eine Woche schrumpfen lassen. Als nicht abdeckend gilt eine Antwort, deren Termine sämtlich im Standardfenster (Folgetag bis sieben Tage danach) liegen, obwohl der angeforderte Zeitraum den laufenden Tag einschließt und über das Standardfenster hinausreicht. Eine leere Antwort ersetzt einen bisher gefüllten Zwischenspeicher nicht. Ein Termin ohne auswertbare Zeitangabe wird übersprungen und protokolliert, die übrigen werden übernommen.
-
-#### Scenario: Periodischer Abruf
-- **WHEN** der periodische Hintergrund-Job für Raumtermine läuft
-- **THEN** ruft er `Room/*/AllEvents` mit `From` und `To` für den vorgesehenen Zeitraum ab und legt die Termine im eigenen Zwischenspeicher ab
-
-#### Scenario: Antwort deckt den Zeitraum nicht ab
-- **WHEN** die Antwort einen kürzeren Zeitraum umfasst als angefordert
-- **THEN** protokolliert das System den Vorfall und behält den bisherigen Zwischenspeicher, statt ihn durch einen verkürzten Bestand zu ersetzen
-
-#### Scenario: Leere Antwort bei gefülltem Zwischenspeicher
-- **WHEN** die Antwort keinen einzigen Termin enthält, der Zwischenspeicher aber bisher Termine führt
-- **THEN** protokolliert das System den Vorfall und behält den bisherigen Zwischenspeicher
-
-#### Scenario: Raum aus dem Namensfeld
-- **WHEN** ein abgerufener Termin die Raumkennung `*` trägt und sein Name eine Raumangabe als Freitext enthält
-- **THEN** übernimmt das System den daraus gelesenen Raum in den Zwischenspeicher
-
-#### Scenario: Mehrere Räume im Namensfeld
-- **WHEN** ein Termin mit der Raumkennung `*` in seinem Namen mehrere Räume nennt
-- **THEN** gilt jeder dieser Räume zur Terminzeit als belegt
-
-#### Scenario: Termin ohne auswertbare Zeitangabe
-- **WHEN** ein abgerufener Termin keine auswertbare Beginn- oder Endzeit trägt
-- **THEN** überspringt das System diesen Termin, protokolliert den Vorfall und übernimmt die übrigen
-
 ### Requirement: Übersicht aller Räume im Raumplan-Zwischenspeicher
 
 Das System muss der App eine Übersicht aller im Raumplan-Zwischenspeicher geführten Räume mit ihrer aktuellen Belegung bereitstellen, nicht beschränkt auf die kuratierte Raumliste. Herkunft: NEU (vormals API-F-055); Verhalten vor dem ersten Abruf festgelegt im Change `raumplan-zwischenspeicher`, 2026-11-26. Liefert nur eine weitere Projektion des bereits vorgehaltenen Bestands, kein zusätzlicher externer Abruf; trägt die Raumübersicht und Ansicht laufender Veranstaltungen aus Capability `room-finder`.
@@ -216,7 +182,7 @@ Der Spike hat die tragende Annahme zur Hälfte bestätigt und zur Hälfte widerl
 
 **Entschieden 2026-09-10: Die Lücke wird hingenommen und ausgewiesen, keine Excel-Reaktivierung.** Ursache ist strukturell, nicht behebbar: Ein Teil der wirtschaftswissenschaftlichen Prüfungen findet außerhalb der FB4-eigenen Gebäude statt und wird dort nicht über den vom Fachbereich Informatik geführten Raumplan gebucht — INT-009 kann diese Termine deshalb grundsätzlich nicht enthalten, unabhängig von Namensmuster oder Zeitraum. Eine Reaktivierung des entfallenen Excel-Imports (INT-013) würde genau die jährlich wechselnde Freiwilligen-Abhängigkeit zurückholen, deren Wegfall der Grund für dessen Abschaffung war (Entscheidung 2026-09-06) — für eine Lücke, die dadurch ohnehin nicht vollständig geschlossen würde.
 
-**Abrufzeitraum (2026-11-26).** Der Prüfungsbestand stützt sich nicht auf den 28-Tage-Zwischenspeicher der Raumsuche, sondern auf einen eigenen Abruf desselben Platzhalter-Aufrufs `Room/*/AllEvents` über 183 Tage ab Beginn des laufenden Tages (Ortszeit Europe/Berlin), alle sechs Stunden. Grund: Prüfungen stehen im Median 55 Tage vorher im Raumplan, die Anmeldefrist endet rund sieben Wochen vor der ersten Prüfung — ein 28-Tage-Fenster zeigte jede Prüfung erst nach Anmeldeschluss. 183 Tage decken den größten im Spike gemessenen Vorlauf (203 Tage) nicht ganz, aber den gesamten folgenden Prüfungszeitraum ab dem Ende der Vorlesungszeit. Für die Antwort gelten dieselben Regeln wie für den Zwischenspeicher (Requirement „Raumtermine über Platzhalter-Aufruf beziehen"): Eine Antwort, die nur das Sieben-Tage-Standardfenster abdeckt, oder eine leere Antwort bei bisher gefülltem Prüfungsbestand ersetzt den bisherigen Bestand nicht und wird protokolliert; ein Eintrag ohne auswertbare Zeitangabe wird übersprungen und protokolliert.
+**Zeitraum (2026-11-26, Bezug geändert 2026-12-22).** Der Prüfungsbestand entsteht aus derselben Lieferung wie die Raumtermine, aber über deren vollen Zeitraum von mindestens 183 Tagen ab Beginn des laufenden Tages (Ortszeit Europe/Berlin). Grund: Prüfungen stehen im Median 55 Tage vorher im Raumplan, die Anmeldefrist endet rund sieben Wochen vor der ersten Prüfung — ein 28-Tage-Fenster zeigte jede Prüfung erst nach Anmeldeschluss. Wird eine Lieferung abgewiesen, bleibt auch der Prüfungsbestand unverändert. Die gemessene Abdeckung stammt aus der früheren Schnittstelle und ist an der neuen nachzumessen.
 
 **Eine Prüfung, nicht ein Raum, ist die Einheit.** Einträge mit derselben Bezeichnung und demselben Beginn und Ende sind eine Prüfung in mehreren Räumen und werden zu einem Prüfungstermin mit der Liste ihrer Räume zusammengeführt. Für die Raumkennung gilt die Auflösung des Zwischenspeichers: Steht dort der Pseudoraum `*`, werden die Räume aus dem Namensfeld gelesen. Findet sich kein Raum, bleibt die Raumliste leer — die Prüfung bleibt im Bestand.
 
@@ -247,8 +213,8 @@ Der Spike hat die tragende Annahme zur Hälfte bestätigt und zur Hälfte widerl
 - **THEN** führt das Backend ihn mit leerer Raumliste im Bestand, statt ihn zu verwerfen
 
 #### Scenario: Verdächtige Antwort beim Prüfungsabruf
-- **WHEN** die Antwort des Abrufs nur das Sieben-Tage-Standardfenster abdeckt oder leer ist, obwohl der Prüfungsbestand bisher Einträge führt
-- **THEN** protokolliert das System den Vorfall und behält den bisherigen Prüfungsbestand
+- **WHEN** eine Raumplan-Lieferung abgewiesen wird
+- **THEN** behält das System den bisherigen Prüfungsbestand
 
 ### Requirement: Abruf des Prüfungsbestands
 
@@ -309,14 +275,6 @@ Falls das Backend beim Ausliefern von Stammdaten nicht erreichbar ist, muss die 
 #### Scenario: Backend nicht erreichbar
 - **WHEN** die App beim ersten Start Stammdaten laden will und das Backend nicht erreichbar ist
 - **THEN** arbeitet sie mit dem im Anwendungspaket mitgelieferten Ausgangsbestand
-
-### Requirement: Rückfallliste der Studiengänge
-
-Das System muss eine Rückfallliste der Studiengänge vorhalten und ausliefern, falls das Hochschulsystem für Studiengänge nicht erreichbar ist. Herkunft: Recherche: alte apps/android-fb4, retrofit/TimeTableFallbackApi.java, 2026-08-25 (vormals API-F-240).
-
-#### Scenario: Hochschulsystem nicht erreichbar
-- **WHEN** das Hochschulsystem für Studiengänge nicht erreichbar ist
-- **THEN** liefert das Backend die Rückfallliste der Studiengänge aus
 
 ### Requirement: Abfrage-Endpunkt für den Prüfungsplan-Änderungszeitpunkt
 
@@ -675,6 +633,102 @@ Das System muss der App die gepflegten Laufwege für Berechtigte ausliefern. Die
 #### Scenario: Keine Laufwege gepflegt
 - **WHEN** noch kein Laufweg gepflegt ist
 - **THEN** antwortet das Backend mit einer leeren Liste, nicht mit einem Fehler
+
+### Requirement: Annahme von Hochschuldaten nur mit eigenem Schlüssel
+
+Das System muss Lieferungen des Abrufdienstes nur mit einem eigens dafür bestimmten Schlüssel annehmen. Der Schlüssel darf ausschließlich zum Liefern berechtigen, nicht zum Lesen; umgekehrt darf kein Benutzerkonto, auch keine Verwaltungsrolle, zum Liefern berechtigen. Das Backend muss ihn nur als Hash halten und zeitkonstant vergleichen. Ist kein Hash konfiguriert, muss es jede Lieferung abweisen. Herkunft: NEU, Change `fbws-datenannahme`, 2026-12-22 (ADR 0022).
+
+#### Scenario: Falscher Schlüssel
+- **WHEN** eine Lieferung ohne oder mit falschem Schlüssel eingeht
+- **THEN** antwortet das Backend mit 401 und dem Code `schluessel_ungueltig` und ändert nichts
+
+#### Scenario: Schlüssel zum Lesen verwendet
+- **WHEN** mit dem Schlüssel des Abrufdienstes Raumdaten abgerufen werden
+- **THEN** antwortet das Backend mit 401
+
+#### Scenario: Benutzerkonto liefert
+- **WHEN** eine angemeldete Person mit Verwaltungsrolle ohne Schlüssel liefert
+- **THEN** antwortet das Backend mit 401
+
+#### Scenario: Kein Schlüssel konfiguriert
+- **WHEN** auf dem Server kein Hash hinterlegt ist
+- **THEN** weist das Backend jede Lieferung ab, auch eine mit leerem Schlüssel
+
+### Requirement: Raumtermine des Abrufdienstes annehmen
+
+Das System muss die Raumtermine (INT-009) als vollständige Lieferung des Abrufdienstes annehmen und der App ausschließlich aus dem eigenen Zwischenspeicher ausliefern. Eine Lieferung muss mindestens 183 Tage ab dem laufenden Tag (Ortszeit Europe/Berlin) abdecken; für die Raumsuche übernimmt das System davon die ersten 28 Tage. Raumtermine, Räume und Prüfungsbestand muss es gemeinsam ersetzen oder gar nicht. Abweisen muss es mit 422 und dem Code `lieferung_unplausibel` eine Lieferung, die den Zeitraum nicht abdeckt, keine Räume nennt, keinen Termin enthält, obwohl der Zwischenspeicher Termine führt, einen Abrufzeitpunkt in der Zukunft trägt oder älter ist als der vorhandene Stand. Herkunft: NEU, Change `fbws-datenannahme`, 2026-12-22 (ADR 0022). Zuordnung des Raums aus dem Namensfeld: Recherche: INT-009-Spike, 2026-09-07. Ersetzt das Requirement „Raumtermine über Platzhalter-Aufruf beziehen" (vormals API-F-045).
+
+#### Scenario: Vollständige Lieferung
+- **WHEN** eine plausible Lieferung eingeht
+- **THEN** ersetzt sie den Zwischenspeicher, und der Stand trägt den Abrufzeitpunkt der Lieferung
+
+#### Scenario: Zeitraum zu kurz
+- **WHEN** eine Lieferung weniger als 183 Tage abdeckt oder erst nach dem laufenden Tag beginnt
+- **THEN** weist das Backend sie ab und behält den bisherigen Bestand
+
+#### Scenario: Leere Lieferung bei gefülltem Zwischenspeicher
+- **WHEN** eine Lieferung keinen Termin enthält, der Zwischenspeicher aber Termine führt
+- **THEN** weist das Backend sie ab und behält den bisherigen Bestand
+
+#### Scenario: Ältere Lieferung
+- **WHEN** eine Lieferung mit einem früheren Abrufzeitpunkt als dem des vorhandenen Stands eingeht
+- **THEN** weist das Backend sie ab
+
+#### Scenario: Raum aus dem Namensfeld
+- **WHEN** ein gelieferter Termin die Raumkennung `*` trägt und seine Bezeichnung einen oder mehrere Räume nennt
+- **THEN** gilt jeder dieser Räume zur Terminzeit als belegt
+
+#### Scenario: Termin ohne auswertbare Zeitangabe
+- **WHEN** ein gelieferter Termin nicht nach seinem Beginn endet oder eine unmögliche Uhrzeit trägt
+- **THEN** überspringt das System ihn, protokolliert den Vorfall und übernimmt die übrigen
+
+#### Scenario: Zeitumstellung
+- **WHEN** Termine vor und nach der Umstellung auf Sommerzeit um 10:00 Uhr beginnen
+- **THEN** liefert das Backend beide mit 10:00 Uhr Ortszeit aus
+
+### Requirement: Stundenplandaten annehmen und ausliefern
+
+Das System muss Studiengänge und ihre Termine (INT-001, INT-002) als vollständige Lieferung des Abrufdienstes annehmen und Berechtigten ausliefern: die Liste der Studiengänge und je Studiengang alle Termine sämtlicher Fachsemester und Gruppen. Abweisen muss es mit 422 und dem Code `lieferung_unplausibel` eine Lieferung ohne Studiengänge, mit doppelten Kurznamen, ohne einen einzigen Termin bei gefülltem Bestand, mit einem Abrufzeitpunkt in der Zukunft oder einem älteren als dem des vorhandenen Stands. Vor der ersten Lieferung muss es mit einem Fehler antworten statt mit einer leeren Liste. Herkunft: NEU, Change `fbws-datenannahme`, 2026-12-22 (ADR 0022). Ersetzt das Requirement „Rückfallliste der Studiengänge".
+
+#### Scenario: Studiengänge abrufen
+- **WHEN** eine berechtigte Person die Studiengänge abruft
+- **THEN** erhält sie alle gelieferten Studiengänge mit Prüfungsordnung, Fachsemestern und dem Alter des Bestands
+
+#### Scenario: Termine eines Studiengangs
+- **WHEN** eine berechtigte Person die Termine eines Studiengangs abruft
+- **THEN** erhält sie die Termine aller Fachsemester und Gruppen, ohne dass das Backend ihre Gruppe erfährt
+
+#### Scenario: Studiengang ohne Termine
+- **WHEN** ein gelieferter Studiengang im laufenden Semester keine Termine hat
+- **THEN** antwortet das Backend mit einer leeren Terminliste, nicht mit einem Fehler
+
+#### Scenario: Unbekannter Studiengang
+- **WHEN** die Termine eines nicht gelieferten Studiengangs abgerufen werden
+- **THEN** antwortet das Backend mit 404 und dem Code `studiengang_unbekannt`
+
+#### Scenario: Noch keine Lieferung
+- **WHEN** vor der ersten Lieferung Studiengänge oder Termine abgerufen werden
+- **THEN** antwortet das Backend mit 503 und dem Code `stundenplan_nicht_verfuegbar`
+
+#### Scenario: Lieferung ohne Termine
+- **WHEN** eine Lieferung keinen einzigen Termin enthält, der Bestand aber Termine führt
+- **THEN** weist das Backend sie ab und behält den bisherigen Bestand
+
+### Requirement: Ausbleibende Lieferungen erkennen
+
+Das System muss die Quelle als nicht erreichbar ausweisen, sobald die letzte Lieferung älter als drei Stunden ist, und den letzten Stand mit dessen Zeitpunkt weiter ausliefern. Ist sie älter als 24 Stunden, muss es das als Fehler protokollieren und im Health-Check als fehlgeschlagen melden. Solange kein Schlüssel konfiguriert ist, gilt das Ausbleiben nicht als Fehler. Herkunft: NEU, Change `fbws-datenannahme`, 2026-12-22 (ADR 0022).
+
+#### Scenario: Abrufdienst fällt kurz aus
+- **WHEN** die letzte Lieferung vier Stunden alt ist
+- **THEN** liefert das Backend den letzten Stand mit dessen Zeitpunkt und dem Hinweis, dass die Quelle zuletzt nicht erreichbar war
+
+#### Scenario: Abrufdienst fällt länger aus
+- **WHEN** die letzte Lieferung älter als 24 Stunden ist
+- **THEN** meldet der Health-Check die Annahme als fehlgeschlagen, und das Backend protokolliert einen Fehler
+
+#### Scenario: Annahme noch nicht eingerichtet
+- **WHEN** kein Schlüssel konfiguriert ist
+- **THEN** meldet der Health-Check keinen Fehler der Annahme
 
 ## Entfallene Anforderungen (historisch)
 

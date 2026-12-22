@@ -25,14 +25,14 @@ const VOLLSTAENDIGER_ROHSATZ = {
   studentSet: 'A-P',
   timeBegin: 800,
   timeEnd: '930',
-  dateBegin: 1_700_000_000,
-  dateEnd: 1_710_000_000,
+  gueltigVon: '2023-11-14T22:13:20Z',
+  gueltigBis: '2024-03-09T16:00:00+00:00',
   weekday: 'Mon',
   roomId: 'A.E.01',
   interval: 'weekly',
 };
 
-describe('SCHED-F-030 vollständiger FBWS-Rohsatz wird korrekt übernommen', () => {
+describe('SCHED-F-030 vollständiger Termin wird korrekt übernommen', () => {
   it('übernimmt die sechs sicher vorhandenen Felder sowie die optionalen Felder', () => {
     const ergebnis = normalizeOfficialTermin(VOLLSTAENDIGER_ROHSATZ);
     expect(ergebnis).toEqual({
@@ -80,8 +80,8 @@ describe('SCHED-F-030 optionale Felder dürfen fehlen', () => {
     expect(logErrorMock).not.toHaveBeenCalled();
   });
 
-  it('setzt den Gültigkeitszeitraum auf null, wenn dateBegin/dateEnd fehlen', () => {
-    const { dateBegin, dateEnd, ...rest } = VOLLSTAENDIGER_ROHSATZ;
+  it('setzt den Gültigkeitszeitraum auf null, wenn gueltigVon/gueltigBis fehlen', () => {
+    const { gueltigVon, gueltigBis, ...rest } = VOLLSTAENDIGER_ROHSATZ;
     const ergebnis = normalizeOfficialTermin(rest);
     expect(ergebnis?.gueltigVon).toBeNull();
     expect(ergebnis?.gueltigBis).toBeNull();
@@ -118,6 +118,12 @@ describe('SEC-F-060 unerwartete, aber vorhandene Werte werden protokolliert stat
     const ergebnis = normalizeOfficialTermin({ ...VOLLSTAENDIGER_ROHSATZ, courseType: 'X' });
     expect(ergebnis?.courseType).toBe('X');
     expect(logErrorMock).toHaveBeenCalledWith('normalize.courseType.unbekannt', expect.anything());
+  });
+
+  it('verwirft einen nicht auswertbaren Zeitpunkt und protokolliert es', () => {
+    const ergebnis = normalizeOfficialTermin({ ...VOLLSTAENDIGER_ROHSATZ, gueltigVon: 'bald' });
+    expect(ergebnis?.gueltigVon).toBeNull();
+    expect(logErrorMock).toHaveBeenCalledWith('normalize.gueltigVon', expect.anything());
   });
 
   it('ignoriert ein optionales Feld mit unerwartetem Typ und protokolliert es', () => {

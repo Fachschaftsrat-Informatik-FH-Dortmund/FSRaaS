@@ -4,12 +4,12 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@/theme';
-import { AppButton, MessageView } from '@/ui/primitives';
+import { MessageView } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 import { AsyncStates } from '@/ui/state/AsyncStates';
-import { useGruppenkennungErmitteln, useStudiengaenge, useTermineFuerEndpunkte } from '../api';
+import { useStudiengaenge, useTermineFuerEndpunkte } from '../api';
 import { auswahlbestandZustand } from '../quellenZustand';
-import { GRUPPENKENNUNG_MUSTER, useEinrichtung, useMatrikelnummer } from '../einrichtung';
+import { GRUPPENKENNUNG_MUSTER, useEinrichtung } from '../einrichtung';
 import { zaehleGruppenTreffer } from '../groupMatch';
 import { baueModulliste } from '../kursbaum';
 import { navigiereNachAbmeldung, useWeiterAktionAnmelden } from '../weiterAktion';
@@ -17,19 +17,13 @@ import { navigiereNachAbmeldung, useWeiterAktionAnmelden } from '../weiterAktion
 // Schritt zur Gruppenkennung (Requirement „Eigener Schritt für die
 // Gruppenkennung nach der Modulauswahl"): der eigene Bildschirm zwischen
 // Modulauswahl und Planungsmodus, aus `SetupScreen` herausgelöst (design.md,
-// Entscheidung 1). Er trägt beide Wege — die Ermittlung über die
-// Matrikelnummer (INT-019) an erster Stelle und das manuelle Textfeld
-// unmittelbar darunter, ohne Umschalter (Requirement „Gruppenkennung ohne
-// Matrikelnummer").
+// Entscheidung 1). Die Kennung wird von Hand eingegeben (Requirement „Eingabe
+// der Gruppenkennung von Hand") — ohne Anmeldung und ohne Matrikelnummer.
 //
 // Requirement „Gruppenkennung verpflichtend vor dem Planungsmodus": Es gibt
 // keinen Bedienweg mehr, der eine gesetzte Kennung ersatzlos entfernt. Ein leer
 // geräumtes Eingabefeld lässt den gespeicherten Stand stehen; allein
 // „Stundenplan zurücksetzen" im Verwaltungsblatt entfernt ihn.
-//
-// Keine Speicherung der Matrikelnummer: Sie wird ausschließlich über
-// `useMatrikelnummer` im Arbeitsspeicher gehalten, überlebt keinen Neustart und
-// geht an kein Ziel außer INT-019.
 
 export function GruppenkennungScreen() {
   const { t } = useTranslation();
@@ -37,19 +31,10 @@ export function GruppenkennungScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ module?: string }>();
 
-  const {
-    einrichtung,
-    loaded: einrichtungGeladen,
-    setGruppenkennung,
-    gruppenkennungVorschlagSetzen,
-    gruppenkennungVorschlagBestaetigen,
-    gruppenkennungVorschlagVerwerfen,
-  } = useEinrichtung();
-  const { matrikelnummer, loaded: matrikelnummerGeladen, setMatrikelnummer } = useMatrikelnummer();
-  const ermitteln = useGruppenkennungErmitteln();
+  const { einrichtung, loaded: einrichtungGeladen, setGruppenkennung } = useEinrichtung();
   const { studiengaenge, zustand: studiengaengeQuery } = useStudiengaenge();
 
-  // Requirement „Gruppenkennung ohne Matrikelnummer": einzelnes Textfeld statt
+  // Requirement „Eingabe der Gruppenkennung von Hand": einzelnes Textfeld statt
   // Buchstabengitter. Der Entwurf wird lokal gehalten und erst gespeichert,
   // wenn er dem verbindlichen Muster entspricht — eine unvollständige Eingabe
   // (Buchstabe ohne Zahl) bleibt sichtbar, ohne als Gruppenkennung zu gelten.
@@ -98,7 +83,7 @@ export function GruppenkennungScreen() {
   // Modulauswahl erreicht werden (nachträgliche Änderung). Dann entfällt die
   // Rückmeldung, statt auf den gesamten Auswahlbestand auszuweichen — genau die
   // Zahl, die dieser Change abschafft (design.md, Entscheidung 8).
-  const kandidat = einrichtung.gruppenkennungVorschlag ?? einrichtung.gruppenkennung;
+  const kandidat = einrichtung.gruppenkennung;
   const treffer = useMemo(
     () =>
       kandidat && modulSchluessel.length > 0
@@ -131,21 +116,12 @@ export function GruppenkennungScreen() {
 
   useWeiterAktionAnmelden(gespeicherteKennung !== null, weiter);
 
-  if (!einrichtungGeladen || !matrikelnummerGeladen) {
+  if (!einrichtungGeladen) {
     return (
       <Screen center>
         <MessageView busy title={t('states.loading')} />
       </Screen>
     );
-  }
-
-  function matrikelnummerErmitteln() {
-    if (!matrikelnummer) return;
-    ermitteln.mutate(matrikelnummer, {
-      onSuccess: (kennungGefunden) => {
-        if (kennungGefunden) gruppenkennungVorschlagSetzen(kennungGefunden);
-      },
-    });
   }
 
   function aendereGruppenkennungEntwurf(text: string) {
@@ -179,58 +155,6 @@ export function GruppenkennungScreen() {
           <Text style={[styles.hinweisKlein, { color: colors.danger }]} accessibilityLiveRegion="polite">
             {t('schedule.gruppenkennungFehlt')}
           </Text>
-        ) : null}
-      </View>
-
-      {/* Requirement „Voreingestellter Weg": Matrikelnummer zuerst, das
-          manuelle Feld unmittelbar darunter — kein Umschalter zwischen
-          beiden Wegen. */}
-      <View style={styles.abschnitt}>
-        <Text style={[styles.hinweisKlein, { color: colors.textMuted }]}>{t('schedule.matrikelnummerLabel')}</Text>
-        <TextInput
-          accessibilityLabel={t('schedule.matrikelnummerLabel')}
-          placeholder={t('schedule.matrikelnummerLabel')}
-          keyboardType="number-pad"
-          value={matrikelnummer ?? ''}
-          onChangeText={setMatrikelnummer}
-          style={[styles.input, { borderColor: colors.border, color: colors.text }]}
-        />
-        <AppButton
-          label={t('schedule.matrikelnummerErmitteln')}
-          onPress={matrikelnummerErmitteln}
-          disabled={!matrikelnummer || ermitteln.isPending}
-          variant="secondary"
-        />
-
-        {ermitteln.isPending ? (
-          <Text style={{ color: colors.textMuted }}>{t('schedule.matrikelnummerLaedt')}</Text>
-        ) : null}
-
-        {ermitteln.isError ? (
-          <View style={styles.abschnitt}>
-            <Text style={{ color: colors.danger }}>{t('schedule.matrikelnummerFehler')}</Text>
-            <AppButton variant="secondary" label={t('common.retry')} onPress={matrikelnummerErmitteln} />
-          </View>
-        ) : null}
-
-        {ermitteln.isSuccess && ermitteln.data === null && !einrichtung.gruppenkennungVorschlag ? (
-          <Text style={{ color: colors.textMuted }}>{t('schedule.matrikelnummerNichtGefunden')}</Text>
-        ) : null}
-
-        {einrichtung.gruppenkennungVorschlag ? (
-          <View style={[styles.vorschlag, { borderColor: colors.accent }]}>
-            <Text style={{ color: colors.text }}>
-              {t('schedule.vorschlagText', { kennung: einrichtung.gruppenkennungVorschlag })}
-            </Text>
-            <View style={styles.vorschlagAktionen}>
-              <AppButton label={t('schedule.vorschlagUebernehmen')} onPress={gruppenkennungVorschlagBestaetigen} />
-              <AppButton
-                variant="secondary"
-                label={t('schedule.vorschlagAblehnen')}
-                onPress={gruppenkennungVorschlagVerwerfen}
-              />
-            </View>
-          </View>
         ) : null}
       </View>
 
@@ -277,6 +201,4 @@ const styles = StyleSheet.create({
   hinweisKlein: { fontSize: 13 },
   zeileText: { fontSize: 15, flex: 1 },
   input: { minHeight: 44, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, fontSize: 16 },
-  vorschlag: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 10 },
-  vorschlagAktionen: { flexDirection: 'row', gap: 10 },
 });

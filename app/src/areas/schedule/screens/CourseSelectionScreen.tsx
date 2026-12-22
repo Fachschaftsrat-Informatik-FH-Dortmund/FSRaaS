@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
+import { NurFuerBerechtigte } from '@/auth/NurFuerBerechtigte';
 import { AnkerListe } from '@/ui/AnkerListe';
 import { useTheme } from '@/theme';
 import { ConfirmDialog } from '@/ui/ConfirmDialog';
@@ -19,6 +20,7 @@ import { navigiereNachAbmeldung, useWeiterAktionAnmelden } from '../weiterAktion
 import { planEintraegeFuerModul } from '../planungsstand';
 import { useScheduleEntries } from '../planStore';
 import type { OfficialTermin, PlanEntry } from '../typen';
+import { StandHinweis } from '../ui/StandHinweis';
 
 export { planEintraegeFuerModul };
 
@@ -38,14 +40,23 @@ function abschnittSchluessel(kennung: ModulAbschnitt['kennung']): string {
   return kennung.art === 'fachsemester' ? `fachsemester:${kennung.grade}` : `endpunkt:${kennung.name}`;
 }
 
+/** Requirement „Einrichtung des Stundenplans nur nach Anmeldung". */
 export function CourseSelectionScreen() {
+  return (
+    <NurFuerBerechtigte>
+      <Modulauswahl />
+    </NurFuerBerechtigte>
+  );
+}
+
+function Modulauswahl() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const router = useRouter();
 
   const { einrichtung, loaded: einrichtungGeladen } = useEinrichtung();
   const { entries, loaded: planGeladen, entfernen } = useScheduleEntries();
-  const { studiengaenge, zustand: studiengaengeQuery } = useStudiengaenge();
+  const { studiengaenge, zustand: studiengaengeQuery, standZeitpunkt } = useStudiengaenge();
 
   const gewaehlteEndpunkte = useMemo(
     () =>
@@ -188,6 +199,7 @@ export function CourseSelectionScreen() {
 
   return (
     <Screen tight>
+      <StandHinweis zeitpunkt={standZeitpunkt ?? termineQuery.veraltetSeit} />
       <TextInput
         accessibilityLabel={t('schedule.kurseSuchePlatzhalter')}
         placeholder={t('schedule.kurseSuchePlatzhalter')}

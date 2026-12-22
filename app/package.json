@@ -13,7 +13,6 @@
     "lizenzen": "node scripts/lizenzen.mjs",
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "test:contract": "jest --config jest.contract.config.js",
     "lint": "eslint ."
   },
   "dependencies": {

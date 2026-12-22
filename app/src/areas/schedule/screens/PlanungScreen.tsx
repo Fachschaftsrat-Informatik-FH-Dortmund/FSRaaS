@@ -6,6 +6,8 @@ import { useNavigation, usePreventRemove, type NavigationAction } from 'expo-rou
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 
+import { useAuth } from '@/auth/AuthProvider';
+import { NurFuerBerechtigte } from '@/auth/NurFuerBerechtigte';
 import { useTheme } from '@/theme';
 import { SCHEDULE_NEUTRAL } from '@/theme/tokens';
 import { ConfirmDialog } from '@/ui/ConfirmDialog';
@@ -144,6 +146,7 @@ export function PlanungScreen() {
   const { einrichtung, loaded: einrichtungGeladen } = useEinrichtung();
   const { entries, loaded: planGeladen, mehrereUebernehmen } = useScheduleEntries();
   const { studiengaenge, zustand: studiengaengeQuery } = useStudiengaenge();
+  const { istFb4Angehoerig } = useAuth();
   const { einstellungen: ansichtEinstellungen, toggleHervorhebung } = useAnsichtEinstellungen();
   // Die Planungseinstellungen gehen erst beim Auslösen des Vorschlags ein;
   // bis sie geladen sind, gelten ihre Vorgaben — kein eigener Ladezustand.
@@ -210,7 +213,7 @@ export function PlanungScreen() {
 
   // Requirement „Vorbelegung eindeutiger Veranstaltungen": einmalig beim Öffnen.
   useEffect(() => {
-    if (seedRef.current || !allesGeladen || relevanteModule.length === 0) return;
+    if (seedRef.current || !istFb4Angehoerig || !allesGeladen || relevanteModule.length === 0) return;
     seedRef.current = true;
     // Derselbe Rohtermin kann als einziger Slot seiner Art in mehreren Modulen
     // stehen — er wird nur einmal vorbelegt (Change
@@ -224,7 +227,7 @@ export function PlanungScreen() {
       setSessionEntscheidungen(vorbelegbar.map((slot) => baueSessionEintrag(slot)));
       setVorbelegtHinweisAnzahl(vorbelegbar.length);
     }
-  }, [allesGeladen, relevanteModule, gespeicherterPlanRelevant, ansichtEinstellungen.farbautomatik]);
+  }, [istFb4Angehoerig, allesGeladen, relevanteModule, gespeicherterPlanRelevant, ansichtEinstellungen.farbautomatik]);
 
   const gespeichertSichtbar = useMemo(
     () =>
@@ -268,6 +271,11 @@ export function PlanungScreen() {
     entfernteIds.size > 0 ||
     Object.keys(anpinnAenderungen).length > 0 ||
     hatNeueVermerke;
+
+  // Requirement „Einrichtung des Stundenplans nur nach Anmeldung". Läuft die
+  // Sitzung während der Planung ab, bleiben ungesicherte Änderungen sichtbar,
+  // bis sie gesichert oder verworfen sind — erst dann greift die Sperre.
+  const gesperrt = !istFb4Angehoerig && !hatUngesicherteAenderungen;
 
   const verwerfeZwischenstand = useCallback(() => {
     setSessionEntscheidungen([]);
@@ -336,7 +344,7 @@ export function PlanungScreen() {
   // Entscheidung 1) — auch nicht beim späteren Unmount. Sonst mutiert dieser
   // Effekt die Kopfzeile erneut, während der Bildschirm bereits verlassen wird.
   useEffect(() => {
-    if (gesichert) {
+    if (gesichert || gesperrt) {
       registriereePlanungAktion(null);
       return undefined;
     }
@@ -346,7 +354,7 @@ export function PlanungScreen() {
       verwerfen: () => setVerwerfenBestaetigen(true),
     });
     return () => registriereePlanungAktion(null);
-  }, [gesichert, hatUngesicherteAenderungen, sichern]);
+  }, [gesichert, gesperrt, hatUngesicherteAenderungen, sichern]);
 
   // Requirement „Rückfrage beim Verlassen mit ungesicherten Änderungen".
   const [pendingAction, setPendingAction] = useState<NavigationAction | null>(null);
@@ -575,6 +583,8 @@ export function PlanungScreen() {
       scrollZielRef.current = null;
     }
   }
+
+  if (gesperrt) return <NurFuerBerechtigte>{null}</NurFuerBerechtigte>;
 
   if (!einrichtungGeladen || !planGeladen) {
     return (

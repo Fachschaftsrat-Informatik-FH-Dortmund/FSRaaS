@@ -6,6 +6,16 @@
  * INT-002 selbst liefert im geprüften Bestand nur Mon..Fri (integrations.md). */
 export type Weekday = 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun';
 
+/** Ein Endpunkt des Lehrangebots (INT-001), wie ihn das eigene Backend liefert. */
+export interface FbwsStudiengang {
+  name: string;
+  sname: string;
+  /** Fachsemester als Zeichenketten; `*` steht für „alle". */
+  grades: string[];
+  /** Prüfungsordnung, z. B. `"2019"`; `null` bei Angeboten ohne eine. */
+  po: string | null;
+}
+
 /** Veranstaltungsart, beobachtete INT-002-Werte (integrations.md, Feld `courseType`).
  * `PR` (Blockwochen) und `S` (Seminare) ergänzt über die Live-Abfrage vom
  * 2026-09-08 — keine abgeschlossene Werteliste, `normalize.ts` übernimmt auch
