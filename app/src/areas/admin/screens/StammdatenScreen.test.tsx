@@ -149,3 +149,39 @@ describe('Pflege der Stammdaten-Listen', () => {
     expect(screen.queryByText('Abbrechen')).toBeNull();
   });
 });
+
+describe('Pflege der Stammdaten-Listen', () => {
+  it.each(['', '1,5'])('Reihenfolge „%s": Eingabe bleibt, Meldung, nichts gespeichert', (eingabe) => {
+    renderScreen();
+    fireEvent.changeText(screen.getByLabelText('Reihenfolge'), eingabe);
+    expect(screen.getByLabelText('Reihenfolge').props.value).toBe(eingabe);
+    fireEvent.press(screen.getByText('Speichern'));
+
+    expect(screen.getByText(/„Reihenfolge“ braucht eine ganze Zahl/)).toBeTruthy();
+    expect(mockMutate).not.toHaveBeenCalled();
+  });
+});
+
+describe('Ändern von Semesterterminen und Ticket-Bildausschnitt', () => {
+  it('lehnt einen geleerten Bildausschnitt-Wert ab, statt 0 zu speichern', () => {
+    renderScreen();
+    fireEvent.changeText(screen.getByLabelText('Rechts'), '');
+    expect(screen.getByLabelText('Rechts').props.value).toBe('');
+    fireEvent.press(screen.getByText('Speichern'));
+
+    expect(screen.getByText(/„Rechts“ braucht eine ganze Zahl/)).toBeTruthy();
+    expect(mockMutate).not.toHaveBeenCalled();
+  });
+
+  it('speichert eingegebene Zahlen als Zahlen', async () => {
+    mockMutate.mockResolvedValueOnce({});
+    renderScreen();
+    fireEvent.changeText(screen.getByLabelText('Rechts'), '420');
+    fireEvent.press(screen.getByText('Speichern'));
+
+    expect(await screen.findByText('Gespeichert.')).toBeTruthy();
+    const { daten } = mockMutate.mock.calls[0]![0];
+    expect(daten.ticketBildausschnitt).toEqual({ links: 0, oben: 0, rechts: 420, unten: 0 });
+    expect(daten.mensen[0].reihenfolge).toBe(10);
+  });
+});

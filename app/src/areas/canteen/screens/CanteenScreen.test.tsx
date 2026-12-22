@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { RefreshControl } from 'react-native';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { AppState, PanResponder, RefreshControl, type AppStateStatus } from 'react-native';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import { AppError } from '@/errors/AppError';
 import { ThemeProvider } from '@/theme';
@@ -1017,5 +1017,97 @@ describe('Lokale Benachrichtigung bei Lieblingsgericht im Tagesplan', () => {
 
     fireEvent.press(screen.getByText('Verstanden'));
     expect(screen.queryByText('Benachrichtigungen sind aus')).toBeNull();
+  });
+});
+
+describe('Tageswechsel durch Wischen', () => {
+  it('blättert bei wiederholtem Wischen jeweils vom angezeigten Tag aus', async () => {
+    const erzeugen = jest.spyOn(PanResponder, 'create');
+    renderScreen();
+    await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
+    // Die erste Konfiguration ist die, die `useRef` behält.
+    const wischen = () =>
+      act(() => {
+        erzeugen.mock.calls[0]![0].onPanResponderRelease!({} as never, { dx: -100, dy: 0 } as never);
+      });
+
+    wischen();
+    expect(screen.getByText('Dienstag, 08.09.2026')).toBeTruthy();
+    wischen();
+    expect(screen.getByText('Mittwoch, 09.09.2026')).toBeTruthy();
+    erzeugen.mockRestore();
+  });
+});
+
+describe('Aktueller Tag als Ausgangspunkt der Tagesauswahl', () => {
+  let melden: (s: AppStateStatus) => void;
+  let abo: jest.SpyInstance;
+  beforeEach(() => {
+    abo = jest.spyOn(AppState, 'addEventListener').mockImplementation((_typ, hoerer) => {
+      melden = hoerer as (s: AppStateStatus) => void;
+      return { remove: jest.fn() } as never;
+    });
+  });
+  afterEach(() => {
+    abo.mockImplementation(() => ({ remove: jest.fn() }) as never);
+    jest.setSystemTime(MONTAG);
+  });
+  const naechsterMorgen = (tag: number) =>
+    act(() => {
+      jest.setSystemTime(new Date(2026, 8, tag, 8, 0, 0));
+      melden('active');
+    });
+
+  it('geht beim Zurückkehren in den Vordergrund mit, wenn die Ansicht auf heute stand', () => {
+    renderScreen();
+    naechsterMorgen(8);
+    expect(screen.getByText('Dienstag, 08.09.2026')).toBeTruthy();
+    expect(screen.queryByLabelText('Datum auf heute zurücksetzen')).toBeNull();
+  });
+
+  it('lässt einen bewusst gewählten anderen Tag stehen', () => {
+    renderScreen();
+    fireEvent.press(screen.getByLabelText('Nächster Tag'));
+    fireEvent.press(screen.getByLabelText('Nächster Tag'));
+    naechsterMorgen(8);
+    expect(screen.getByText('Mittwoch, 09.09.2026')).toBeTruthy();
+    expect(screen.getByLabelText('Datum auf heute zurücksetzen')).toBeTruthy();
+  });
+
+  it('bemerkt den Datumswechsel auch bei durchgehend geöffneter App', () => {
+    const takt = jest.spyOn(globalThis, 'setInterval');
+    renderScreen();
+    const minuetlich = takt.mock.calls.filter((c) => c[1] === 60_000).map((c) => c[0] as () => void);
+    act(() => {
+      jest.setSystemTime(new Date(2026, 8, 8, 0, 0, 30));
+      minuetlich.forEach((f) => f());
+    });
+    expect(screen.getByText('Dienstag, 08.09.2026')).toBeTruthy();
+    takt.mockRestore();
+  });
+});
+
+describe('Sichtbare Fehlermeldung beim Ladefehler', () => {
+  const ladefehler = () => qr(undefined, { isError: true, error: new Error('x') });
+  beforeEach(() => {
+    mockSelection = { ids: ['Mensa', 'Sued'], loaded: true, toggle: jest.fn(), move: jest.fn() };
+    mockPlaene = { Mensa: qr([gericht()]), Sued: ladefehler() };
+  });
+
+  it.each(['mensa', 'kategorie'])('kennzeichnet eine ausgefallene Mensa, die übrigen bleiben (Gruppierung %s)', async (gruppierung) => {
+    mockPreset = { ...mockPreset, gruppierung };
+    renderScreen();
+    await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
+    expect(screen.getByText(/Speiseplan konnte nicht geladen werden/)).toBeTruthy();
+    expect(screen.queryByText(/kein Speiseplan vor/)).toBeNull();
+    fireEvent.press(screen.getByText('Erneut versuchen'));
+    expect(mockPlaene.Sued.refetch).toHaveBeenCalled();
+  });
+
+  it('meldet den Fehler statt „Heute kein Angebot", wenn sonst nichts angeboten wird', async () => {
+    mockPlaene.Mensa = qr([]);
+    renderScreen();
+    await waitFor(() => expect(screen.getByText(/Speiseplan konnte nicht geladen werden/)).toBeTruthy());
+    expect(screen.queryByText('Heute kein Angebot')).toBeNull();
   });
 });

@@ -454,3 +454,46 @@ public class RatenbegrenzungKontofreierSchreibpfade
         Assert.DoesNotContain("unbekannt", System.Text.Json.JsonSerializer.Serialize(gespeichert));
     }
 }
+
+/// <summary>Requirement „Gültigkeitsdauer einer Besetzt-Meldung" bei abweichendem Abfragezeitpunkt.</summary>
+public class GueltigkeitsdauerEinerBesetztMeldungZumAbfragezeitpunkt
+{
+    static async Task<int> Anzahl(BesetztMeldungUmgebung u, DateTimeOffset zeitpunkt)
+    {
+        var json = await u.Client.GetFromJsonAsync<System.Text.Json.JsonElement>(
+            $"/v1/raeume/uebersicht?zeitpunkt={Uri.EscapeDataString(zeitpunkt.ToString("O"))}");
+        return json.GetProperty("raeume").EnumerateArray()
+            .Single(r => r.GetProperty("roomId").GetString() == "A.E.01")
+            .GetProperty("besetztMeldungen").GetInt32();
+    }
+
+    [Fact]
+    public async Task Meldung_nach_dem_angefragten_Zeitpunkt_zaehlt()
+    {
+        using var u = new BesetztMeldungUmgebung();
+        u.Zeit.Jetzt = BesetztMeldungUmgebung.Start.AddMinutes(5);
+        await u.Melden("A.E.01");
+
+        Assert.Equal(1, await Anzahl(u, BesetztMeldungUmgebung.Start));
+    }
+
+    [Fact]
+    public async Task Abgelaufene_Meldung_zaehlt_auch_bei_zurueckliegendem_Zeitpunkt_nicht()
+    {
+        using var u = new BesetztMeldungUmgebung();
+        await u.Melden("A.E.01");
+        u.Zeit.Jetzt = BesetztMeldungUmgebung.Start.AddMinutes(91);
+
+        Assert.Equal(0, await Anzahl(u, BesetztMeldungUmgebung.Start));
+    }
+
+    [Fact]
+    public async Task Kuenftiger_Zeitpunkt_bleibt_Bezug()
+    {
+        using var u = new BesetztMeldungUmgebung();
+        await u.Melden("A.E.01");
+
+        Assert.Equal(1, await Anzahl(u, BesetztMeldungUmgebung.Start.AddMinutes(60)));
+        Assert.Equal(0, await Anzahl(u, BesetztMeldungUmgebung.Start.AddMinutes(120)));
+    }
+}

@@ -178,7 +178,9 @@
     "schliessungGrundBis": "{{grund}}, bis {{datum}}",
     "schliessungBis": "Geschlossen bis {{datum}}",
     "keinSpeiseplan": "Für diesen Tag liegt kein Speiseplan vor.",
+    "ladefehler": "Speiseplan konnte nicht geladen werden.",
     "keinSpeiseplanMensa": "{{mensa}}: für diesen Tag liegt kein Speiseplan vor.",
+    "ladefehlerMensa": "{{mensa}}: Speiseplan konnte nicht geladen werden.",
     "wiederGeoeffnet": "Wieder geöffnet am {{tag}}.",
     "wiederGeoeffnetDatum": "({{datum}})",
     "mensaGefiltert": "Alle Gerichte dieser Mensa sind durch deine Filter ausgeblendet.",
@@ -771,6 +773,7 @@
       "add": "Zeile hinzufügen",
       "selfRef": "Ein Laufweg darf nicht auf dieselbe Raumkennung verweisen.",
       "unvollstaendig": "Nicht gespeichert: In mindestens einer Zeile fehlt eine Raumkennung. Ergänze sie oder entferne die Zeile.",
+      "gewichtUngueltig": "Nicht gespeichert: Die Minutenangabe in Zeile {{zeile}} fehlt oder ist ungültig. Erlaubt ist eine Zahl ab 0, z. B. 1,5.",
       "unknownRooms": "Gespeichert. Unbekannte Raumkennungen: {{rooms}}"
     },
     "stammdaten": {
@@ -784,6 +787,7 @@
       "mensaId": "Kennung",
       "quelleId": "ITMC-Nummer (optional)",
       "order": "Reihenfolge",
+      "zahlFehler": "Nicht gespeichert: „{{feld}}“ braucht eine ganze Zahl.",
       "default": "Standardauswahl",
       "roomId": "Raumkennung",
       "size": "Größe",
@@ -846,7 +850,8 @@
       "titelZuLang": "Der Titel ist zu lang (höchstens 200 Zeichen).",
       "textZuLang": "Der Text ist zu lang (höchstens 20 000 Zeichen).",
       "offline": "Ohne Verbindung kann nicht gespeichert werden. Deine Eingabe bleibt erhalten.",
-      "unbekannt": "Diese Meldung gibt es nicht (mehr)."
+      "unbekannt": "Diese Meldung gibt es nicht (mehr).",
+      "nichtVeroeffentlicht": "Gespeichert, aber nicht veröffentlicht. Bitte erneut veröffentlichen."
     }
   },
   "raum": {
