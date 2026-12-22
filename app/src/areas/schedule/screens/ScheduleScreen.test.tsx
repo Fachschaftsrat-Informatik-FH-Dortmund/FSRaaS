@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 
 import { StyleSheet } from 'react-native';
 
-import { removeKey, writeJson } from '@/storage/kv';
+import { readJson, removeKey, writeJson } from '@/storage/kv';
 import { ThemeProvider } from '@/theme';
 import { __resetAnsichtEinstellungenForTest, __resetAnsichtsstandForTest } from '../ansichtEinstellungen';
 import { __resetEinblendungsStandForTest, __setzeEinblendungsStandForTest } from '../einblendungsStand';
@@ -51,12 +51,14 @@ function mockGeladen(data: unknown) {
   };
 }
 let mockStudiengaengeZustand: any;
+let mockIstRueckfall = false;
 
 jest.mock('../api', () => ({
   useVorlesungszeit: () => mockVorlesungszeit,
   useStudiengaenge: () => ({
     studiengaenge: mockStudiengaenge,
     zustand: mockStudiengaengeZustand ?? mockGeladen(mockStudiengaenge),
+    istRueckfall: mockIstRueckfall,
   }),
   useTermineFuerEndpunkte: () => mockAuswahlbestand,
 }));
@@ -195,6 +197,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockVorlesungszeit = { data: { von: null, bis: null } };
   mockStudiengaengeZustand = undefined;
+  mockIstRueckfall = false;
   mockStudiengaenge = [];
   mockAuswahlbestand = {
     termine: [],
@@ -611,6 +614,46 @@ describe('Hinweis bei Semesterwechsel', () => {
   });
 });
 
+describe('Hinweis bei Semesterwechsel', () => {
+  const INPBPI = { sname: 'INPBPI', name: 'Praktische Informatik', grades: ['1', '2', '3'] };
+  const BLOCKWOCHE = { sname: 'Blockwoche1', name: 'Blockwoche 1', grades: ['0'] };
+  const gemerkt = () => readJson<{ endpunkte: string[] } | null>('scheduleSemesterstand', null);
+  const HINWEIS = /Das Lehrangebot hat sich geändert/;
+
+  it('Erster Abgleich: merkt den Stand beim ersten Start und weist bei geänderter Liste darauf hin', async () => {
+    mockStudiengaenge = [INPBPI];
+    await seed([ANALYSIS]);
+    await zeige();
+    await waitFor(async () => expect(await gemerkt()).toEqual({ endpunkte: ['INPBPI'] }));
+    expect(screen.queryByText(HINWEIS)).toBeNull();
+
+    screen.unmount();
+    __resetSemesterstandForTest();
+    mockStudiengaenge = [INPBPI, BLOCKWOCHE];
+    await zeige();
+
+    await waitFor(() => expect(screen.getByText(HINWEIS)).toBeTruthy());
+    // Allein „Passt so" schreibt den Stand fort.
+    expect(await gemerkt()).toEqual({ endpunkte: ['INPBPI'] });
+  });
+
+  it.each([
+    ['aus der Rückfallliste', () => { mockStudiengaenge = [INPBPI]; mockIstRueckfall = true; }],
+    ['bei fehlgeschlagenem Abruf', () => {
+      mockStudiengaenge = [INPBPI];
+      mockStudiengaengeZustand = { ...mockGeladen([INPBPI]), error: new Error('offline') };
+    }],
+    ['bei leerer Liste', () => { mockStudiengaenge = []; }],
+  ])('Abgleich nicht möglich: merkt %s keinen Stand', async (_fall, vorbereiten) => {
+    vorbereiten();
+    await seed([ANALYSIS]);
+    await zeige();
+    await new Promise((r) => setTimeout(r, 50));
+
+    expect(await gemerkt()).toBeNull();
+  });
+});
+
 describe('Kein selbsttätiges Entfernen des Stundenplans', () => {
   it('Semesterwechsel erkannt: bietet das Anpassen an, entfernt aber keinen Termin', async () => {
     mockStudiengaenge = [{ sname: 'TUPB', name: 'Tutorien', grades: ['0'] }]; // INPBPI ist verschwunden
@@ -830,6 +873,40 @@ describe('Einblenden aller Veranstaltungen gewählter Module', () => {
       );
       expect(uebungen).toHaveLength(1);
       expect(uebungen[0]!.studentSet).toBe('A-B');
+    });
+  });
+});
+
+describe('Einblenden aller Veranstaltungen gewählter Module', () => {
+  it('Anstelle bei einem Modul ohne Kennung: lässt die Termine anderer Module ohne Kennung stehen', async () => {
+    const vorlesung = terminRoh({ courseId: '' });
+    const uebung = terminRoh({ courseId: '', courseType: 'Ü', studentSet: 'A-B', timeBeginMin: 600, timeEndMin: 690 });
+    await seed([
+      offiziell({ id: 'v', courseId: '', name: 'Mathematik für Informatik 3' }),
+      offiziell({ id: 'ue', courseId: '', name: 'Mathematik für Informatik 3', courseType: 'Ü', timeBeginMin: 720, timeEndMin: 810 }),
+      offiziell({ id: 'fremd', courseId: '', name: 'Datenbanken', courseType: 'Ü', weekday: 'Mon' }),
+    ]);
+    __setzeEinblendungsStandForTest({ alternativen: true });
+    mockStudiengaenge = [{ sname: 'INPBPI', name: 'Bachelor Informatik', grades: ['2'] }];
+    mockAuswahlbestand = {
+      termine: [vorlesung, uebung],
+      perEndpunkt: [{ sname: 'INPBPI', name: 'Bachelor Informatik', termine: [vorlesung, uebung] }],
+      alleGeladen: true,
+      isPending: false,
+      isError: false,
+      isFetching: false,
+      refetch: jest.fn(),
+    };
+    await zeige();
+
+    fireEvent.press(screen.getByLabelText(/10:00–11:30 · Mathematik für Informatik 3.*Alternative/));
+    fireEvent.press(screen.getByText('Anstelle des eigenen Termins'));
+
+    await waitFor(async () => {
+      const ids = (await readScheduleEntries()).map((e) => e.id);
+      expect(ids).not.toContain('ue');
+      expect(ids).toEqual(expect.arrayContaining(['v', 'fremd']));
+      expect(ids).toHaveLength(3);
     });
   });
 });
