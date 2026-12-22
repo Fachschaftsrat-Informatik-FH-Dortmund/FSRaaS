@@ -201,7 +201,7 @@ async function zeige(client?: QueryClient) {
   );
   // Nur mit Berechtigung und künftiger Prüfung fragt die Ansicht selbst etwas ab.
   render(client ? <QueryClientProvider client={client}>{bildschirm}</QueryClientProvider> : bildschirm);
-  await waitFor(() => expect(screen.queryByText('Wird geladen …')).toBeNull());
+  await waitFor(() => expect(screen.queryByText('Wird geladen …') === null).toBe(true));
 }
 
 // Das erste Bild im Testprozess kann unter Last länger als die Vorgabe von 1 s dauern.
@@ -361,7 +361,7 @@ describe('Anzeige nur im Gültigkeitszeitraum', () => {
     expect(screen.getByText('Analysis')).toBeTruthy();
 
     fireEvent.press(screen.getByLabelText('Nächste Woche'));
-    await waitFor(() => expect(screen.queryByText('Analysis')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Analysis') === null).toBe(true));
   });
 });
 
@@ -514,7 +514,7 @@ describe('Hervorhebung des laufenden Termins und der aktuellen Uhrzeit', () => {
     await zeige();
 
     fireEvent.press(screen.getByLabelText(/^Mo /));
-    await waitFor(() => expect(screen.queryByLabelText('Jetzt 10:30')).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText('Jetzt 10:30') === null).toBe(true));
   });
 
   it('Uhrzeit vor dem ersten Termin', async () => {
@@ -604,7 +604,7 @@ describe('Hinweis bei Semesterwechsel', () => {
     );
 
     fireEvent.press(screen.getByLabelText('Passt so'));
-    await waitFor(() => expect(screen.queryByText(/Das Lehrangebot hat sich geändert/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/Das Lehrangebot hat sich geändert/) === null).toBe(true));
   });
 
   it('Gewählter Endpunkt entfallen: weist darauf hin, ohne die Auswahl selbsttätig zu ändern', async () => {
@@ -1031,7 +1031,7 @@ describe('Aufnehmen eines Moduls aus der Einblendung', () => {
     fireEvent.press(screen.getByLabelText(/Rechnernetze.*Nicht gewählt/));
     fireEvent.press(screen.getByText('Nicht aufnehmen'));
 
-    await waitFor(() => expect(screen.queryByText('Nicht gewählte Veranstaltung')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Nicht gewählte Veranstaltung') === null).toBe(true));
     expect(mockPush).not.toHaveBeenCalled();
     expect(await readScheduleEntries()).toEqual([ANALYSIS_EIGEN]);
   });
@@ -1362,7 +1362,7 @@ describe('Kein kommentarloses Löschen bei inkonsistentem Bestand', () => {
     expect(await screen.findByText(/2 gespeicherte Einträge deines Stundenplans ließen sich nicht lesen/)).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Verstanden'));
 
-    await waitFor(() => expect(screen.queryByText(/nicht lesen/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/nicht lesen/) === null).toBe(true));
   });
 
   it('weist auch beim leeren Plan auf einen nicht lesbaren Gesamtbestand hin', async () => {

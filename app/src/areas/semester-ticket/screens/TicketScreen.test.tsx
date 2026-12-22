@@ -232,7 +232,7 @@ describe('Löschen des hinterlegten Tickets', () => {
     fireEvent.press(screen.getByRole('button', { name: 'Ticket löschen' }));
     fireEvent.press(screen.getByRole('button', { name: 'Abbrechen' }));
 
-    await waitFor(() => expect(screen.queryByText(/lässt sich nicht rückgängig machen/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/lässt sich nicht rückgängig machen/) === null).toBe(true));
     expect(screen.getByTestId('ticket-bild')).toBeTruthy();
     expect(__dateien.size).toBe(1);
   });

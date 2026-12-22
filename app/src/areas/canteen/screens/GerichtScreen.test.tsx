@@ -416,7 +416,7 @@ describe('Ändern der eigenen Bewertung', () => {
       fireEvent.press(screen.getByRole('button', { name: 'Auf „gut“ ändern' }));
     });
     await waitFor(() => expect(zeilen.map((z) => z.stufe)).toEqual([2]));
-    await waitFor(() => expect(screen.queryByText('Heute schon auf einem anderen Gerät bewertet.')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Heute schon auf einem anderen Gerät bewertet.') === null).toBe(true));
     expect(gewaehlt('gut')).toBe(true);
   });
 });

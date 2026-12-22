@@ -52,7 +52,7 @@ async function zeige() {
       <TerminEditorScreen />
     </ThemeProvider>,
   );
-  await waitFor(() => expect(screen.queryByText('Wird geladen …')).toBeNull());
+  await waitFor(() => expect(screen.queryByText('Wird geladen …') === null).toBe(true));
 }
 
 function fuelle(felder: Record<string, string>) {

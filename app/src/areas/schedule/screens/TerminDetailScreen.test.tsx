@@ -91,7 +91,7 @@ async function zeige() {
       <TerminDetailScreen />
     </ThemeProvider>,
   );
-  await waitFor(() => expect(screen.queryByText('Wird geladen …')).toBeNull());
+  await waitFor(() => expect(screen.queryByText('Wird geladen …') === null).toBe(true));
 }
 
 beforeEach(() => {
@@ -295,7 +295,7 @@ describe('Bearbeiten und Löschen eigener Termine über sichtbaren Weg', () => {
     fireEvent.press(screen.getByLabelText('Abbrechen'));
 
     await waitFor(() =>
-      expect(screen.queryByText('Diesen Termin wirklich aus deinem Plan löschen?')).toBeNull(),
+      expect(screen.queryByText('Diesen Termin wirklich aus deinem Plan löschen?') === null).toBe(true),
     );
     expect(await readScheduleEntries()).toHaveLength(1);
   });
@@ -611,7 +611,7 @@ describe('Eigener Name je Modul', () => {
 
     fireEvent.press(within(dialog).getByLabelText('Entfernen'));
     await waitFor(async () => expect(await readModulnamen()).toEqual({}));
-    await waitFor(() => expect(screen.queryByLabelText('Eigenen Namen entfernen')).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText('Eigenen Namen entfernen') === null).toBe(true));
     expect(screen.getByLabelText('Eigener Name').props.value).toBe('');
   });
 
