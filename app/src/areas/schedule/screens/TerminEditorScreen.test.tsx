@@ -311,3 +311,19 @@ describe('Wiederkehrend oder einmalig bei eigenen Terminen: Wochentag eines einm
     expect(screen.getByTestId('wochentag-picker')).toBeTruthy();
   });
 });
+
+describe('Gültigkeitszeitraum je Eintrag änderbar: Bearbeiten eines wöchentlichen Termins', () => {
+  it('behält den im Termindetail gesetzten Zeitraum, wenn nur der Titel geändert wird', async () => {
+    await seed([eigen({ id: 'w1', gueltigVon: 1788000000, gueltigBis: 1790000000 })], { id: 'w1' });
+    await zeige();
+    fuelle({ Titel: 'Lerngruppe neu' });
+    fireEvent.press(screen.getByLabelText('Änderungen speichern'));
+
+    await waitFor(async () => expect((await readScheduleEntries())[0]).toMatchObject({ title: 'Lerngruppe neu' }));
+    expect((await readScheduleEntries())[0]).toMatchObject({
+      wiederkehrend: true,
+      gueltigVon: 1788000000,
+      gueltigBis: 1790000000,
+    });
+  });
+});

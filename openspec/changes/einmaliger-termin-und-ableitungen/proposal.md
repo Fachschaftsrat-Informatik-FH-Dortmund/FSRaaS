@@ -11,6 +11,7 @@ Drei Restpunkte aus dem Abgleich zu Issue #62 (Kommentar vom 2026-11-26):
 - Der Wochentag eines einmaligen eigenen Termins folgt aus seinem Datum: im Editor (Feld ausgeblendet), beim Einschränken auf einen Tag im Termindetail und beim Laden bereits gespeicherter Einträge.
 - Wochenansicht und Termindetail führen die Schlüsse der App mit Symbol in einer eigenen Zeile; Zeile und Symbole teilen sich alle drei Ansichten. In zu kleinen Zeitachsen-Kacheln steht nur das Symbol neben der Uhrzeit, der Vorlesetext trägt den Text. Setzt das bestehende Requirement „Unterscheidung abgeleiteter Angaben von Quelldaten" (`ux-and-theming`) um, ohne Delta.
 - Frühe Änderungen an Ansichtseinstellungen und Ansichtsstand bleiben erhalten; die übrigen Werte kommen aus dem Speicher. Fehlerbehebung an bestehendem Verhalten, ohne Delta.
+- Dasselbe gilt für die Planungseinstellungen. Der Editor löscht beim Bearbeiten eines wöchentlichen eigenen Termins nicht länger den im Termindetail gesetzten Gültigkeitszeitraum (Requirement „Gültigkeitszeitraum je Eintrag änderbar", ohne Delta).
 
 ## Capabilities
 

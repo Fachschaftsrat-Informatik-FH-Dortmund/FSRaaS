@@ -10,6 +10,8 @@
 ## 3. Ladewettlauf
 
 - [x] 3.1 `ansichtEinstellungen.ts`: frühe Änderungen an Einstellungen und Ansichtsstand bleiben erhalten.
+- [x] 3.2 `planungseinstellungen.ts`: frühe Änderungen gelten auf dem gespeicherten Stand, statt ihn durch Vorgaben zu ersetzen.
+- [x] 3.3 Editor behält beim Bearbeiten eines wöchentlichen Termins den gesetzten Gültigkeitszeitraum.
 
 ## 4. Prüfung
 

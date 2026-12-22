@@ -166,3 +166,23 @@ describe('Persistente Schlüssel-Wert-Ablage für Einstellungen', () => {
     expect(result.current.einstellungen.zeitachse).toBe(true);
   });
 });
+
+describe('Persistente Schlüssel-Wert-Ablage für Einstellungen: Änderung vor dem Ladeende', () => {
+  it('behält die übrigen gespeicherten Werte und führt Pflicht-Markierungen zusammen', async () => {
+    await writeJson('schedulePlanungSettings', { vorbereitungAllgemeinMin: 25, pflichtModule: ['modul-a'] });
+    const { result } = renderHook(() => usePlanungsEinstellungen());
+    expect(result.current.loaded).toBe(false);
+    act(() => {
+      result.current.zeitachseUmschalten();
+      result.current.pflichtUmschalten('modul-b');
+    });
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    const erwartet = {
+      zeitachse: !STANDARD_PLANUNG.zeitachse,
+      vorbereitungAllgemeinMin: 25,
+      pflichtModule: ['modul-a', 'modul-b'],
+    };
+    expect(result.current.einstellungen).toMatchObject(erwartet);
+    await waitFor(async () => expect(await readPlanungsEinstellungen()).toMatchObject(erwartet));
+  });
+});

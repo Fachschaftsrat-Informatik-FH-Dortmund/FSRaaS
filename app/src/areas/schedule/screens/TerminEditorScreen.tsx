@@ -160,6 +160,11 @@ function Formular({
     let gueltigBis: number | null = null;
     if (!wiederkehrend) {
       ({ gueltigVon, gueltigBis } = einmaligerGueltigkeitszeitraum(dateZuUnixMittag(datum)));
+    } else if (bestand?.wiederkehrend) {
+      // Requirement „Gültigkeitszeitraum je Eintrag änderbar": Der Editor führt
+      // den Zeitraum nicht; ein im Termindetail gesetzter bleibt beim
+      // Bearbeiten anderer Angaben erhalten.
+      ({ gueltigVon, gueltigBis } = bestand);
     }
 
     const felder = {
