@@ -11,6 +11,7 @@ import { AdminGate } from '../ui/AdminGate';
 import { Meldung } from '../ui/Meldung';
 import { useEntfernenRueckfrage } from '../ui/useEntfernenRueckfrage';
 import { useAdminApi, type Stammdaten } from '../api';
+import { parseGanzzahl } from '../zahl';
 
 // ADMIN-F-180 / ADMIN-F-190: Mensa-, Raum- und Links-Liste sowie Semestertermine
 // und Ticket-Bildausschnitt anlegen, ändern und entfernen. Gespeichert wird der
@@ -19,9 +20,59 @@ import { useAdminApi, type Stammdaten } from '../api';
 // MENSA-Schnitt (Roadmap-Schritt 4).
 
 type Mensa = Stammdaten['mensen'][number];
+type MensaEntwurf = Entwurf['mensen'][number];
 type Raum = Stammdaten['raeume'][number];
 type Link = Stammdaten['links'][number];
 type Raumgroesse = Raum['groesse'];
+
+type Ausschnitt = NonNullable<Stammdaten['ticketBildausschnitt']>;
+const KANTEN = ['links', 'oben', 'rechts', 'unten'] as const;
+const KANTEN_LABEL = {
+  links: 'admin.stammdaten.ticketLinks',
+  oben: 'admin.stammdaten.ticketOben',
+  rechts: 'admin.stammdaten.ticketRechts',
+  unten: 'admin.stammdaten.ticketUnten',
+} as const;
+
+/** Bestand im Editor: die Zahlenfelder als eingegebener Text. */
+type Entwurf = Omit<Stammdaten, 'mensen' | 'ticketBildausschnitt'> & {
+  mensen: (Omit<Mensa, 'reihenfolge'> & { reihenfolge: string })[];
+  ticketBildausschnitt?: Record<keyof Ausschnitt, string>;
+};
+
+const LEERER_AUSSCHNITT = { links: '0', oben: '0', rechts: '0', unten: '0' };
+
+function alsEntwurf({ mensen, ticketBildausschnitt: a, ...rest }: Stammdaten): Entwurf {
+  return {
+    ...rest,
+    mensen: mensen.map((m) => ({ ...m, reihenfolge: String(m.reihenfolge) })),
+    ticketBildausschnitt: a && {
+      links: String(a.links),
+      oben: String(a.oben),
+      rechts: String(a.rechts),
+      unten: String(a.unten),
+    },
+  };
+}
+
+/** Parst die Zahlenfelder; `ungueltig` nennt den i18n-Schlüssel des ersten fehlerhaften. */
+function alsStammdaten({ mensen, ticketBildausschnitt: a, ...rest }: Entwurf): Stammdaten | { ungueltig: string } {
+  let ungueltig: string | null = null;
+  const zahl = (text: string, label: string) => {
+    const n = parseGanzzahl(text);
+    if (n === null) ungueltig ??= label;
+    return n ?? 0;
+  };
+  const daten: Stammdaten = {
+    ...rest,
+    mensen: mensen.map((m) => ({ ...m, reihenfolge: zahl(m.reihenfolge, 'admin.stammdaten.order') })),
+  };
+  if (a) {
+    const [links, oben, rechts, unten] = KANTEN.map((k) => zahl(a[k], KANTEN_LABEL[k]));
+    daten.ticketBildausschnitt = { links: links!, oben: oben!, rechts: rechts!, unten: unten! };
+  }
+  return ungueltig === null ? daten : { ungueltig };
+}
 
 const DATUM = /^\d{4}-\d{2}-\d{2}$/;
 const istDatumOderLeer = (v?: string) => !v || DATUM.test(v);
@@ -52,21 +103,21 @@ function Editor({
 }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const [entwurf, setEntwurf] = useState<Stammdaten>(daten);
-  const [meldung, setMeldung] = useState<{ schluessel: string; fehler: boolean } | null>(null);
+  const [entwurf, setEntwurf] = useState<Entwurf>(() => alsEntwurf(daten));
+  const [meldung, setMeldung] = useState<{ schluessel: string; fehler: boolean; feld?: string } | null>(null);
   const { frage, dialog } = useEntfernenRueckfrage();
 
   useEffect(() => {
-    setEntwurf(daten);
+    setEntwurf(alsEntwurf(daten));
   }, [daten]);
 
   /** Jede Änderung am Entwurf macht die Rückmeldung zum letzten Speichern gegenstandslos. */
-  const aendern = (wie: (d: Stammdaten) => Stammdaten) => {
+  const aendern = (wie: (d: Entwurf) => Entwurf) => {
     setMeldung(null);
     setEntwurf(wie);
   };
 
-  const setMensa = (i: number, patch: Partial<Mensa>) =>
+  const setMensa = (i: number, patch: Partial<MensaEntwurf>) =>
     aendern((d) => ({ ...d, mensen: d.mensen.map((m, k) => (k === i ? { ...m, ...patch } : m)) }));
   const setRaum = (i: number, patch: Partial<Raum>) =>
     aendern((d) => ({ ...d, raeume: d.raeume.map((r, k) => (k === i ? { ...r, ...patch } : r)) }));
@@ -74,10 +125,10 @@ function Editor({
     aendern((d) => ({ ...d, links: d.links.map((l, k) => (k === i ? { ...l, ...patch } : l)) }));
   const setTermin = (patch: Partial<Stammdaten['semestertermine']>) =>
     aendern((d) => ({ ...d, semestertermine: { ...d.semestertermine, ...patch } }));
-  const setAusschnitt = (patch: Partial<NonNullable<Stammdaten['ticketBildausschnitt']>>) =>
+  const setAusschnitt = (patch: Partial<NonNullable<Entwurf['ticketBildausschnitt']>>) =>
     aendern((d) => ({
       ...d,
-      ticketBildausschnitt: { links: 0, oben: 0, rechts: 0, unten: 0, ...d.ticketBildausschnitt, ...patch },
+      ticketBildausschnitt: { ...LEERER_AUSSCHNITT, ...d.ticketBildausschnitt, ...patch },
     }));
 
   const setStandardMensa = (i: number) =>
@@ -99,9 +150,14 @@ function Editor({
       setMeldung({ schluessel: 'admin.stammdaten.dateError', fehler: true });
       return;
     }
+    const geprueft = alsStammdaten(entwurf);
+    if ('ungueltig' in geprueft) {
+      setMeldung({ schluessel: 'admin.stammdaten.zahlFehler', fehler: true, feld: t(geprueft.ungueltig) });
+      return;
+    }
     setMeldung(null);
     try {
-      await speichern.mutateAsync({ daten: entwurf, etag });
+      await speichern.mutateAsync({ daten: geprueft, etag });
       setMeldung({ schluessel: 'admin.saved', fehler: false });
     } catch (error) {
       const err = AppError.from(error);
@@ -109,7 +165,7 @@ function Editor({
     }
   }
 
-  const ausschnitt = entwurf.ticketBildausschnitt ?? { links: 0, oben: 0, rechts: 0, unten: 0 };
+  const ausschnitt = entwurf.ticketBildausschnitt ?? LEERER_AUSSCHNITT;
 
   return (
     <View style={styles.wrap}>
@@ -125,9 +181,9 @@ function Editor({
             />
             <Feld
               label={t('admin.stammdaten.order')}
-              value={String(m.reihenfolge)}
+              value={m.reihenfolge}
               keyboard
-              onChange={(v) => setMensa(i, { reihenfolge: ganzzahl(v) })}
+              onChange={(v) => setMensa(i, { reihenfolge: v })}
             />
             <SchalterZeile
               label={t('admin.stammdaten.default')}
@@ -149,7 +205,7 @@ function Editor({
           onPress={() =>
             setEntwurf((d) => ({
               ...d,
-              mensen: [...d.mensen, { id: '', name: '', standardAuswahl: false, reihenfolge: d.mensen.length * 10 + 10 }],
+              mensen: [...d.mensen, { id: '', name: '', standardAuswahl: false, reihenfolge: String(d.mensen.length * 10 + 10) }],
             }))
           }
         />
@@ -263,40 +319,35 @@ function Editor({
         <Text style={[styles.feldLabel, { color: colors.textMuted }]}>{t('admin.stammdaten.ticketEinheit')}</Text>
         <Feld
           label={t('admin.stammdaten.ticketLinks')}
-          value={String(ausschnitt.links)}
+          value={ausschnitt.links}
           keyboard
-          onChange={(v) => setAusschnitt({ links: ganzzahl(v) })}
+          onChange={(v) => setAusschnitt({ links: v })}
         />
         <Feld
           label={t('admin.stammdaten.ticketOben')}
-          value={String(ausschnitt.oben)}
+          value={ausschnitt.oben}
           keyboard
-          onChange={(v) => setAusschnitt({ oben: ganzzahl(v) })}
+          onChange={(v) => setAusschnitt({ oben: v })}
         />
         <Feld
           label={t('admin.stammdaten.ticketRechts')}
-          value={String(ausschnitt.rechts)}
+          value={ausschnitt.rechts}
           keyboard
-          onChange={(v) => setAusschnitt({ rechts: ganzzahl(v) })}
+          onChange={(v) => setAusschnitt({ rechts: v })}
         />
         <Feld
           label={t('admin.stammdaten.ticketUnten')}
-          value={String(ausschnitt.unten)}
+          value={ausschnitt.unten}
           keyboard
-          onChange={(v) => setAusschnitt({ unten: ganzzahl(v) })}
+          onChange={(v) => setAusschnitt({ unten: v })}
         />
       </Abschnitt>
 
-      {meldung ? <Meldung text={t(meldung.schluessel)} fehler={meldung.fehler} /> : null}
+      {meldung ? <Meldung text={t(meldung.schluessel, { feld: meldung.feld })} fehler={meldung.fehler} /> : null}
       <AppButton label={t('admin.save')} onPress={speichernJetzt} disabled={speichern.isPending} />
       {dialog}
     </View>
   );
-}
-
-function ganzzahl(v: string): number {
-  const n = Number.parseInt(v, 10);
-  return Number.isFinite(n) ? n : 0;
 }
 
 function Abschnitt({ titel, children }: { titel: string; children: ReactNode }) {

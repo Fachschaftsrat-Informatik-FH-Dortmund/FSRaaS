@@ -11,6 +11,7 @@ import { AdminGate } from '../ui/AdminGate';
 import { Meldung } from '../ui/Meldung';
 import { useEntfernenRueckfrage } from '../ui/useEntfernenRueckfrage';
 import { useAdminApi, type Laufweg } from '../api';
+import { parseDezimal, zahlText } from '../zahl';
 
 // ADMIN-F-090 / ADMIN-F-100: Laufwege zwischen Raumkennungen pflegen. Eine
 // Raumkennung, die nicht in den Raumdaten vorkommt, wird nach dem Speichern
@@ -35,8 +36,11 @@ export function LaufwegeScreen() {
   );
 }
 
-function leererWeg(): Laufweg {
-  return { vonRoomId: '', nachRoomId: '', gewicht: 1 };
+/** Laufweg im Editor: das Gewicht als eingegebener Text. */
+type Zeile = Omit<Laufweg, 'gewicht'> & { gewicht: string };
+
+function leererWeg(): Zeile {
+  return { vonRoomId: '', nachRoomId: '', gewicht: '1' };
 }
 
 function Editor({
@@ -48,23 +52,27 @@ function Editor({
   etag: string;
   speichern: ReturnType<typeof useAdminApi>['laufwegeSpeichern'];
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors } = useTheme();
-  const [zeilen, setZeilen] = useState<Laufweg[]>(initial);
+  const alsZeilen = (wege: Laufweg[]): Zeile[] =>
+    wege.map((w) => ({ ...w, gewicht: zahlText(w.gewicht, i18n.language) }));
+  const [zeilen, setZeilen] = useState<Zeile[]>(() => alsZeilen(initial));
   const [unbekannt, setUnbekannt] = useState<string[]>([]);
-  const [meldung, setMeldung] = useState<{ schluessel: string; fehler: boolean } | null>(null);
+  const [meldung, setMeldung] = useState<{ schluessel: string; fehler: boolean; zeile?: number } | null>(null);
   const { frage, dialog } = useEntfernenRueckfrage();
 
   useEffect(() => {
-    setZeilen(initial);
+    setZeilen(alsZeilen(initial));
+    // Nur ein neuer Serverstand ersetzt die Eingaben, ein Sprachwechsel nicht.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initial]);
 
   /** Jede Änderung macht die Rückmeldung zum letzten Speichern gegenstandslos. */
-  const aendern = (wie: (prev: Laufweg[]) => Laufweg[]) => {
+  const aendern = (wie: (prev: Zeile[]) => Zeile[]) => {
     setMeldung(null);
     setZeilen(wie);
   };
-  const setZeile = (i: number, patch: Partial<Laufweg>) =>
+  const setZeile = (i: number, patch: Partial<Zeile>) =>
     aendern((prev) => prev.map((z, k) => (k === i ? { ...z, ...patch } : z)));
 
   async function absenden() {
@@ -73,12 +81,19 @@ function Editor({
       setMeldung({ schluessel: 'admin.laufwege.unvollstaendig', fehler: true });
       return;
     }
+    const wege: Laufweg[] = [];
+    for (const [i, z] of zeilen.entries()) {
+      if (!z.vonRoomId || !z.nachRoomId) continue;
+      const gewicht = parseDezimal(z.gewicht);
+      if (gewicht === null) {
+        setMeldung({ schluessel: 'admin.laufwege.gewichtUngueltig', fehler: true, zeile: i + 1 });
+        return;
+      }
+      wege.push({ ...z, gewicht });
+    }
     setMeldung(null);
     try {
-      const ergebnis = await speichern.mutateAsync({
-        wege: zeilen.filter((z) => z.vonRoomId && z.nachRoomId),
-        etag,
-      });
+      const ergebnis = await speichern.mutateAsync({ wege, etag });
       setUnbekannt(ergebnis.unbekannteRaeume);
       // Bei unbekannten Kennungen sagt deren Hinweis schon „Gespeichert".
       if (ergebnis.unbekannteRaeume.length === 0) setMeldung({ schluessel: 'admin.saved', fehler: false });
@@ -112,9 +127,9 @@ function Editor({
           />
           <Feld
             label={t('admin.laufwege.weight')}
-            value={String(z.gewicht)}
-            keyboard="numeric"
-            onChange={(v) => setZeile(i, { gewicht: Number(v.replace(',', '.')) || 0 })}
+            value={z.gewicht}
+            keyboard="decimal-pad"
+            onChange={(v) => setZeile(i, { gewicht: v })}
           />
           <AppButton
             label={t('admin.remove')}
@@ -140,7 +155,7 @@ function Editor({
         </Text>
       ) : null}
 
-      {meldung ? <Meldung text={t(meldung.schluessel)} fehler={meldung.fehler} /> : null}
+      {meldung ? <Meldung text={t(meldung.schluessel, { zeile: meldung.zeile })} fehler={meldung.fehler} /> : null}
       <AppButton label={t('admin.save')} onPress={absenden} disabled={speichern.isPending} />
       {dialog}
     </View>
@@ -156,7 +171,7 @@ function Feld({
   label: string;
   value: string;
   onChange: (v: string) => void;
-  keyboard?: 'numeric';
+  keyboard?: 'decimal-pad';
 }) {
   const { colors } = useTheme();
   return (
@@ -166,7 +181,7 @@ function Feld({
         value={value}
         onChangeText={onChange}
         autoCapitalize="characters"
-        keyboardType={keyboard === 'numeric' ? 'numeric' : 'default'}
+        keyboardType={keyboard ?? 'default'}
         accessibilityLabel={label}
         style={[styles.input, { color: colors.text, borderColor: colors.border }]}
       />

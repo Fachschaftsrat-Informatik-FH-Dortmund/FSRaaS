@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 
 import { AppError } from '@/errors/AppError';
+import i18n from '@/i18n';
 import { ThemeProvider } from '@/theme';
 import { LaufwegeScreen } from './LaufwegeScreen';
 
@@ -81,5 +82,43 @@ describe('Gleicher Funktionsumfang in App und Weboberfläche', () => {
     fireEvent.press(screen.getByText('Speichern'));
 
     expect(await screen.findByText(/nicht auf dieselbe Raumkennung/)).toBeTruthy();
+  });
+});
+
+describe('Pflege von Laufwege-Einträgen', () => {
+  const minuten = () => screen.getByLabelText('Minuten');
+
+  it('lässt „1,5" Zeichen für Zeichen eingeben und speichert 1.5', async () => {
+    mockMutate.mockResolvedValueOnce({ unbekannteRaeume: [] });
+    zeige();
+    for (const eingabe of ['1', '1,', '1,5']) {
+      fireEvent.changeText(minuten(), eingabe);
+      expect(minuten().props.value).toBe(eingabe);
+    }
+    fireEvent.press(screen.getByText('Speichern'));
+
+    expect(await screen.findByText('Gespeichert.')).toBeTruthy();
+    expect(mockMutate.mock.calls[0]![0].wege[0].gewicht).toBe(1.5);
+  });
+
+  it.each(['', 'zwei', '-1', '1,5,2'])('lehnt „%s" mit Meldung ab, statt 0 zu speichern', (eingabe) => {
+    zeige();
+    fireEvent.changeText(minuten(), eingabe);
+    fireEvent.press(screen.getByText('Speichern'));
+
+    expect(screen.getByText(/Minutenangabe in Zeile 1/)).toBeTruthy();
+    expect(mockMutate).not.toHaveBeenCalled();
+    expect(minuten().props.value).toBe(eingabe);
+  });
+
+  it.each([
+    ['de', '2,5'],
+    ['en', '2.5'],
+  ])('zeigt den vorhandenen Wert in der Schreibweise der Sprache %s', async (sprache, text) => {
+    await i18n.changeLanguage(sprache);
+    mockWege.data.wege[0].gewicht = 2.5;
+    zeige();
+    expect(screen.getByDisplayValue(text)).toBeTruthy();
+    await i18n.changeLanguage('de');
   });
 });

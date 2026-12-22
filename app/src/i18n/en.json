@@ -773,6 +773,7 @@
       "add": "Add row",
       "selfRef": "A walking route must not point to the same room id.",
       "unvollstaendig": "Not saved: at least one row is missing a room id. Add it or remove the row.",
+      "gewichtUngueltig": "Not saved: the minutes in row {{zeile}} are missing or invalid. Enter a number of 0 or more, e.g. 1.5.",
       "unknownRooms": "Saved. Unknown room ids: {{rooms}}"
     },
     "stammdaten": {
@@ -786,6 +787,7 @@
       "mensaId": "ID",
       "quelleId": "ITMC number (optional)",
       "order": "Order",
+      "zahlFehler": "Not saved: “{{feld}}” needs a whole number.",
       "default": "Default selection",
       "roomId": "Room ID",
       "size": "Size",
@@ -848,7 +850,8 @@
       "titelZuLang": "The title is too long (at most 200 characters).",
       "textZuLang": "The text is too long (at most 20,000 characters).",
       "offline": "Saving is not possible without a connection. Your input is kept.",
-      "unbekannt": "This news item does not exist (anymore)."
+      "unbekannt": "This news item does not exist (anymore).",
+      "nichtVeroeffentlicht": "Saved, but not published. Please publish again."
     }
   },
   "raum": {

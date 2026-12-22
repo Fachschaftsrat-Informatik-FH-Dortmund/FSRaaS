@@ -102,25 +102,36 @@ function Editor({ id }: { id: string | null }) {
   const geaendert = !basis || basis.titel !== eingabe.titel || basis.text !== eingabe.text;
   const gesperrt = !online || beschaeftigt;
 
-  async function ausfuehren(handlung: () => Promise<Meldungsentwurf>, erfolg: string | null) {
+  /** Serverstand übernehmen; bei einer neuen Meldung auch dessen Kennung in die Route. */
+  function standUebernehmen(m: Meldungsentwurf) {
+    uebernehmen(m);
+    setVeraltet(false);
+    // Der Editor bleibt dabei bestehen, die Eingabe und der Hinweis ebenso.
+    if (!basis) router.setParams({ entwurfId: m.id });
+  }
+
+  async function ausfuehren(
+    handlung: (gespeichertAls: (m: Meldungsentwurf) => void) => Promise<Meldungsentwurf>,
+    erfolg: string | null,
+  ) {
     setFehler(null);
     setHinweis(null);
     setBeschaeftigt(true);
+    let zwischenstand = false;
     try {
-      const neu = await handlung();
-      const neuAngelegt = !basis;
-      uebernehmen(neu);
-      setVeraltet(false);
+      const neu = await handlung((m) => {
+        zwischenstand = true;
+        standUebernehmen(m);
+      });
+      standUebernehmen(neu);
       setHinweis(erfolg);
-      // Neue Meldung: Adresse auf die vergebene Kennung umstellen. Der Editor
-      // bleibt dabei bestehen, die Eingabe und der Hinweis ebenso.
-      if (neuAngelegt) router.setParams({ entwurfId: neu.id });
       return true;
     } catch (error) {
       const err = AppError.from(error);
       logError('admin.meldung', err);
       if (err.status === 412) setVeraltet(true);
-      else setFehler(FEHLERTEXT[err.code ?? ''] ?? (err.kind === 'offline' ? 'admin.meldungen.offline' : 'admin.saveError'));
+      if (zwischenstand) setFehler('admin.meldungen.nichtVeroeffentlicht');
+      else if (err.status !== 412) setFehler(FEHLERTEXT[err.code ?? ''] ?? (err.kind === 'offline' ? 'admin.meldungen.offline' : 'admin.saveError'));
       return false;
     } finally {
       setBeschaeftigt(false);
@@ -152,7 +163,10 @@ function Editor({ id }: { id: string | null }) {
   };
 
   const ausVorschauVeroeffentlichen = async () => {
-    const ok = await ausfuehren(() => veroeffentlichen(basis, eingabe), 'admin.meldungen.veroeffentlicht');
+    const ok = await ausfuehren(
+      (gespeichertAls) => veroeffentlichen(basis, eingabe, gespeichertAls),
+      'admin.meldungen.veroeffentlicht',
+    );
     if (ok) setModus('bearbeiten');
   };
 

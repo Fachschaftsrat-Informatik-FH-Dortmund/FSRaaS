@@ -148,7 +148,7 @@ describe('Meldungsredaktion für FSR-News', () => {
     fireEvent.press(screen.getByText('Vorschau'));
     fireEvent.press(screen.getByText('Änderungen veröffentlichen'));
     await waitFor(() =>
-      expect(mockApi.veroeffentlichen).toHaveBeenCalledWith(live, { titel: 'Sommerfest', text: 'Korrigiert' }),
+      expect(mockApi.veroeffentlichen).toHaveBeenCalledWith(live, { titel: 'Sommerfest', text: 'Korrigiert' }, expect.any(Function)),
     );
   });
 });
@@ -173,7 +173,7 @@ describe('Vorschau vor Veröffentlichung', () => {
       expect(mockApi.veroeffentlichen).toHaveBeenCalledWith(null, {
         titel: 'Sommerfest',
         text: 'Am Freitag im Innenhof.',
-      }),
+      }, expect.any(Function)),
     );
     await waitFor(() => expect(screen.getByText('Veröffentlicht.')).toBeTruthy());
   });
@@ -251,5 +251,29 @@ describe('Offline-Verhalten der Redaktion', () => {
     expect(screen.getByLabelText('Vorschau').props.accessibilityState.disabled).toBe(true);
     eingeben('Titel', 'Text');
     expect(screen.getByDisplayValue('Titel')).toBeTruthy();
+  });
+});
+
+describe('Meldungsredaktion für FSR-News', () => {
+  it('Veröffentlichen scheitert nach dem Speichern: Zwischenstand übernommen, Hinweis, zweiter Versuch ohne neuen Entwurf', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    mockApi.veroeffentlichen.mockImplementationOnce(
+      async (_basis: unknown, _eingabe: unknown, gespeichert?: (m: Meldungsentwurf) => void) => {
+        gespeichert?.(entwurf());
+        throw new AppError({ kind: 'server', message: 'x', status: 500, retryable: true });
+      },
+    );
+    mockApi.veroeffentlichen.mockResolvedValue(entwurf({ zustand: 'veroeffentlicht' }));
+    renderMit(<MeldungEditorScreen />);
+    eingeben('Sommerfest', 'Am Freitag im Innenhof.');
+    fireEvent.press(screen.getByText('Vorschau'));
+    fireEvent.press(screen.getByText('Veröffentlichen'));
+
+    await waitFor(() => expect(screen.getByText(/Gespeichert, aber nicht veröffentlicht/)).toBeTruthy());
+    expect(mockSetParams).toHaveBeenCalledWith({ entwurfId: entwurf().id });
+
+    fireEvent.press(screen.getByText('Veröffentlichen'));
+    await waitFor(() => expect(screen.getByText('Veröffentlicht.')).toBeTruthy());
+    expect(mockApi.veroeffentlichen.mock.calls[1]![0]).toEqual(entwurf());
   });
 });

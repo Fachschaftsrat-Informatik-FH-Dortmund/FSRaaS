@@ -209,14 +209,23 @@ export function useMeldungsentwurf(id: string | null) {
   /**
    * Aus der Vorschau: legt bei Bedarf an oder übernimmt geänderten Inhalt und
    * veröffentlicht dann genau diesen Stand (If-Match mit dem frischen ETag).
+   * `gespeichertAls` erhält den Stand vor dem zweiten Schritt, damit ein erneuter
+   * Versuch darauf aufsetzt. Bei einer veröffentlichten Meldung macht schon das
+   * Speichern die Änderung sichtbar; der zweite Schritt entfällt.
    */
   async function veroeffentlichen(
     basis: Meldungsentwurf | null,
     eingabe: MeldungsentwurfEingabe,
+    gespeichertAls?: (stand: Meldungsentwurf) => void,
   ): Promise<Meldungsentwurf> {
     let stand = basis;
     if (!stand) stand = await anlegen(eingabe);
     else if (stand.titel !== eingabe.titel || stand.text !== eingabe.text) stand = await aendern(stand, eingabe);
+
+    if (stand !== basis) {
+      if (stand.zustand === 'veroeffentlicht') return stand;
+      gespeichertAls?.(stand);
+    }
 
     const { data, error, response } = await client.PUT('/meldungen/entwuerfe/{entwurfId}/veroeffentlichung', {
       params: { path: { entwurfId: stand.id }, header: { 'If-Match': stand.etag } },
