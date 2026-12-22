@@ -61,6 +61,8 @@ const STANDARD: AnsichtEinstellungen = {
 let snapshot: AnsichtEinstellungen = STANDARD;
 let geladen = false;
 let ladeGestartet = false;
+/** Vor dem Ladeende geänderte Felder; sie gewinnen gegen den gespeicherten Stand. */
+let vorLadeende: Partial<AnsichtEinstellungen> = {};
 const hoerer = new Set<() => void>();
 
 function melden() {
@@ -98,7 +100,13 @@ function subscribe(cb: () => void): () => void {
       .catch((error) => logError('ansichtEinstellungen.load', error))
       .finally(() => {
         geladen = true;
-        melden();
+        if (Object.keys(vorLadeende).length > 0) {
+          const zusammen = { ...snapshot, ...vorLadeende };
+          vorLadeende = {};
+          schreiben(zusammen);
+        } else {
+          melden();
+        }
       });
   }
   return () => {
@@ -106,11 +114,28 @@ function subscribe(cb: () => void): () => void {
   };
 }
 
+/** Schreibt den vollständigen Stand; setzt voraus, dass er geladen ist (siehe `aendern`). */
 function schreiben(next: AnsichtEinstellungen) {
   snapshot = next;
-  geladen = true;
   melden();
   writeJson(KEY, next).catch((error) => logError('ansichtEinstellungen.save', error));
+}
+
+/**
+ * Ändert einzelne Felder. Vor dem Ladeende ist `snapshot` nur die Vorgabe: Dann
+ * wird die Änderung angezeigt und gemerkt, aber erst zusammen mit dem
+ * gespeicherten Stand geschrieben — sonst verdrängten die Vorgaben die übrigen
+ * gespeicherten Einstellungen.
+ */
+function aendern(patch: Partial<AnsichtEinstellungen>) {
+  const next = { ...snapshot, ...patch };
+  if (geladen) {
+    schreiben(next);
+    return;
+  }
+  vorLadeende = { ...vorLadeende, ...patch };
+  snapshot = next;
+  melden();
 }
 
 export function readAnsichtEinstellungen(): Promise<AnsichtEinstellungen> {
@@ -122,6 +147,7 @@ export function __resetAnsichtEinstellungenForTest(): void {
   snapshot = STANDARD;
   geladen = false;
   ladeGestartet = false;
+  vorLadeende = {};
   hoerer.clear();
 }
 
@@ -129,20 +155,20 @@ export function useAnsichtEinstellungen() {
   const einstellungen = useSyncExternalStore(subscribe, () => snapshot);
   const loaded = useSyncExternalStore(subscribe, () => geladen);
 
-  const toggleZeitachse = useCallback(() => schreiben({ ...snapshot, zeitachse: !snapshot.zeitachse }), []);
+  const toggleZeitachse = useCallback(() => aendern({ zeitachse: !snapshot.zeitachse }), []);
   /** Requirement „Ansichts- und Verwaltungsblatt in der Kopfzeile", Szenario „Sprung zu heute umschalten". */
   const toggleSprungZuHeute = useCallback(
-    () => schreiben({ ...snapshot, sprungZuHeute: !snapshot.sprungZuHeute }),
+    () => aendern({ sprungZuHeute: !snapshot.sprungZuHeute }),
     [],
   );
   /** Requirement „Farbwahl je Termin": Farbautomatik im Ansichts-Blatt abschaltbar. */
   const toggleFarbautomatik = useCallback(
-    () => schreiben({ ...snapshot, farbautomatik: !snapshot.farbautomatik }),
+    () => aendern({ farbautomatik: !snapshot.farbautomatik }),
     [],
   );
   /** Requirement „Einstellbare farbliche Hervorhebung im Planungsmodus". */
   const toggleHervorhebung = useCallback(
-    (welche: Hervorhebung) => schreiben({ ...snapshot, [welche]: !snapshot[welche] }),
+    (welche: Hervorhebung) => aendern({ [welche]: !snapshot[welche] }),
     [],
   );
 
@@ -213,7 +239,8 @@ function standSubscribe(cb: () => void): () => void {
     standLadeGestartet = true;
     readJson<unknown>(KEY_ZULETZT, null)
       .then((v) => {
-        standSnapshot = bereinigeStand(v);
+        // Wer vor dem Ladeende geblättert hat, hat den neueren Stand.
+        if (!standGeladen) standSnapshot = bereinigeStand(v);
       })
       .catch((error) => logError('ansichtEinstellungen.standLoad', error))
       .finally(() => {

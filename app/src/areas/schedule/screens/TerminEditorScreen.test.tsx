@@ -8,6 +8,7 @@ import { anzeigeFarbe, farbeFuerVeranstaltung } from '../farbe';
 import { __resetAnsichtEinstellungenForTest } from '../ansichtEinstellungen';
 import { __resetScheduleEntriesForTest, readScheduleEntries } from '../planStore';
 import type { CustomPlanEntry, PlanEntry } from '../typen';
+import { termineDesTages } from '../wochenansicht';
 import { TerminEditorScreen } from './TerminEditorScreen';
 import RouteTermin from '../../../../app/(tabs)/(schedule)/termin';
 
@@ -273,5 +274,40 @@ describe('Erfassung von Uhrzeit und Datum über systemeigene Auswahl', () => {
 describe('Routendatei des Termin-Editors', () => {
   it('ist ein reines Re-Export des Bildschirms (SHELL-F-050)', () => {
     expect(RouteTermin).toBe(TerminEditorScreen);
+  });
+});
+
+describe('Wiederkehrend oder einmalig bei eigenen Terminen: Wochentag eines einmaligen Eintrags', () => {
+  // 2026-09-09 ist ein Mittwoch, die Woche beginnt am Montag, dem 2026-09-07.
+  async function legeEinmaligAn() {
+    fuelle({ Titel: 'Klausureinsicht' });
+    fireEvent(screen.getByTestId('wochentag-picker'), 'valueChange', 'Mon');
+    fireEvent(screen.getByLabelText('Wöchentlich wiederkehrend'), 'valueChange', false);
+    waehleDatum(2026, 9, 9);
+  }
+
+  it('zeigt den Termin in der Wochenansicht am Tag seines Datums, auch wenn zuvor Montag gewählt war', async () => {
+    await seed([]);
+    await zeige();
+    await legeEinmaligAn();
+    fireEvent.press(screen.getByLabelText('Termin anlegen'));
+
+    await waitFor(async () => expect(await readScheduleEntries()).toHaveLength(1));
+    const eintraege = await readScheduleEntries();
+    expect(termineDesTages(eintraege, '2026-09-07', 'Wed')).toHaveLength(1);
+    expect(termineDesTages(eintraege, '2026-09-07', 'Mon')).toHaveLength(0);
+    expect(eintraege[0]!.weekday).toBe('Wed');
+  });
+
+  it('blendet das Wochentagsfeld bei einmalig aus und bei wöchentlich wieder ein', async () => {
+    await seed([]);
+    await zeige();
+    expect(screen.getByTestId('wochentag-picker')).toBeTruthy();
+
+    fireEvent(screen.getByLabelText('Wöchentlich wiederkehrend'), 'valueChange', false);
+    expect(screen.queryByTestId('wochentag-picker')).toBeNull();
+
+    fireEvent(screen.getByLabelText('Wöchentlich wiederkehrend'), 'valueChange', true);
+    expect(screen.getByTestId('wochentag-picker')).toBeTruthy();
   });
 });

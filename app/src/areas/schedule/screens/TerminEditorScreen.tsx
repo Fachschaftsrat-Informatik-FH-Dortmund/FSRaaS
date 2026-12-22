@@ -11,7 +11,7 @@ import { AppButton, MessageView } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 import { useAnsichtEinstellungen } from '../ansichtEinstellungen';
 import { farbeFuerVeranstaltung } from '../farbe';
-import { einmaligerGueltigkeitszeitraum, useScheduleEntries } from '../planStore';
+import { einmaligerGueltigkeitszeitraum, useScheduleEntries, wochentagEigenerTermin } from '../planStore';
 import type { CustomPlanEntry, Weekday } from '../typen';
 
 // Editor für eigene Termine (Requirements „Anlegen eigener Termine",
@@ -170,7 +170,9 @@ function Formular({
       // Darstellung (`anzeigeFarbe`, `farbe.ts`) — so bleibt das Abschalten
       // der Automatik umkehrbar.
       color: bestand?.color ?? farbeFuerVeranstaltung(titel.trim()),
-      weekday: wochentag,
+      // Einmalig: Der Wochentag folgt aus dem Datum, das Auswahlfeld ist dann
+      // ausgeblendet.
+      weekday: wochentagEigenerTermin(wiederkehrend, gueltigVon, wochentag),
       timeBeginMin: beginnMin,
       timeEndMin: endeMin,
       gruppenzugehoerig: true,
@@ -197,7 +199,7 @@ function Formular({
     <Screen scroll tight hideScrollbar>
       <Feld label={t('schedule.terminTitelLabel')} wert={titel} onChange={setTitel} />
 
-      {ausPlanungsmodus ? null : (
+      {ausPlanungsmodus || !wiederkehrend ? null : (
         <View style={styles.feld}>
           <Text style={{ color: colors.textMuted, fontSize: 13 }}>{t('schedule.terminWochentagLabel')}</Text>
           <Picker

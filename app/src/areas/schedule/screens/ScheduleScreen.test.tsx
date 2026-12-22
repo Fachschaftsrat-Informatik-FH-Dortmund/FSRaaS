@@ -1151,3 +1151,33 @@ describe('Fehlerzustand bei nicht abrufbarem Bestand des Lehrangebots', () => {
     expect(screen.getByLabelText(/10:00–11:30 · Analysis/)).toBeTruthy();
   });
 });
+
+describe('Unterscheidung abgeleiteter Angaben von Quelldaten', () => {
+  it('führt die Schlüsse der App mit Symbol in einer eigenen Zeile, getrennt von Art und Raum', async () => {
+    await seed([offiziell({ id: 'fremd', name: 'Praktikum', gruppenzugehoerig: false })]);
+    await zeige();
+
+    expect(screen.getByTestId('schlussZeile')).toBeTruthy();
+    expect(screen.getByText('◇ Andere Gruppe')).toBeTruthy();
+    expect(screen.getByText('V · A.2.02')).toBeTruthy();
+  });
+
+  it('hält eigene Angaben der Nutzerin aus der Zeile der Schlüsse heraus', async () => {
+    await seed([offiziell({ id: 'x', gruppenzugehoerig: false, deaktiviertBis: 'dauerhaft' })]);
+    await zeige();
+
+    expect(screen.getByText('Deaktiviert')).toBeTruthy();
+    expect(screen.getByText('◇ Andere Gruppe')).toBeTruthy();
+  });
+
+  it('zeigt in einer zu kleinen Kachel nur das Symbol neben der Uhrzeit, der Vorlesetext trägt den Text', async () => {
+    await seed([offiziell({ id: 'kurz', name: 'Praktikum', timeEndMin: 510, gruppenzugehoerig: false })]);
+    await zeige();
+
+    expect(screen.queryByTestId('schlussZeile')).toBeNull();
+    expect(screen.getByText('◇')).toBeTruthy();
+    expect(screen.getByText('08:00–08:30')).toBeTruthy();
+    expect(screen.getByText('Praktikum')).toBeTruthy();
+    expect(screen.getByLabelText(/Praktikum · Andere Gruppe/)).toBeTruthy();
+  });
+});

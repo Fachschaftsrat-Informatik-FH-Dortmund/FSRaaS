@@ -3,6 +3,8 @@ import { useCallback, useSyncExternalStore } from 'react';
 import { logError } from '@/errors/AppError';
 import { readJson, writeJson } from '@/storage/kv';
 import type { PlanEntry, Weekday } from './typen';
+import { isoDatumVon } from './wochenansicht';
+import { wochentagVonDatum } from './wochenrechnung';
 
 // DATA-F-010: der persönliche Stundenplan (`PlanEntry[]`) wird ausschließlich
 // lokal gespeichert. Anlegen, Ändern, Löschen, Deaktivieren (Requirement
@@ -78,6 +80,34 @@ function istGueltigerEintrag(x: unknown): x is PlanEntry {
   return false;
 }
 
+/**
+ * Requirement „Wiederkehrend oder einmalig bei eigenen Terminen": Bei einem
+ * einmaligen Eintrag folgt der Wochentag aus seinem Datum (lokale Zeitzone) —
+ * sonst widerspricht er dem Gültigkeitszeitraum, und der Termin erscheint in
+ * keiner Woche. Bei einem wiederkehrenden Eintrag gilt der übergebene
+ * Wochentag. Nur für eigene Termine; offizielle behalten immer ihren Wochentag.
+ */
+export function wochentagEigenerTermin(
+  wiederkehrend: boolean,
+  datum: number | null,
+  wochentag: Weekday,
+): Weekday {
+  if (wiederkehrend || datum === null) return wochentag;
+  return wochentagVonDatum(isoDatumVon(new Date(datum * 1000)));
+}
+
+/**
+ * Korrigiert gespeicherte einmalige eigene Termine, deren Wochentag dem Datum
+ * widerspricht: Das Datum gewinnt, kein Eintrag entfällt (DATA-F-020). Ohne
+ * eindeutiges Datum (kein Zeitraum von genau einem Tag) bleibt der Eintrag,
+ * wie er ist.
+ */
+function mitWochentagAusDatum(entry: PlanEntry): PlanEntry {
+  if (entry.kind !== 'eigen' || entry.gueltigVon !== entry.gueltigBis) return entry;
+  const weekday = wochentagEigenerTermin(entry.wiederkehrend, entry.gueltigVon, entry.weekday);
+  return weekday === entry.weekday ? entry : { ...entry, weekday };
+}
+
 interface Bereinigt {
   entries: PlanEntry[];
   verworfen: number;
@@ -95,7 +125,7 @@ function bereinige(roh: unknown): Bereinigt {
   let verworfen = 0;
   for (const roheintrag of roh) {
     if (istGueltigerEintrag(roheintrag)) {
-      entries.push(roheintrag);
+      entries.push(mitWochentagAusDatum(roheintrag));
     } else {
       verworfen++;
       logError('planStore.load.ungueltigerEintrag', new Error('Eintrag entspricht nicht dem PlanEntry-Schema'));
