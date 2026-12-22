@@ -18,7 +18,7 @@ info:
   # unabhängig vom Wire-Versionssegment /v1 in der Server-URL unten. Ein Anstieg hier
   # begleitet jede inhaltliche Änderung dieses Vertrags; /v1 ändert sich nur bei einer
   # brechenden Schnittstellenänderung. Siehe decisions/0016-api-versionierung-und-deprecation.md.
-  version: 0.14.0
+  version: 0.15.0
   description: |
     Schreibpfade, Zwischenspeicher und Stammdaten der FB4-App.
     Aufgabenschnitt und Prinzipien: specs/platform/backend-and-api.md.
@@ -852,44 +852,83 @@ paths:
         default: { $ref: "#/components/responses/Fehler" }
 
   # ----------------------------------------------------------------- Bewertung
-  /gerichte/{gerichtSchluessel}/bewertungen:
+  /mensen/{mensaId}/speiseplan/{datum}/bewertungen:
     parameters:
       - $ref: "#/components/parameters/ClientVersion"
     get:
       tags: [bewertung]
-      summary: Bewertungen eines Gerichts
+      summary: Bewertungen der Gerichte eines Speiseplan-Tages
       description: |
         Erfüllt RATE-F-030 und RATE-F-080. Lesen ist kontofrei (IDENT-F-012, RATE-F-090).
-        `gerichtSchluessel` ist die normalisierte Gerichtsbezeichnung (RATE-F-050).
+        Enthält nur Gerichte, zu denen Bewertungen vorliegen. `heute` bezieht sich auf
+        den aktuellen Kalendertag (Europe/Berlin), nicht auf `datum`.
       security: []
       parameters:
-        - $ref: "#/components/parameters/GerichtSchluessel"
+        - $ref: "#/components/parameters/MensaId"
+        - $ref: "#/components/parameters/Datum"
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
-          description: Gesamt- und Tagesbewertung
+          headers:
+            ETag: { $ref: "#/components/headers/LeseETag" }
+            Cache-Control: { $ref: "#/components/headers/ImmerNachfragen" }
+          description: Übersichten der bewerteten Gerichte
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/Bewertungsuebersicht" }
+              schema:
+                type: object
+                required: [bewertungen]
+                properties:
+                  bewertungen:
+                    type: array
+                    items: { $ref: "#/components/schemas/Bewertungsuebersicht" }
+        "304": { $ref: "#/components/responses/NichtGeaendert" }
+        "404":
+          description: Unbekannte Mensa-Kennung
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Fehler" }
+        "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
+        default: { $ref: "#/components/responses/Fehler" }
+
+  /bewertungen:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+    get:
+      tags: [bewertung]
+      summary: Eigene Bewertungen
+      description: |
+        Je Gericht die letzte Bewertung des angemeldeten Kontos, für die gerätelokale
+        Spiegelung (RATE-F-100). Antwortet mit `Cache-Control: no-store`.
+      responses:
+        "200":
+          description: Letzte eigene Bewertung je Gericht
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [bewertungen]
+                properties:
+                  bewertungen:
+                    type: array
+                    items: { $ref: "#/components/schemas/Bewertung" }
+        "401": { $ref: "#/components/responses/Unauthentifiziert" }
         default: { $ref: "#/components/responses/Fehler" }
     post:
       tags: [bewertung]
       summary: Bewertung abgeben
       description: |
         Erfüllt RATE-F-010 und API-F-010. Erfordert ein Konto (IDENT-F-015, RATE-F-090).
-        Der Idempotenz-Schlüssel sichert die Offline-Warteschlange ab (API-F-140).
-        Freitext-Kommentare (RATE-F-020) folgen in der zweiten Ausbaustufe.
+        Der Idempotenz-Schlüssel sichert die Offline-Warteschlange ab (API-F-140) und
+        wird zur Kennung der Bewertung. Freitext-Kommentare (RATE-F-020) folgen in der
+        zweiten Ausbaustufe.
       parameters:
-        - $ref: "#/components/parameters/GerichtSchluessel"
         - $ref: "#/components/parameters/IdempotenzSchluessel"
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [sterne]
-              properties:
-                sterne: { type: integer, minimum: 1, maximum: 5 }
+            schema: { $ref: "#/components/schemas/BewertungEingabe" }
       responses:
         "201":
           description: Bewertung gespeichert
@@ -897,12 +936,28 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Bewertung" }
         "200":
-          description: Bereits mit diesem Idempotenz-Schlüssel verarbeitet (API-F-140)
+          description: >
+            Bereits mit diesem Idempotenz-Schlüssel verarbeitet (API-F-140); liefert die
+            Bewertung in ihrem heutigen Stand
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Bewertung" }
+        "400":
+          description: >
+            Idempotenz-Schlüssel fehlt oder ist keine UUID (Code
+            `idempotenz_schluessel_ungueltig`), Gerichtsschlüssel leer oder zu lang (Code
+            `gericht_ungueltig`), Stufe nicht 1 bis 3 (Code `stufe_ungueltig`) oder
+            Zeitpunkt fehlt bzw. liegt mehr als acht Tage zurück (Code
+            `abgegeben_am_ungueltig`)
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Fehler" }
+        "401": { $ref: "#/components/responses/Unauthentifiziert" }
         "409":
-          description: Bereits heute für dieses Gericht bewertet (RATE-F-040, IDENT-F-050)
+          description: >
+            An diesem Tag bereits bewertet (RATE-F-040, IDENT-F-050; Code
+            `bereits_bewertet`) oder Schlüssel schon anderweitig verwendet (Code
+            `idempotenz_konflikt`)
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Fehler" }
@@ -912,19 +967,57 @@ paths:
   /bewertungen/{bewertungId}:
     parameters:
       - $ref: "#/components/parameters/ClientVersion"
+      - name: bewertungId
+        in: path
+        required: true
+        description: Kennung der Bewertung, gleich dem Idempotenz-Schlüssel der Abgabe
+        schema: { type: string, format: uuid }
+    put:
+      tags: [bewertung]
+      summary: Stufe der eigenen Bewertung ändern
+      description: |
+        Requirement „Ändern der eigenen Bewertung". Zeitpunkt und Kalendertag bleiben.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stufe]
+              properties:
+                stufe: { $ref: "#/components/schemas/Bewertungsstufe" }
+      responses:
+        "200":
+          description: Geänderte Bewertung
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Bewertung" }
+        "400":
+          description: Stufe nicht 1 bis 3 (Code `stufe_ungueltig`)
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Fehler" }
+        "401": { $ref: "#/components/responses/Unauthentifiziert" }
+        "404":
+          description: >
+            Keine eigene Bewertung mit dieser Kennung (Code `bewertung_unbekannt`), auch
+            wenn sie einem anderen Konto gehört
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Fehler" }
+        "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
+        default: { $ref: "#/components/responses/Fehler" }
     delete:
       tags: [bewertung]
       summary: Eigene Bewertung löschen
-      description: Erfüllt RATE-F-070.
-      parameters:
-        - name: bewertungId
-          in: path
-          required: true
-          schema: { type: string, format: uuid }
+      description: |
+        Erfüllt RATE-F-070. Entfernt auch alle früheren Bewertungen desselben Kontos für
+        dasselbe Gericht. Antwortet auch dann mit 204, wenn es keine eigene Bewertung
+        mit dieser Kennung gibt; die Bewertung eines anderen Kontos bleibt unberührt.
       responses:
-        "204": { description: Gelöscht }
+        "204": { description: Keine eigene Bewertung mit dieser Kennung mehr vorhanden }
         "401": { $ref: "#/components/responses/Unauthentifiziert" }
-        "403": { $ref: "#/components/responses/Verboten" }
+        "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
         default: { $ref: "#/components/responses/Fehler" }
 
   # ---------------------------------------------------------------- Verwaltung
@@ -1179,12 +1272,6 @@ components:
       required: false
       description: Steuert die Sprache von Bezeichnungen, sofern die Quelle sie liefert (MENSA-F-048, NFR-F-115).
       schema: { type: string, enum: [de, en], default: de }
-    GerichtSchluessel:
-      name: gerichtSchluessel
-      in: path
-      required: true
-      description: Normalisierte Gerichtsbezeichnung nach RATE-F-050.
-      schema: { type: string }
     EntwurfId:
       name: entwurfId
       in: path
@@ -1835,20 +1922,40 @@ components:
       type: object
       required: [durchschnitt, anzahl]
       properties:
-        durchschnitt: { type: number }
-        anzahl: { type: integer }
+        durchschnitt: { type: number, minimum: 1, maximum: 3 }
+        anzahl: { type: integer, minimum: 1 }
+
+    Bewertungsstufe:
+      type: integer
+      minimum: 1
+      maximum: 3
+      description: 1 = schlecht, 2 = gut, 3 = sehr gut (RATE-F-010)
+
+    BewertungEingabe:
+      type: object
+      required: [gerichtSchluessel, stufe, abgegebenAm]
+      properties:
+        gerichtSchluessel:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Normalisierte Bezeichnung (RATE-F-050), wie im Speiseplan geliefert.
+        stufe: { $ref: "#/components/schemas/Bewertungsstufe" }
+        abgegebenAm:
+          type: string
+          format: date-time
+          description: >
+            Auslösezeitpunkt auf dem Gerät. Bestimmt den Kalendertag (Europe/Berlin); ein
+            Wert in der Zukunft gilt als Eingangszeitpunkt.
 
     Bewertung:
       type: object
-      required: [id, gerichtSchluessel, sterne, abgegebenAm]
+      required: [id, gerichtSchluessel, stufe, abgegebenAm]
       properties:
         id: { type: string, format: uuid }
         gerichtSchluessel: { type: string }
-        sterne: { type: integer, minimum: 1, maximum: 5 }
+        stufe: { $ref: "#/components/schemas/Bewertungsstufe" }
         abgegebenAm: { type: string, format: date-time }
-        anzeigename:
-          type: string
-          description: Vom Konto entkoppelbares Pseudonym (IDENT-F-120).
 
     Rolle:
       type: string
