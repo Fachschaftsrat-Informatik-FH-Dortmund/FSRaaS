@@ -2,6 +2,7 @@
 
 - [x] 1.1 Blueprints für Anwendung, Gruppen und Anmeldung über die Hochschule
 - [x] 1.2 Anmeldung über die Hochschule: Konto angelegt, Gruppe zugewiesen
+- [x] 1.3 Dienstkonto mit Rechten nur für die Verwaltungsgruppen, Rechte geprüft
 
 ## 2. Umstellung
 

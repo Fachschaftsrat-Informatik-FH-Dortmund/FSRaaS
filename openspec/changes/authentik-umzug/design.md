@@ -17,6 +17,9 @@ bestehen und wird nicht bei der nächsten Anmeldung überschrieben.
 **Keine Verknüpfung über die E-Mail-Adresse.** Sie würde erlauben, ein bestehendes
 Konto samt Rollen über eine gleichlautende Adresse zu übernehmen.
 
+**Dienstkonto mit engen Rechten.** Das Backend braucht nur die Mitgliedschaft in zwei
+Gruppen. Die Rechte hängen deshalb an diesen Gruppen statt an einer Admin-Rolle.
+
 **Client Secret nur in Authentik.** Der Blueprint legt die Quelle einmalig mit
 Platzhaltern an und überschreibt sie danach nicht.
 

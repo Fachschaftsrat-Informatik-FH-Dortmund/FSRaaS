@@ -222,7 +222,7 @@ Gruppe `FB4-Studierende` (`Authentik__StudierendeGruppe`); `FSR-Redaktion` und
 `Moderation` schließen sie ein. Ohne die Gruppe antwortet das Backend mit 403
 (`nicht_berechtigt`), ohne Anmeldung mit 401.
 
-Die Einrichtung in Authentik (`https://auth.fsrfb4.de`) steht in zwei Blueprints
+Die Einrichtung in Authentik (`https://auth.fsrfb4.de`) steht in drei Blueprints
 unter [`authentik/blueprints/`](authentik/blueprints/). Authentik wendet sie
 automatisch an, sobald sie im nach `/blueprints/custom` gemounteten Ordner liegen:
 
@@ -230,6 +230,7 @@ automatisch an, sobald sie im nach `/blueprints/custom` gemounteten Ordner liege
 |---|---|
 | `fsr-app.yaml` | Anwendung und Provider `fb4-app`, Gruppen `FSR-Redaktion` und `Moderation` |
 | `fsr-fh-anmeldung.yaml` | Gruppe `FB4-Studierende`, Quelle `microsoft` (Anmeldung über die Hochschule), Ablauf bei der ersten Anmeldung |
+| `fsr-dienstkonto.yaml` | Dienstkonto `fb4-backend` für die Rollenpflege, darf nur die Mitglieder der beiden Verwaltungsgruppen ändern |
 
 Einmalig von Hand:
 
@@ -241,7 +242,8 @@ Einmalig von Hand:
    Secret läuft nach 12 Monaten ab und wird an derselben Stelle ersetzt. Der Slug
    `microsoft` bleibt: Er bestimmt die bei der Hochschule hinterlegte
    Redirect-Adresse.
-3. **Dienstkonto** für die Rollenpflege anlegen und sein Token als
+3. **Token des Dienstkontos** unter *Verzeichnis → Tokens und App-Passwörter*
+   erstellen (Benutzer `fb4-backend`, Verwendung „API-Token") und als
    `Authentik__ManagementApiToken` eintragen (Abschnitt 2.4).
 
 Konten aus der **Hochschulanmeldung** erhalten `FB4-Studierende` bei der ersten
