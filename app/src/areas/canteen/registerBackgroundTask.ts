@@ -1,5 +1,6 @@
 import * as BackgroundFetch from 'expo-background-fetch';
 import * as TaskManager from 'expo-task-manager';
+import { Platform } from 'react-native';
 
 import { logError } from '@/errors/AppError';
 import { readJson, writeJson } from '@/storage/kv';
@@ -11,8 +12,13 @@ import {
   type NotifiedLedger,
   type TagesplanEingang,
 } from './backgroundCheck';
-import { readFavorites } from './favorites';
-import { benachrichtigungErlaubt, zeigeLieblingsgerichtHinweis } from './notifications';
+import { leseBenachrichtigungEin } from './benachrichtigungEinstellung';
+import { readFavorites } from './eigeneBewertungen';
+import {
+  benachrichtigungBerechtigungAnfragen,
+  benachrichtigungErlaubt,
+  zeigeLieblingsgerichtHinweis,
+} from './notifications';
 import { readSelection } from './selection';
 import { isoHeute } from './tageswahl';
 
@@ -32,11 +38,12 @@ const LETZTER_ABGLEICH_KEY = 'mensaLetzterAbgleich';
  * Gibt die Anzahl neuer Treffer zurück.
  */
 export async function fuehreLieblingsgerichtAbgleichAus(jetzt: Date = new Date()): Promise<number> {
+  if (!(await leseBenachrichtigungEin())) return 0;
   if (!istVormittag(jetzt)) return 0;
   if (!(await benachrichtigungErlaubt())) return 0;
 
   const [favoritenListe, auswahl] = await Promise.all([readFavorites(), readSelection()]);
-  const favoriten = new Set(favoritenListe.map((f) => f.schluessel));
+  const favoriten = new Set(favoritenListe);
   if (favoriten.size === 0 || auswahl.length === 0) return 0;
 
   const datum = isoHeute(jetzt);
@@ -95,7 +102,7 @@ TaskManager.defineTask(TASK, async () => {
 
 /**
  * Registriert den Hintergrund-Weckruf. Idempotent — mehrfacher Aufruf ist
- * unschädlich. Wird beim ersten Markieren eines Lieblingsgerichts aufgerufen
+ * unschädlich. Wird bei der ersten Höchstbewertung aufgerufen
  * (SEC-F-080: erst bei tatsächlichem Bedarf).
  */
 export async function lieblingsgerichtAbgleichRegistrieren(): Promise<void> {
@@ -110,6 +117,19 @@ export async function lieblingsgerichtAbgleichRegistrieren(): Promise<void> {
   } catch (error) {
     logError('mensa.registerBackgroundTask', error);
   }
+}
+
+/**
+ * Meldet den Weckruf an, wenn es Lieblingsgerichte gibt — für Höchstbewertungen
+ * von einem anderen Gerät und das Wiedereinschalten des Schalters. Liefert
+ * `false` nur, wenn die Berechtigung fehlt.
+ */
+export async function richteAbgleichFuerBestandEin({ fragen }: { fragen: boolean }): Promise<boolean> {
+  if (Platform.OS === 'web' || !(await leseBenachrichtigungEin())) return true;
+  if ((await readFavorites()).length === 0) return true;
+  const erlaubt = (await benachrichtigungErlaubt()) || (fragen && (await benachrichtigungBerechtigungAnfragen()));
+  if (erlaubt) await lieblingsgerichtAbgleichRegistrieren();
+  return erlaubt;
 }
 
 /** Meldet den Weckruf ab (Teil von „Alle lokalen Daten löschen"). Wirft bei Fehler. */

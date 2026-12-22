@@ -45,6 +45,38 @@ namespace Fb4.Backend.Migrations
                     b.ToTable("BesetztMeldungen", (string)null);
                 });
 
+            modelBuilder.Entity("Fb4.Backend.Domain.BewertungEintrag", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("AbgegebenAm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("GerichtSchluessel")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("KontoId")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Stufe")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("Tag")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GerichtSchluessel");
+
+                    b.HasIndex("KontoId", "GerichtSchluessel", "Tag")
+                        .IsUnique();
+
+                    b.ToTable("Bewertungen", (string)null);
+                });
+
             modelBuilder.Entity("Fb4.Backend.Domain.LaufwegEintrag", b =>
                 {
                     b.Property<Guid>("Id")

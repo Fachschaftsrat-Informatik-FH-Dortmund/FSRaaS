@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@/theme';
@@ -9,6 +9,9 @@ import { Screen } from '@/ui/Screen';
 import { AsyncStates, type QueryLike } from '@/ui/state/AsyncStates';
 import { useMensen, useSpeisepläne, type Gericht } from '../api';
 import { useGerichtFilter, type GerichtKennzeichen } from '../filter';
+import { useBewertungen, type Bewertungsuebersicht } from '../bewertungen';
+import { gerichtZiel } from '../gerichtRoute';
+import { BewertungAnzeige } from '../ui/BewertungAnzeige';
 import { gruppiereNachKategorie } from '../consolidate';
 import { formatDatum } from '../datum';
 import { preisText } from '../preise';
@@ -19,7 +22,8 @@ import { AnkerListe } from '@/ui/AnkerListe';
 // MENSA-F-130 bis F-150: Ansicht aller vom Backend gelieferten Mensen für den aus
 // der Hauptansicht übernommenen Tag, nach Mensa getrennt untereinander mit
 // derselben Ankernavigation wie die Hauptansicht (MENSA-F-016/F-017/F-019).
-// Reine Leseansicht — ändert weder Mensaauswahl noch Reihenfolge (MENSA-F-150).
+// Reine Leseansicht — ändert weder Mensaauswahl noch Reihenfolge (MENSA-F-150);
+// ein Antippen öffnet die Detailansicht des Gerichts.
 // Alle drei Preise unabhängig von der Preisgruppe (MENSA-F-230); Gerichte mit
 // festgelegter Filtervorgabe ausgegraut statt ausgeblendet (MENSA-F-210).
 
@@ -32,6 +36,8 @@ export function CanteenAllScreen() {
   const ids = useMemo(() => mensen.map((m) => m.id), [mensen]);
   const ergebnisse = useSpeisepläne(ids, datum);
   const { betroffen } = useGerichtFilter();
+  const { karte: uebersichten, neuLaden: bewertungenNeuLaden } = useBewertungen(ids, datum);
+  const router = useRouter();
 
   const abschnitte = ids
     .map((id, i) => ({
@@ -59,7 +65,10 @@ export function CanteenAllScreen() {
   };
 
   const { colors } = useTheme();
-  const { refreshControl, knopf } = useAktualisieren(aggregat.refetch);
+  const { refreshControl, knopf } = useAktualisieren(() => {
+    bewertungenNeuLaden();
+    return aggregat.refetch();
+  });
 
   return (
     <Screen tight>
@@ -80,7 +89,13 @@ export function CanteenAllScreen() {
             abschnitte={d.abschnitte.map((a) => ({
               id: a.id,
               inhalt: (
-                <MensaAbschnitt name={a.name} gerichte={a.gerichte} betroffen={betroffen} />
+                <MensaAbschnitt
+                  name={a.name}
+                  gerichte={a.gerichte}
+                  betroffen={betroffen}
+                  uebersichten={uebersichten}
+                  onOeffnen={(g) => router.push(gerichtZiel(g.schluessel, a.id, datum))}
+                />
               ),
             }))}
           />
@@ -94,10 +109,14 @@ function MensaAbschnitt({
   name,
   gerichte,
   betroffen,
+  uebersichten,
+  onOeffnen,
 }: {
   name: string;
   gerichte: Gericht[];
   betroffen: (g: GerichtKennzeichen) => boolean;
+  uebersichten: Map<string, Bewertungsuebersicht>;
+  onOeffnen: (g: Gericht) => void;
 }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -113,18 +132,23 @@ function MensaAbschnitt({
           ) : null}
           {gs.map((g, i) => {
             const istBetroffen = betroffen(g);
+            const uebersicht = uebersichten.get(g.schluessel);
             return (
-              <View
+              <Pressable
                 key={`${g.schluessel}-${i}`}
+                accessibilityRole="button"
+                onPress={() => onOeffnen(g)}
                 style={[
                   styles.karte,
                   { borderColor: colors.border },
                   istBetroffen && styles.ausgegraut,
                 ]}
-                accessibilityState={istBetroffen ? { disabled: true } : undefined}
-                accessibilityHint={istBetroffen ? t('mensa.durchFilterBetroffen') : undefined}
+                accessibilityHint={
+                  istBetroffen ? t('mensa.durchFilterBetroffen') : t('bewertung.oeffnenHinweis')
+                }
               >
                 <GerichtName gericht={g} />
+                {uebersicht ? <BewertungAnzeige mittel={uebersicht.gesamt} /> : null}
                 {g.kennzeichnungen && g.kennzeichnungen.length > 0 ? (
                   <Text style={[styles.klein, { color: colors.textMuted }]}>
                     {g.kennzeichnungen.join(' · ')}
@@ -139,7 +163,7 @@ function MensaAbschnitt({
                   })}
                 </Text>
                 <AllergeneZusatzstoffe gericht={g} />
-              </View>
+              </Pressable>
             );
           })}
         </View>

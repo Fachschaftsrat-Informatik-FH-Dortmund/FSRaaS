@@ -55,8 +55,10 @@ let mockSelection: any;
 let mockPlaene: Record<string, any>;
 
 jest.mock('../selection', () => ({ useCanteenSelection: () => mockSelection }));
-jest.mock('../favorites', () => ({
-  useFavorites: () => ({ list: [], has: () => false, toggle: jest.fn() }),
+jest.mock('../bewertungen', () => ({
+  useBewertungen: () => ({ karte: new Map() }),
+  useEigeneStufen: () => ({}),
+  useEigeneBewertungenAbgleich: () => ({ fehler: false, neuLaden: jest.fn() }),
 }));
 jest.mock('../priceGroup', () => ({
   usePriceGroup: () => ({ group: 'student', loaded: true, setGroup: jest.fn() }),
@@ -90,15 +92,7 @@ jest.mock('../api', () => ({
 }));
 jest.mock('../registerBackgroundTask', () => ({
   nachholenBeimAppStart: jest.fn(() => Promise.resolve()),
-  lieblingsgerichtAbgleichRegistrieren: jest.fn(() => Promise.resolve()),
-  fuehreLieblingsgerichtAbgleichAus: jest.fn(() => Promise.resolve(0)),
-}));
-jest.mock('../notifications', () => ({
-  benachrichtigungErlaubt: jest.fn(() => Promise.resolve(true)),
-  benachrichtigungBerechtigungAnfragen: jest.fn(() => Promise.resolve(true)),
-}));
-jest.mock('@/consent/ConsentProvider', () => ({
-  useConsent: () => ({ personalDataAllowed: true, accept: jest.fn() }),
+  richteAbgleichFuerBestandEin: jest.fn(() => Promise.resolve(true)),
 }));
 
 function qr(gerichte: unknown[]) {

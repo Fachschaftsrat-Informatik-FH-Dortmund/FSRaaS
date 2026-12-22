@@ -18,8 +18,8 @@ let mockVerzeichnisse: any;
 let mockGroup: 'student' | 'staff' | 'guest';
 let mockCodes: string[];
 let mockLimit: number | null;
-let mockHas: jest.Mock;
-const mockToggle = jest.fn();
+let mockStufen: Record<string, number>;
+let mockUebersichten: Map<string, any>;
 
 
 // Öffnungsangaben kommen seit der Ablösung von INT-015 aus der Schnittstelle
@@ -92,8 +92,11 @@ jest.mock('../sortierPreset', () => ({
 }));
 
 jest.mock('../selection', () => ({ useCanteenSelection: () => mockSelection }));
-jest.mock('../favorites', () => ({
-  useFavorites: () => ({ list: [], has: mockHas, toggle: mockToggle }),
+const mockBewertungenNeuLaden = jest.fn();
+jest.mock('../bewertungen', () => ({
+  useBewertungen: () => ({ karte: mockUebersichten, neuLaden: () => mockBewertungenNeuLaden() }),
+  useEigeneStufen: () => mockStufen,
+  useEigeneBewertungenAbgleich: () => ({ fehler: false, neuLaden: jest.fn() }),
 }));
 jest.mock('../priceGroup', () => ({
   usePriceGroup: () => ({ group: mockGroup, loaded: true, setGroup: jest.fn() }),
@@ -119,15 +122,7 @@ jest.mock('../api', () => ({
 }));
 jest.mock('../registerBackgroundTask', () => ({
   nachholenBeimAppStart: jest.fn(() => Promise.resolve()),
-  lieblingsgerichtAbgleichRegistrieren: jest.fn(() => Promise.resolve()),
-  fuehreLieblingsgerichtAbgleichAus: jest.fn(() => Promise.resolve(0)),
-}));
-jest.mock('../notifications', () => ({
-  benachrichtigungErlaubt: jest.fn(() => Promise.resolve(true)),
-  benachrichtigungBerechtigungAnfragen: jest.fn(() => Promise.resolve(true)),
-}));
-jest.mock('@/consent/ConsentProvider', () => ({
-  useConsent: () => ({ personalDataAllowed: true, accept: jest.fn() }),
+  richteAbgleichFuerBestandEin: jest.fn(() => Promise.resolve(true)),
 }));
 
 const gericht = (over: Partial<Record<string, unknown>> = {}) => ({
@@ -194,7 +189,8 @@ afterAll(() => {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockHas = jest.fn(() => false);
+  mockStufen = {};
+  mockUebersichten = new Map();
   mockSelection = { ids: ['Mensa'], loaded: true, toggle: jest.fn(), move: jest.fn() };
   mockPlaene = { Mensa: qr([gericht()]) };
   mockOeffnung = {
@@ -858,8 +854,10 @@ describe('MENSA-F-240 Herunterziehen lädt die Tagespläne neu', () => {
     renderScreen();
     await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
     const control = screen.UNSAFE_getByType(RefreshControl);
+    mockBewertungenNeuLaden.mockClear();
     fireEvent(control, 'refresh');
     expect(refetch).toHaveBeenCalled();
+    expect(mockBewertungenNeuLaden).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -926,12 +924,92 @@ describe('Chip-Leiste zeigt Gruppen der aktiven Gruppierung', () => {
   });
 });
 
-describe('MENSA-F-080 / Abschnitt 7 Lieblingsgericht markieren und Hervorhebung', () => {
-  it('der Stern schaltet die Markierung um', async () => {
+describe('Anzeige von Gesamtbewertung und Bewertungsanzahl in der Übersicht', () => {
+  const uebersicht = (durchschnitt: number, anzahl: number) => ({
+    gerichtSchluessel: 'bolognese',
+    gesamt: { durchschnitt, anzahl },
+    heute: null,
+  });
+
+  it('zeigt die gerundete Stufe als Symbol mit Anzahl und Vorlesetext', async () => {
+    mockUebersichten = new Map([['bolognese', uebersicht(2.4, 12)]]);
     renderScreen();
-    await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
-    fireEvent.press(screen.getByLabelText('Als Lieblingsgericht markieren'));
-    expect(mockToggle).toHaveBeenCalledWith({ schluessel: 'bolognese', bezeichnung: 'Bolognese' });
+    expect(await screen.findByText('👍 12')).toBeTruthy();
+    expect(screen.getByLabelText('Bewertung: gut, 12 Bewertungen')).toBeTruthy();
+  });
+
+  it.each([[1.4, '👎 1'], [2.5, '👍👍 1']])('rundet %s auf %s', async (durchschnitt, text) => {
+    mockUebersichten = new Map([['bolognese', uebersicht(durchschnitt, 1)]]);
+    renderScreen();
+    expect(await screen.findByText(text)).toBeTruthy();
+  });
+
+  it('zeigt bei einem unbewerteten Gericht nichts', async () => {
+    renderScreen();
+    await screen.findByText('Bolognese');
+    expect(screen.queryByLabelText(/^Bewertung:/)).toBeNull();
+  });
+});
+
+describe('Eingabe der eigenen Bewertung ausschließlich in der Detailansicht', () => {
+  it('bietet in der Liste keine Eingabe, auch nicht bei bewerteten Gerichten', async () => {
+    mockStufen = { bolognese: 3 };
+    renderScreen();
+    await screen.findByText('Bolognese');
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.queryByText(/[☆★]/)).toBeNull();
+  });
+
+  it('öffnet beim Antippen der Karte die Detailansicht des Gerichts', async () => {
+    renderScreen();
+    fireEvent.press(await screen.findByText('Bolognese'));
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/canteen/gericht',
+      params: { schluessel: 'bolognese', mensa: 'Mensa', datum: '2026-09-07' },
+    });
+  });
+});
+
+describe('Lieblingsgericht aus Höchstbewertung', () => {
+  it('kennzeichnet das Gericht mit eigener Höchstbewertung auch mit Text', async () => {
+    mockStufen = { bolognese: 3 };
+    renderScreen();
+    expect(await screen.findByText('♥ Lieblingsgericht')).toBeTruthy();
+  });
+
+  it('kennzeichnet eine niedrigere eigene Stufe nicht', async () => {
+    mockStufen = { bolognese: 2 };
+    renderScreen();
+    await screen.findByText('Bolognese');
+    expect(screen.queryByText('♥ Lieblingsgericht')).toBeNull();
+  });
+});
+
+describe('Sortierkriterien für Gerichte', () => {
+  const namen = () => screen.getAllByText(/^(Apfel|Birne|Clou)$/).map((n) => n.props.children);
+  const sortiere = (kriterium: string) => {
+    mockPreset = { ...mockPreset, gerichteSortierung: { kriterium, richtung: 'ab' } };
+    mockPlaene = {
+      Mensa: qr(['Apfel', 'Birne', 'Clou'].map((n) => gericht({ schluessel: n, bezeichnung: n }))),
+    };
+    mockStufen = { Birne: 3, Clou: 1 };
+    mockUebersichten = new Map([
+      ['Apfel', { gesamt: { durchschnitt: 1.2, anzahl: 4 } }],
+      ['Clou', { gesamt: { durchschnitt: 2.8, anzahl: 4 } }],
+    ]);
+    renderScreen();
+  };
+
+  it('sortiert nach der eigenen Stufe, unbewertete ans Ende', async () => {
+    sortiere('eigeneBewertung');
+    await screen.findByText('Apfel');
+    expect(namen()).toEqual(['Birne', 'Clou', 'Apfel']);
+  });
+
+  it('sortiert nach dem Community-Durchschnitt, unbewertete ans Ende', async () => {
+    sortiere('community');
+    await screen.findByText('Apfel');
+    expect(namen()).toEqual(['Clou', 'Apfel', 'Birne']);
   });
 });
 
@@ -1002,21 +1080,6 @@ describe('Altershinweis bei veralteten Daten der Mensa-Schnittstelle', () => {
     await waitFor(() =>
       expect(screen.getByText(/Die Mensa-Schnittstelle meldet einen veralteten Stand/)).toBeTruthy(),
     );
-  });
-});
-
-describe('Lokale Benachrichtigung bei Lieblingsgericht im Tagesplan', () => {
-  it('sagt im Bildschirm, dass Benachrichtigungen aus sind', async () => {
-    const meldungen = jest.requireMock('../notifications');
-    meldungen.benachrichtigungErlaubt.mockResolvedValueOnce(false);
-    meldungen.benachrichtigungBerechtigungAnfragen.mockResolvedValueOnce(false);
-    renderScreen();
-
-    fireEvent.press(await screen.findByLabelText('Als Lieblingsgericht markieren'));
-    expect(await screen.findByText('Benachrichtigungen sind aus')).toBeTruthy();
-
-    fireEvent.press(screen.getByText('Verstanden'));
-    expect(screen.queryByText('Benachrichtigungen sind aus')).toBeNull();
   });
 });
 

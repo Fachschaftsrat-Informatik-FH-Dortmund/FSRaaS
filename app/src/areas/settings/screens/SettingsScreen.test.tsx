@@ -8,6 +8,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react-nativ
 import i18n from '@/i18n';
 import { LanguageProvider } from '@/i18n/LanguageProvider';
 import { readJson, clearAll } from '@/storage/kv';
+import { __resetBenachrichtigungEinstellungForTest } from '@/areas/canteen/benachrichtigungEinstellung';
 import { __resetPriceGroupForTest } from '@/areas/canteen/priceGroup';
 import { __resetTicketHelligkeitForTest } from '@/areas/semester-ticket/helligkeitEinstellung';
 import { useAuth } from '@/auth/AuthProvider';
@@ -32,6 +33,7 @@ beforeEach(async () => {
   await clearAll();
   __resetPriceGroupForTest();
   __resetTicketHelligkeitForTest();
+  __resetBenachrichtigungEinstellungForTest();
   await i18n.changeLanguage('de');
 });
 
@@ -129,6 +131,26 @@ describe('Erhöhte Bildschirmhelligkeit in der Ticketansicht', () => {
 
     await waitFor(async () => expect(await readJson('ticketBrightness', true)).toBe(false));
     expect(screen.getByLabelText('Bildschirmhelligkeit in der Ticketansicht erhöhen').props.value).toBe(false);
+  });
+});
+
+describe('Benachrichtigung über verfügbare Lieblingsgerichte ein-/ausschalten', () => {
+  const NAME = 'Hinweis, wenn ein Lieblingsgericht angeboten wird';
+
+  it('ist eingeschaltet voreingestellt und behält das Ausschalten', async () => {
+    render(<Harness />);
+    expect(screen.getByLabelText(NAME).props.value).toBe(true);
+
+    fireEvent(screen.getByLabelText(NAME), 'valueChange', false);
+
+    expect(screen.getByLabelText(NAME).props.value).toBe(false);
+    await waitFor(async () => expect(await readJson('favoriteDishNotification', 'an')).toBe('aus'));
+  });
+
+  it('zeigt nach dem Neustart den gespeicherten Stand', async () => {
+    await AsyncStorage.setItem('fb4:favoriteDishNotification', '"aus"');
+    render(<Harness />);
+    await waitFor(() => expect(screen.getByLabelText(NAME).props.value).toBe(false));
   });
 });
 

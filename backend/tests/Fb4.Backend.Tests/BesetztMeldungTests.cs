@@ -122,6 +122,16 @@ public class RaumAlsBesetztMelden
     }
 
     [Fact]
+    public async Task Zeitpunkt_mit_Zonenversatz_wird_in_UTC_gespeichert()
+    {
+        using var u = new BesetztMeldungUmgebung();
+
+        await u.Melden("A.E.01", gemeldetAm: BesetztMeldungUmgebung.Start.ToOffset(TimeSpan.FromHours(2)));
+
+        Assert.Equal(TimeSpan.Zero, Assert.Single(u.Gespeichert()).GemeldetAm.Offset);
+    }
+
+    [Fact]
     public async Task Unbekannter_Raum()
     {
         using var u = new BesetztMeldungUmgebung();

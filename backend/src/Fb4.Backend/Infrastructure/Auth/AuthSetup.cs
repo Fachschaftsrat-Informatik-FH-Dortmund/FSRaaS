@@ -25,6 +25,12 @@ public static class AuthSetup
     /// </summary>
     public const string Fb4AngehoerigePolicy = "fb4-angehoerige";
 
+    /// <summary>
+    /// Richtlinie: irgendein Konto, ohne Gruppe (Mensa-Bewertungen). Verlangt den
+    /// Claim <c>sub</c>, damit nichts ohne Konto gespeichert wird.
+    /// </summary>
+    public const string KontoPolicy = "konto";
+
     public static IServiceCollection AddFb4Authentication(this IServiceCollection services, IConfiguration config)
     {
         var section = config.GetSection(AuthentikOptions.Section);
@@ -84,6 +90,8 @@ public static class AuthSetup
             .AddPolicy(RedaktionPolicy, p => p.RequireRole(RedaktionPolicy))
             .AddPolicy(ModerationPolicy, p => p.RequireRole(ModerationPolicy))
             .AddPolicy(Fb4AngehoerigePolicy, p => p.RequireRole(Fb4AngehoerigePolicy))
+            .AddPolicy(KontoPolicy, p => p.RequireAuthenticatedUser()
+                .RequireAssertion(c => !string.IsNullOrEmpty(c.User.FindFirst("sub")?.Value)))
             // Nennt genau dieses Verfahren: Ein JWT-Konto zählt hier nicht.
             .AddPolicy(AnnahmeSchluessel.Schema, p => p
                 .AddAuthenticationSchemes(AnnahmeSchluessel.Schema)

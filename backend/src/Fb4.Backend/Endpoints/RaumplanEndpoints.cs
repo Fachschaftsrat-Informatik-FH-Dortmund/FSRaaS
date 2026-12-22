@@ -18,7 +18,7 @@ namespace Fb4.Backend.Endpoints;
 public static class RaumplanEndpoints
 {
     static readonly string[] Werktage = ["Mon", "Tue", "Wed", "Thu", "Fri"];
-    static readonly TimeZoneInfo Ortszeit = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
+    internal static readonly TimeZoneInfo Ortszeit = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
 
     public static IEndpointRouteBuilder MapRaumplanEndpoints(this IEndpointRouteBuilder app)
     {

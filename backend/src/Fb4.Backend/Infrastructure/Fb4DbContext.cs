@@ -28,6 +28,7 @@ public class Fb4DbContext(DbContextOptions<Fb4DbContext> options) : DbContext(op
     public DbSet<PruefungsterminEintrag> Pruefungstermine => Set<PruefungsterminEintrag>();
     public DbSet<PruefungsbestandStand> PruefungsbestandStand => Set<PruefungsbestandStand>();
     public DbSet<BesetztMeldung> BesetztMeldungen => Set<BesetztMeldung>();
+    public DbSet<BewertungEintrag> Bewertungen => Set<BewertungEintrag>();
 
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -133,6 +134,18 @@ public class Fb4DbContext(DbContextOptions<Fb4DbContext> options) : DbContext(op
             e.Property(x => x.RoomId).IsRequired();
             e.Ignore(x => x.GueltigBis);
             e.HasIndex(x => new { x.RoomId, x.GemeldetAm });
+        });
+
+        // Mensa-Bewertungen (Change `mensa-bewertungen`): Der eindeutige Index
+        // schließt das Rennen zweier Geräte um denselben Tag aus.
+        b.Entity<BewertungEintrag>(e =>
+        {
+            e.ToTable("Bewertungen");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.GerichtSchluessel).IsRequired().HasMaxLength(BewertungEintrag.GerichtSchluesselMaxLaenge);
+            e.HasIndex(x => new { x.KontoId, x.GerichtSchluessel, x.Tag }).IsUnique();
+            e.HasIndex(x => x.GerichtSchluessel);
         });
     }
 }

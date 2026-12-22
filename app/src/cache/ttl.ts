@@ -17,6 +17,7 @@ export function untilEndOfDay(now: Date = new Date()): number {
 export type CachedResource =
   | 'speiseplan'
   | 'mensaVerzeichnisse'
+  | 'bewertungen'
   | 'news'
   | 'raumtermine'
   | 'raumbelegungJetzt'
@@ -34,6 +35,9 @@ type Ttl = number | (() => number);
 const TTL: Record<CachedResource, Ttl> = {
   speiseplan: () => untilEndOfDay(),
   mensaVerzeichnisse: DAY,
+  // Fremde Bewertungen dürfen ein paar Minuten alt sein; nach eigenen wird
+  // ohnehin invalidiert.
+  bewertungen: 5 * MINUTE,
   news: 15 * MINUTE,
   raumtermine: 15 * MINUTE,
   // Belegung „jetzt" (Raumübersicht, laufende Veranstaltungen): Der Zustand

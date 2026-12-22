@@ -29,6 +29,7 @@ static class Lesepfade
         "/v1/mensen/verzeichnisse",
         "/v1/mensen/{mensaId}/oeffnungszeiten",
         "/v1/mensen/{mensaId}/speiseplan/{datum}",
+        "/v1/mensen/{mensaId}/speiseplan/{datum}/bewertungen",
         "/v1/raeume",
         "/v1/raeume/laufwege",
         "/v1/raeume/uebersicht",

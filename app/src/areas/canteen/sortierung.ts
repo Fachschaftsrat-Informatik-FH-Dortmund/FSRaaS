@@ -39,7 +39,7 @@ export interface AufgeloestesPreset extends Kombination {
   eigen: boolean;
 }
 
-/** Higher = besser bewertet; `undefined` = unbewertet. Anschlussstelle für RATE-F-100 (D4). */
+/** Higher = besser bewertet; `undefined` = unbewertet. Quelle: eigene Stufe bzw. Durchschnitt. */
 export type BewertungResolver = (
   schluessel: string,
   art: 'eigen' | 'community',
@@ -58,7 +58,7 @@ export interface SortierKontext {
    * der Quelle als Titel.
    */
   co2Name?: (klasse: string) => string;
-  /** Bis Roadmap-Schritt 9 liefert der Resolver immer `undefined` (D4). */
+  /** Ohne Resolver gelten alle Gerichte als unbewertet. */
   bewertung?: BewertungResolver;
 }
 

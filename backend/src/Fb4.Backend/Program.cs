@@ -29,7 +29,8 @@ builder.Services.AddMemoryCache();
 
 // Ratenbegrenzung kontofreier Schreib- (API-N-015) und Lesepfade (API-N-017):
 // je Netzadresse, nur im Arbeitsspeicher. Hinter nginx liefert ASPNETCORE_FORWARDEDHEADERS_ENABLED die
-// Adresse der Person, nicht die des Proxys (deploy/fsrfb4aas.service).
+// Adresse der Person, nicht die des Proxys (deploy/fsrfb4aas.service). Die
+// Schreibpfade mit Konto zählen je Konto (API-N-010).
 builder.Services.AddFb4Ratenbegrenzung(builder.Configuration);
 
 // Mensa-Schnittstelle INT-020 (mensa.fb4.it): Zielsystem ausschliesslich aus der
@@ -127,6 +128,7 @@ v1.MapStundenplanEndpoints();
 v1.MapAnnahmeEndpoints();
 v1.MapPruefungsplanEndpoints();
 v1.MapBesetztMeldungEndpoints();
+v1.MapBewertungEndpoints();
 v1.MapVerwaltungEndpoints();
 
 // Web-Export der Verwaltungsoberfläche unter /admin (ADR 0018).
