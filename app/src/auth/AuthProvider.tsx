@@ -3,7 +3,7 @@ import {
   type ReactNode,
 } from 'react';
 
-import { logError } from '@/errors/AppError';
+import { AppError, logError } from '@/errors/AppError';
 import type { AdminRole } from './claims';
 import { decodeJwt, displayNameFromClaims, rolesFromClaims } from './claims';
 import * as oidc from './oidc';
@@ -20,7 +20,11 @@ export interface AuthValue {
   signIn: () => Promise<void>;
   /** Lokales Entfernen (DATA-F-130) und serverseitige Abmeldung (IDENT-F-140). */
   signOut: () => Promise<void>;
-  /** Gültiges Zugriffstoken, bei Bedarf erneuert (IDENT-N-030); null wenn nicht angemeldet. */
+  /**
+   * Gültiges Zugriffstoken, bei Bedarf erneuert (IDENT-N-030); null wenn nicht
+   * angemeldet. Scheitert die Erneuerung nur vorübergehend, wirft die Funktion
+   * einen wiederholbaren {@link AppError}; die Sitzung bleibt bestehen.
+   */
   getAccessToken: () => Promise<string | null>;
 }
 
@@ -34,13 +38,26 @@ function derive(session: StoredSession | null) {
   };
 }
 
+/** Vorübergehend gescheiterte Erneuerung als wiederholbarer Fehler. */
+function erneuerungsFehler(error: unknown): AppError {
+  const { kind: erkannt } = AppError.from(error);
+  // Unlesbare Antwort (5xx mit HTML-Seite) oder OAuth-Fehlercode: Der Anbieter
+  // wurde erreicht, hat aber nicht geliefert.
+  const vomAnbieter = error instanceof SyntaxError || typeof (error as { code?: unknown })?.code === 'string';
+  const kind = erkannt !== 'unknown' ? erkannt : vomAnbieter ? 'server' : 'auth';
+  return new AppError({ kind, message: `error.${kind === 'auth' ? 'unknown' : kind}`, retryable: true, cause: error });
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<StoredSession | null>(null);
   const [status, setStatus] = useState<AuthStatus>(
     oidc.isConfigured() ? 'loading' : 'unavailable',
   );
+  // Aktuelle Sitzung für getAccessToken: Ein Aufrufer, der die Funktion vor einer
+  // Erneuerung erhalten hat, darf nicht das verbrauchte Refresh-Token sehen.
+  const sessionRef = useRef<StoredSession | null>(null);
   // Verhindert parallele Erneuerungen desselben Refresh-Tokens.
-  const refreshing = useRef<Promise<StoredSession | null> | null>(null);
+  const refreshing = useRef<Promise<string | null> | null>(null);
 
   useEffect(() => {
     if (!oidc.isConfigured()) return;
@@ -48,6 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loadSession()
       .then((s) => {
         if (!aktiv) return;
+        sessionRef.current = s;
         setSession(s);
         setStatus(s ? 'signed-in' : 'signed-out');
       })
@@ -62,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const persist = useCallback(async (s: StoredSession | null) => {
+    sessionRef.current = s;
     setSession(s);
     setStatus(s ? 'signed-in' : 'signed-out');
     if (s) await saveSession(s);
@@ -74,7 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [persist]);
 
   const signOut = useCallback(async () => {
-    const current = session;
+    const current = sessionRef.current;
     await persist(null);
     try {
       await oidc.endSession(current?.idToken);
@@ -83,34 +102,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // nicht rückgängig machen, aber der Fehler wird protokolliert (SEC-F-060).
       logError('auth.endSession', error);
     }
-  }, [persist, session]);
+  }, [persist]);
+
+  const erneuern = useCallback(
+    async (alt: StoredSession): Promise<string | null> => {
+      let next: StoredSession;
+      try {
+        const tokens = await oidc.refreshTokens(alt.refreshToken!);
+        // Eine Antwort ohne Token und ohne OAuth-Fehler reicht die Bibliothek durch.
+        if (!tokens.accessToken) throw new SyntaxError('Antwort ohne Zugriffstoken');
+        next = sessionFromTokenResponse(tokens);
+      } catch (error) {
+        // Inzwischen ab- oder neu angemeldet: Das Ergebnis betrifft niemanden mehr.
+        if (sessionRef.current !== alt) return sessionRef.current?.accessToken ?? null;
+        logError('auth.refresh', error);
+        // Nur die endgültige Ablehnung des Refresh-Tokens beendet die Sitzung.
+        if ((error as { code?: unknown })?.code !== 'invalid_grant') throw erneuerungsFehler(error);
+        await persist(null);
+        return null;
+      }
+      if (sessionRef.current !== alt) return sessionRef.current?.accessToken ?? null;
+      // Misslingt nur das Ablegen, gilt die neue Sitzung im Speicher weiter.
+      await persist(next).catch((error) => logError('auth.persist', error));
+      return next.accessToken;
+    },
+    [persist],
+  );
 
   const getAccessToken = useCallback(async (): Promise<string | null> => {
-    if (!session) return null;
-    if (!needsRefresh(session)) return session.accessToken;
-    if (!session.refreshToken) {
+    const aktuell = sessionRef.current;
+    if (!aktuell) return null;
+    if (!needsRefresh(aktuell)) return aktuell.accessToken;
+    if (!aktuell.refreshToken) {
       await persist(null);
       return null;
     }
-    if (!refreshing.current) {
-      refreshing.current = (async () => {
-        try {
-          const tokens = await oidc.refreshTokens(session.refreshToken!);
-          const next = sessionFromTokenResponse(tokens);
-          await persist(next);
-          return next;
-        } catch (error) {
-          logError('auth.refresh', error);
-          await persist(null);
-          return null;
-        } finally {
-          refreshing.current = null;
-        }
-      })();
-    }
-    const next = await refreshing.current;
-    return next?.accessToken ?? null;
-  }, [session, persist]);
+    refreshing.current ??= erneuern(aktuell).finally(() => {
+      refreshing.current = null;
+    });
+    return refreshing.current;
+  }, [persist, erneuern]);
 
   const value = useMemo<AuthValue>(() => {
     const { roles, displayName } = derive(session);
