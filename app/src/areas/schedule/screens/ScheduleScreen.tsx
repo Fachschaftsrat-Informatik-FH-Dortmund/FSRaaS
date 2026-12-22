@@ -576,7 +576,9 @@ function SemesterwechselHinweis() {
     if (ausgangsstandFehlt) merkeEndpunkte(studiengaenge.map((s) => s.sname));
   }, [ausgangsstandFehlt, studiengaenge, merkeEndpunkte]);
 
-  if (!loaded || einrichtung.endpunkte.length === 0 || studiengaenge.length === 0) return null;
+  // Die Rückfallliste sagt nichts über das aktuelle Angebot: Ein Ausfall von
+  // INT-001 darf nicht als Semesterwechsel erscheinen.
+  if (!loaded || istRueckfall || einrichtung.endpunkte.length === 0 || studiengaenge.length === 0) return null;
 
   const aktuelle = studiengaenge.map((s) => s.sname);
   const ergebnis = erkenneSemesterwechsel(gespeicherteEndpunkte, aktuelle);

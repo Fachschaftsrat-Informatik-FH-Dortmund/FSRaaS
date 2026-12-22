@@ -652,6 +652,19 @@ describe('Hinweis bei Semesterwechsel', () => {
 
     expect(await gemerkt()).toBeNull();
   });
+
+  it('Rückfallliste weicht ab: kein Hinweis, der gemerkte Stand bleibt', async () => {
+    mockStudiengaenge = [BLOCKWOCHE];
+    mockIstRueckfall = true;
+    await seed([ANALYSIS]);
+    await writeJson('scheduleSemesterstand', { endpunkte: ['INPBPI'] });
+    __resetSemesterstandForTest();
+    await zeige();
+    await new Promise((r) => setTimeout(r, 50));
+
+    expect(screen.queryByText(HINWEIS)).toBeNull();
+    expect(await gemerkt()).toEqual({ endpunkte: ['INPBPI'] });
+  });
 });
 
 describe('Kein selbsttätiges Entfernen des Stundenplans', () => {

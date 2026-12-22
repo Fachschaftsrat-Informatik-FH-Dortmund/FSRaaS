@@ -38,7 +38,7 @@ Das System muss die im Planungsmodus getroffenen Entscheidungen erst dann in den
 
 ### Requirement: Hinweis bei Semesterwechsel
 
-Wenn sich die über INT-001 gelieferte Endpunktliste gegenüber dem zuletzt gesehenen Stand ändert, muss das System die Nutzerin darauf hinweisen und ihr die Anpassung von Endpunktauswahl und Gruppenkennung anbieten. Der Hinweis darf keine Auswahl und keinen Planeintrag von sich aus verändern. Liegt noch kein gesehener Stand vor und besteht eine Einrichtung mit Endpunkten, muss das System die erste erfolgreich von INT-001 geladene, nicht leere Endpunktliste als Stand merken. Die Rückfallliste gilt dafür nicht. Herkunft: Recherche: WhatsApp-Chat praktische-informatik-ws-23-24, 2026-08-25, auf Endpunkte umgestellt 2026-09-08; vormals SCHED-F-180. Der bisherige Anker — die Fachsemesterliste des gewählten Studiengangs — entfällt mit der Endpunktauswahl. Die Endpunktliste ist der bessere Anker: Zum Semesterbeginn wechseln die Blockwochen-Endpunkte sichtbar, und der bislang gar nicht abgedeckte Fall „ein gewählter Endpunkt existiert nicht mehr" wird mit erfasst.
+Wenn sich die über INT-001 gelieferte Endpunktliste gegenüber dem zuletzt gesehenen Stand ändert, muss das System die Nutzerin darauf hinweisen und ihr die Anpassung von Endpunktauswahl und Gruppenkennung anbieten. Der Hinweis darf keine Auswahl und keinen Planeintrag von sich aus verändern. Liegt noch kein gesehener Stand vor und besteht eine Einrichtung mit Endpunkten, muss das System die erste erfolgreich von INT-001 geladene, nicht leere Endpunktliste als Stand merken. Die Rückfallliste gilt dafür nicht und wird auch nicht mit dem gemerkten Stand verglichen. Herkunft: Recherche: WhatsApp-Chat praktische-informatik-ws-23-24, 2026-08-25, auf Endpunkte umgestellt 2026-09-08; vormals SCHED-F-180. Der bisherige Anker — die Fachsemesterliste des gewählten Studiengangs — entfällt mit der Endpunktauswahl. Die Endpunktliste ist der bessere Anker: Zum Semesterbeginn wechseln die Blockwochen-Endpunkte sichtbar, und der bislang gar nicht abgedeckte Fall „ein gewählter Endpunkt existiert nicht mehr" wird mit erfasst.
 
 #### Scenario: Semesterbeginn erkannt
 - **WHEN** INT-001 Endpunkte liefert, die im zuletzt gesehenen Stand fehlten — etwa die Blockwochen des neuen Semesters
@@ -51,6 +51,10 @@ Wenn sich die über INT-001 gelieferte Endpunktliste gegenüber dem zuletzt gese
 #### Scenario: Erster Abgleich
 - **WHEN** noch kein Stand gespeichert ist und die Endpunktliste erfolgreich geladen wurde
 - **THEN** merkt das System sie ohne Hinweis als gesehenen Stand
+
+#### Scenario: INT-001 nicht erreichbar
+- **WHEN** nur die Rückfallliste vorliegt und sie vom gemerkten Stand abweicht
+- **THEN** zeigt das System keinen Hinweis und behält den gemerkten Stand
 
 ### Requirement: Konfliktprüfung paralleler Termine
 
