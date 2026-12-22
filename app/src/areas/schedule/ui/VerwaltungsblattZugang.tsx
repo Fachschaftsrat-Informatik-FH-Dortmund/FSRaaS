@@ -127,6 +127,14 @@ function VerwaltungsBlatt({ sichtbar, onSchliessen }: { sichtbar: boolean; onSch
                 router.push('/pruefungen');
               }}
             />
+            <AppButton
+              variant="secondary"
+              label={t('schedule.export.titel')}
+              onPress={() => {
+                schliessenUndZuruecksetzen();
+                router.push('/export');
+              }}
+            />
             <AppButton variant="secondary" label={t('schedule.planLeeren')} onPress={() => setAktion('leeren')} />
             <AppButton
               variant="secondary"

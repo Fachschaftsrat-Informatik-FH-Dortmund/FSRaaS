@@ -204,3 +204,13 @@ describe('Auswahl aus dem offiziellen Prüfungsplan: Zugang', () => {
     expect(mockPush).toHaveBeenCalledWith('/pruefungen');
   });
 });
+
+describe('iCal-Export', () => {
+  it('öffnet den Datei-Export aus dem Verwaltungsblatt', async () => {
+    await oeffnen();
+
+    fireEvent.press(screen.getByText('Stundenplan exportieren'));
+
+    expect(mockPush).toHaveBeenCalledWith('/export');
+  });
+});

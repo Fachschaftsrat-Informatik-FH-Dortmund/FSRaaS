@@ -610,6 +610,31 @@
     "planungUeberschneidetSich_one": "überschneidet sich mit {{count}} Termin",
     "planungUeberschneidetSich_other": "überschneidet sich mit {{count}} Terminen",
     "planungAngepinnt": "angepinnt",
+    "export": {
+      "titel": "Stundenplan exportieren",
+      "art": {
+        "offiziell": "Offizielle Termine",
+        "eigen": "Eigene Termine",
+        "pruefung": "Prüfungen"
+      },
+      "von": "Von",
+      "bis": "Bis",
+      "datumWaehlen": "Datum wählen",
+      "semesterFehlt": "Die Semesterdaten sind nicht verfügbar, deshalb ist der Zeitraum nicht vorbelegt.",
+      "nichtsGewaehlt": "Wähle mindestens eine Terminart.",
+      "zeitraumFehlt": "Wähle Von und Bis.",
+      "bisVorVon": "„Bis“ liegt vor „Von“.",
+      "keineTermine": "Im Zeitraum liegt kein Termin der gewählten Arten.",
+      "anzahl_one": "{{count}} Termin in der Datei.",
+      "anzahl_other": "{{count}} Termine in der Datei.",
+      "hinweis": "Die Datei hält den jetzigen Stand fest und aktualisiert sich nicht selbst. Exportiere nach Änderungen erneut. Deaktivierte Termine fehlen, Feiertage sind nicht ausgenommen.",
+      "ausfuehren": "Als Kalenderdatei exportieren",
+      "fehler": "Der Export ist fehlgeschlagen. Versuche es erneut.",
+      "veranstaltung": "{{name}} ({{art}})",
+      "pruefung": "Prüfung: {{name}}",
+      "lehrperson": "Lehrperson: {{name}}",
+      "bezeichnung": "Bezeichnung: {{name}}"
+    },
     "pruefungen": {
       "titel": "Prüfungen",
       "kennzeichen": "Prüfung",

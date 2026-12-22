@@ -610,6 +610,31 @@
     "planungUeberschneidetSich_one": "overlaps with {{count}} session",
     "planungUeberschneidetSich_other": "overlaps with {{count}} sessions",
     "planungAngepinnt": "pinned",
+    "export": {
+      "titel": "Export timetable",
+      "art": {
+        "offiziell": "Official classes",
+        "eigen": "Own entries",
+        "pruefung": "Exams"
+      },
+      "von": "From",
+      "bis": "To",
+      "datumWaehlen": "Choose date",
+      "semesterFehlt": "Semester dates are not available, so the period is not prefilled.",
+      "nichtsGewaehlt": "Choose at least one type.",
+      "zeitraumFehlt": "Choose From and To.",
+      "bisVorVon": "“To” is before “From”.",
+      "keineTermine": "There is no entry of the chosen types in this period.",
+      "anzahl_one": "{{count}} entry in the file.",
+      "anzahl_other": "{{count}} entries in the file.",
+      "hinweis": "The file captures the current state and does not update itself. Export again after changes. Deactivated entries are left out, public holidays are not.",
+      "ausfuehren": "Export as calendar file",
+      "fehler": "The export failed. Please try again.",
+      "veranstaltung": "{{name}} ({{art}})",
+      "pruefung": "Exam: {{name}}",
+      "lehrperson": "Lecturer: {{name}}",
+      "bezeichnung": "Title: {{name}}"
+    },
     "pruefungen": {
       "titel": "Exams",
       "kennzeichen": "Exam",
