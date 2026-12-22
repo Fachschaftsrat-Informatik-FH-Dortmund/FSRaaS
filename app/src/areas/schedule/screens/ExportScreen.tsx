@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import DateTimePicker from '@react-native-community/datetimepicker';
 
@@ -9,14 +9,16 @@ import { AppButton, MessageView } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 import { useVorlesungszeit } from '../api';
 import { teileStundenplan } from '../exportDatei';
-import { erzeugeIcs, type IcsTexte, type Terminarten } from '../ics';
+import { erzeugeIcs, sammleTermine, type IcsEingabe, type IcsTexte, type Terminarten } from '../ics';
 import { useModulnamen } from '../modulnamen';
 import { useScheduleEntries } from '../planStore';
+import { KalenderUebertragung } from '../ui/KalenderUebertragung';
 import { isoDatumVon } from '../wochenansicht';
 
 // Bildschirm „Stundenplan exportieren" (Requirements „iCal-Export", „Auswahl
-// der Terminarten beim Export", „Vorbelegter Exportzeitraum"). Die Datei
-// entsteht vollständig auf dem Gerät.
+// der Terminarten beim Export", „Vorbelegter Exportzeitraum", „Gleichrangiger
+// Datei-Export und Verhalten bei verweigerter Berechtigung"). Auswahl und
+// Zeitraum gelten für beide Wege; alles entsteht auf dem Gerät.
 
 const ARTEN = ['offiziell', 'eigen', 'pruefung'] as const;
 
@@ -70,27 +72,30 @@ export function ExportScreen() {
     bezeichnung: (name) => t('schedule.export.bezeichnung', { name }),
     quelle: t('schedule.pruefungen.quelle'),
   };
-  const erzeuge = () =>
-    von && bis ? erzeugeIcs({ entries, von, bis, arten, jetzt: new Date(), namen, texte }) : null;
-
-  const datei = von && bis && von <= bis ? erzeuge() : null;
+  const auswahl = (): IcsEingabe | null =>
+    von && bis && von <= bis ? { entries, von, bis, arten, jetzt: new Date(), namen, texte } : null;
+  const termine = () => {
+    const eingang = auswahl();
+    return eingang ? sammleTermine(eingang) : [];
+  };
+  const anzahl = termine().length;
   const sperrgrund = !ARTEN.some((a) => arten[a])
     ? 'schedule.export.nichtsGewaehlt'
     : !von || !bis
       ? 'schedule.export.zeitraumFehlt'
       : bis < von
         ? 'schedule.export.bisVorVon'
-        : datei!.anzahl === 0
+        : anzahl === 0
           ? 'schedule.export.keineTermine'
           : null;
 
   async function exportieren() {
-    const aktuell = erzeuge();
-    if (!aktuell) return;
+    const eingang = auswahl();
+    if (!eingang) return;
     setFehlgeschlagen(false);
     setLaeuft(true);
     try {
-      await teileStundenplan(aktuell.text, t('schedule.export.titel'));
+      await teileStundenplan(erzeugeIcs(eingang).text, t('schedule.export.titel'));
     } catch {
       // Protokolliert in `teileStundenplan`.
       setFehlgeschlagen(true);
@@ -153,10 +158,18 @@ export function ExportScreen() {
         </Text>
       ) : (
         <Text accessibilityLiveRegion="polite" style={{ color: colors.text }}>
-          {t('schedule.export.anzahl', { count: datei!.anzahl })}
+          {t('schedule.export.anzahl', { count: anzahl })}
         </Text>
       )}
       <Text style={{ color: colors.textMuted }}>{t('schedule.export.hinweis')}</Text>
+
+      {Platform.OS === 'web' ? null : (
+        <KalenderUebertragung termine={termine} gesperrt={sperrgrund !== null} />
+      )}
+
+      <Text accessibilityRole="header" style={[styles.titel, { color: colors.text }]}>
+        {t('schedule.export.dateiTitel')}
+      </Text>
       {fehlgeschlagen ? (
         <Text accessibilityLiveRegion="assertive" style={{ color: colors.danger }}>
           {t('schedule.export.fehler')}
@@ -175,5 +188,6 @@ export function ExportScreen() {
 const styles = StyleSheet.create({
   schalterZeile: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 12 },
   feld: { gap: 4 },
+  titel: { fontSize: 16, fontWeight: '600', marginTop: 8 },
   eingabe: { minHeight: 44, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, justifyContent: 'center' },
 });

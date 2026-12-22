@@ -28,7 +28,9 @@
       "versionCode": 4,
       "permissions": [
         "android.permission.POST_NOTIFICATIONS",
-        "android.permission.RECEIVE_BOOT_COMPLETED"
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.READ_CALENDAR",
+        "android.permission.WRITE_CALENDAR"
       ],
       "blockedPermissions": [
         "android.permission.WRITE_SETTINGS"
@@ -41,6 +43,13 @@
       "expo-router",
       "expo-quick-actions",
       "expo-secure-store",
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Um deinen Stundenplan zu übertragen, liest die App die Liste deiner Kalender, legt die Termine im gewählten Kalender an und findet nur diese später wieder.",
+          "remindersPermission": false
+        }
+      ],
       "./plugins/withNotifeeMaven",
       "./plugins/withAndroidReleaseSigning",
       "./plugins/withIosSceneLifecycle",

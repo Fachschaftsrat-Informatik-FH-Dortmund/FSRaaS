@@ -55,6 +55,10 @@
 	<array>
 		<string>_expo._tcp</string>
 	</array>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Um deinen Stundenplan zu übertragen, liest die App die Liste deiner Kalender, legt die Termine im gewählten Kalender an und findet nur diese später wieder.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Um deinen Stundenplan zu übertragen, liest die App die Liste deiner Kalender, legt die Termine im gewählten Kalender an und findet nur diese später wieder.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Allow $(PRODUCT_NAME) to access your Face ID biometric data.</string>
 	<key>NSLocalNetworkUsageDescription</key>
