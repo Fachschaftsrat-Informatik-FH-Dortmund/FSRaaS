@@ -34,9 +34,10 @@ export function modulSchluesselVon(entry: PlanEntry): string | null {
   return entry.courseId.trim() !== '' ? entry.courseId : entry.name;
 }
 
-/** Offizielle Bezeichnung eines offiziellen Termins bzw. Titel eines eigenen. */
-function offiziellerTitel(entry: PlanEntry): string {
-  return entry.kind === 'offiziell' ? entry.name : entry.title;
+/** Offizielle Bezeichnung eines Termins oder einer Prüfung bzw. Titel eines eigenen Termins. */
+export function offiziellerTitel(entry: PlanEntry): string {
+  if (entry.kind === 'offiziell') return entry.name;
+  return entry.kind === 'pruefung' ? entry.bezeichnung : entry.title;
 }
 
 /** Der eigene Name des Moduls, dem der Eintrag angehört, sonst `null`. */

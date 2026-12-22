@@ -194,3 +194,23 @@ describe('Nutzeraktion „Stundenplan zurücksetzen"', () => {
     expect(await AsyncStorage.getItem('fb4:canteenSelection')).not.toBeNull();
   });
 });
+
+describe('Auswahl aus dem offiziellen Prüfungsplan: Zugang', () => {
+  it('öffnet die Prüfungen aus dem Verwaltungsblatt', async () => {
+    await oeffnen();
+
+    fireEvent.press(screen.getByText('Prüfungen'));
+
+    expect(mockPush).toHaveBeenCalledWith('/pruefungen');
+  });
+});
+
+describe('iCal-Export', () => {
+  it('öffnet den Datei-Export aus dem Verwaltungsblatt', async () => {
+    await oeffnen();
+
+    fireEvent.press(screen.getByText('Stundenplan exportieren'));
+
+    expect(mockPush).toHaveBeenCalledWith('/export');
+  });
+});

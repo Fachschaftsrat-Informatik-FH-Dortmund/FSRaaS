@@ -442,3 +442,53 @@ describe('Wiederkehrend oder einmalig bei eigenen Terminen: gespeicherter Wochen
     expect((await readScheduleEntries())[0]!.weekday).toBe('Mon');
   });
 });
+
+describe('Auswahl aus dem offiziellen Prüfungsplan: gespeicherte Prüfungen', () => {
+  const pruefung = {
+    kind: 'pruefung',
+    id: 'p1',
+    deaktiviertBis: null,
+    color: '#1E88E5',
+    weekday: 'Mon',
+    timeBeginMin: 540,
+    timeEndMin: 660,
+    gruppenzugehoerig: true,
+    abweichendeGruppe: false,
+    akzeptierteKonflikte: [],
+    gueltigVon: 1802084400,
+    gueltigBis: 1802084400,
+    bezeichnung: 'Softwaretechnik 1',
+    modulnummer: null,
+    raeume: [],
+    beginn: '2027-02-08T09:00:00+01:00',
+    ende: '2027-02-08T11:00:00+01:00',
+  };
+
+  it('liest einen Altbestand ohne Prüfungen unverändert', async () => {
+    await writeJson('scheduleEntries', [eigenerTermin()]);
+    const { result } = renderHook(() => useScheduleEntries());
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+
+    expect(result.current.entries).toEqual([eigenerTermin()]);
+    expect(result.current.verworfeneEintraegeAnzahl).toBe(0);
+  });
+
+  it('liest Prüfungen und verwirft nur unlesbare', async () => {
+    await writeJson('scheduleEntries', [pruefung, { ...pruefung, id: 'p2', beginn: 'irgendwann' }, eigenerTermin()]);
+    const { result } = renderHook(() => useScheduleEntries());
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+
+    expect(result.current.entries.map((e) => e.id)).toEqual(['p1', 'e1']);
+    expect(result.current.verworfeneEintraegeAnzahl).toBe(1);
+  });
+
+  it('entfernt beim Leeren die Prüfungen und behält eigene Termine', async () => {
+    await writeJson('scheduleEntries', [pruefung, eigenerTermin()]);
+    const { result } = renderHook(() => useScheduleEntries());
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+
+    act(() => result.current.clear(false));
+
+    expect(result.current.entries.map((e) => e.id)).toEqual(['e1']);
+  });
+});

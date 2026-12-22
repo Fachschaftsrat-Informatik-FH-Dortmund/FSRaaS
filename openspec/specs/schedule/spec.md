@@ -322,11 +322,51 @@ Falls der aktuelle Tag ein Wochenendtag ohne Termine ist, muss das System beim a
 
 ### Requirement: iCal-Export
 
-Das System muss den dargestellten Stundenplan als iCal-Datei (.ics) exportierbar machen, als einmaligen, lokal erzeugten Export ohne serverseitige Beteiligung. Herkunft: Recherche: WhatsApp-Chat informatik-pi-ti-ds-ws-24-25, 2026-08-25 (vormals SCHED-F-170).
+Das System muss den dargestellten Stundenplan als iCal-Datei (.ics) exportierbar machen, als einmaligen, lokal erzeugten Export ohne serverseitige Beteiligung. Die Datei muss über das Teilen-Blatt des Betriebssystems weitergegeben werden, ohne dass dafür eine Geräteberechtigung angefragt wird. Wöchentliche Termine müssen als wöchentliche Serie innerhalb der Schnittmenge aus Exportzeitraum und Gültigkeitszeitraum enthalten sein, mit der Uhrzeit der Zeitzone Europe/Berlin. Eingeblendete Termine darf das System nicht exportieren. Gesetzliche Feiertage darf es nicht aus einer Serie ausnehmen, weil der Feiertagshinweis ein Schluss der App und keine Angabe der Hochschule ist. Der Bedienweg muss darauf hinweisen, dass sich die Datei nicht selbst aktualisiert, und die Zahl der enthaltenen Termine nennen. Herkunft: Recherche: WhatsApp-Chat informatik-pi-ti-ds-ws-24-25, 2026-08-25 (vormals SCHED-F-170).
 
 #### Scenario: Export auslösen
 - **WHEN** die Nutzerin den Export auslöst
-- **THEN** erzeugt das System eine lokale .ics-Datei ohne Serverbeteiligung
+- **THEN** erzeugt das System eine lokale .ics-Datei ohne Serverbeteiligung und öffnet das Teilen-Blatt
+
+#### Scenario: Zeitumstellung innerhalb einer Serie
+- **WHEN** eine wöchentliche Veranstaltung um 10:00 Uhr über die Umstellung auf Sommerzeit läuft
+- **THEN** liegt sie davor und danach um 10:00 Uhr Ortszeit
+
+#### Scenario: Letztes Vorkommen am Endtag
+- **WHEN** der letzte Tag des Exportzeitraums auf den Wochentag einer Serie fällt
+- **THEN** enthält die Serie das Vorkommen dieses Tages
+
+#### Scenario: Gültigkeitszeitraum außerhalb des Exportzeitraums
+- **WHEN** der Gültigkeitszeitraum eines Termins und der Exportzeitraum sich nicht überschneiden
+- **THEN** ist der Termin nicht in der Datei
+
+#### Scenario: Dauerhaft deaktivierter Termin
+- **WHEN** ein Termin dauerhaft deaktiviert ist
+- **THEN** ist er nicht in der Datei
+
+#### Scenario: Für ein Vorkommen deaktivierter Termin
+- **WHEN** eine wöchentliche Veranstaltung allein für das nächste Vorkommen deaktiviert ist
+- **THEN** fehlt in der Serie genau dieses Vorkommen
+
+#### Scenario: Eingeblendeter Termin
+- **WHEN** eine Einblendung aktiv ist und die Nutzerin exportiert
+- **THEN** enthält die Datei keinen eingeblendeten Termin
+
+#### Scenario: Prüfung im Export
+- **WHEN** eine übernommene Prüfung in den Exportzeitraum fällt
+- **THEN** steht sie einmalig mit vorangestelltem „Prüfung", ihren Räumen und dem Hinweis auf die Quelle in der Datei
+
+#### Scenario: Erneuter Export desselben Eintrags
+- **WHEN** die Nutzerin denselben Planeintrag erneut exportiert
+- **THEN** trägt er dieselbe UID wie zuvor
+
+#### Scenario: Weitergabe scheitert
+- **WHEN** die Datei nicht geschrieben oder das Teilen-Blatt nicht geöffnet werden kann
+- **THEN** meldet das System den Fehler sichtbar und protokolliert ihn
+
+#### Scenario: Teilen abgebrochen
+- **WHEN** die Nutzerin das Teilen-Blatt ohne Auswahl schließt
+- **THEN** zeigt das System keinen Fehler
 
 ### Requirement: Hinweis bei Semesterwechsel
 
@@ -342,7 +382,7 @@ Wenn sich die über INT-001 gelieferte Endpunktliste gegenüber dem zuletzt gese
 
 ### Requirement: Auswahl aus dem offiziellen Prüfungsplan
 
-Das System muss der Nutzerin die Auswahl relevanter Prüfungen aus dem vom Backend bereitgestellten Prüfungsbestand ermöglichen, einschließlich Prüfungen, die die Nutzerin nachholen möchte. Der Bestand wird aus dem Raumplan abgeleitet (INT-009 über INT-008, siehe Capability `backend-and-api`); ein manueller Import entfällt. Herkunft: NEU, entschieden 2026-09-06; vormals SCHED-F-200. Prüfungen zu Veranstaltungen des eigenen Plans sind über die Modulnummer zugeordnet; Nachholprüfungen aus Veranstaltungen außerhalb des Plans sind nur über Bezeichnung oder Modulnummer auffindbar, weil der Raumplan — anders als die entfallene Intranet-Excel — keine Zuordnung zu Studiengang, Vertiefung, Prüfungsordnung und Fachsemester führt.
+Das System muss der Nutzerin die Auswahl relevanter Prüfungen aus dem vom Backend bereitgestellten Prüfungsbestand ermöglichen, einschließlich Prüfungen, die die Nutzerin nachholen möchte. Der Bestand wird aus dem Raumplan abgeleitet (INT-009 über INT-008, siehe Capability `backend-and-api`); ein manueller Import entfällt. Der Bedienweg zur Auswahl muss bei vorhandenem Bestand immer sichtbar ausweisen, dass der Bestand unvollständig ist, mit der gelieferten Abdeckung in Prozent und deren Messdatum. Eine übernommene Prüfung steht einmalig an ihrem Datum im Plan, ist nicht bearbeitbar, aber entfernbar und deaktivierbar. Herkunft: NEU, entschieden 2026-09-06; vormals SCHED-F-200. Prüfungen zu Veranstaltungen des eigenen Plans sind über die Modulnummer zugeordnet; Nachholprüfungen aus Veranstaltungen außerhalb des Plans sind nur über Bezeichnung oder Modulnummer auffindbar, weil der Raumplan — anders als die entfallene Intranet-Excel — keine Zuordnung zu Studiengang, Vertiefung, Prüfungsordnung und Fachsemester führt.
 
 #### Scenario: Prüfung auswählen
 - **WHEN** die Nutzerin aus dem bereitgestellten Prüfungsbestand eine für sie relevante Prüfung wählt
@@ -356,17 +396,41 @@ Das System muss der Nutzerin die Auswahl relevanter Prüfungen aus dem vom Backe
 - **WHEN** die Nutzerin eine Prüfung zu einer Veranstaltung sucht, die nicht in ihrem Plan steht
 - **THEN** findet das System sie über Bezeichnung oder Modulnummer und übernimmt sie auf Auswahl in den persönlichen Stundenplan
 
+#### Scenario: Unvollständigkeit ausgewiesen
+- **WHEN** der Prüfungsbestand angezeigt wird, auch ohne einen einzigen Treffer
+- **THEN** nennt das System die Abdeckung in Prozent und das Messdatum
+
+#### Scenario: Noch kein Prüfungsbestand
+- **WHEN** das Backend den Abruf mit 503 `pruefungsbestand_nicht_verfuegbar` beantwortet
+- **THEN** erklärt das System in eigenen Worten, dass noch kein Bestand vorliegt, und zeigt keine leere Liste
+
+#### Scenario: Veralteter Bestand
+- **WHEN** der Bestand beim Abruf älter war als der sechsstündige Abruftakt des Backends
+- **THEN** weist das System sein Alter aus
+
+#### Scenario: Übernommene Prüfung entfernen
+- **WHEN** die Nutzerin eine übernommene Prüfung entfernt
+- **THEN** nimmt das System sie aus dem Plan, ohne andere Einträge zu ändern
+
+#### Scenario: Raum nicht angegeben
+- **WHEN** eine Prüfung ohne Raum im Bestand steht
+- **THEN** zeigt das System „Raum nicht angegeben"
+
 ### Requirement: Visuelle Kennzeichnung von Prüfungsterminen
 
-Wenn ein Termin eine aus dem offiziellen Prüfungsplan übernommene Prüfung ist, muss das System ihn visuell gesondert von regulären Terminen kennzeichnen. Herkunft: NEU (vormals SCHED-F-210); auf den offiziellen Prüfungsbestand eingegrenzt 2026-09-11 nach dem Gerätetest vom 2026-09-09 (Issue #68). Die zweite bisherige Quelle — ein eigener, als Prüfung gekennzeichneter Termin — entfällt mit dem Requirement „Eigenen Termin als Prüfung kennzeichnen".
+Wenn ein Termin eine aus dem offiziellen Prüfungsplan übernommene Prüfung ist, muss das System ihn visuell gesondert von regulären Terminen kennzeichnen. Die Kennzeichnung trägt Symbol und den Text „Prüfung", auch im Vorlesetext, und einen abgesetzten Rahmen; Farbe allein genügt nicht. Herkunft: NEU (vormals SCHED-F-210); auf den offiziellen Prüfungsbestand eingegrenzt 2026-09-11 nach dem Gerätetest vom 2026-09-09 (Issue #68). Die zweite bisherige Quelle — ein eigener, als Prüfung gekennzeichneter Termin — entfällt mit dem Requirement „Eigenen Termin als Prüfung kennzeichnen".
 
 #### Scenario: Prüfungstermin im Plan
 - **WHEN** ein aus dem Prüfungsplan übernommener Termin im Plan steht
 - **THEN** stellt das System ihn visuell gesondert von regulären Terminen dar
 
+#### Scenario: Termindetail einer Prüfung
+- **WHEN** die Nutzerin eine übernommene Prüfung öffnet
+- **THEN** zeigt das System Datum, Zeitraum, Räume, Modulnummer und den Hinweis auf den Raumplan als Quelle
+
 ### Requirement: Benachrichtigung bei Prüfungsplan-Aktualisierung
 
-Wenn das Backend eine Aktualisierung des Prüfungsbestands meldet und mindestens einer der lokal ausgewählten Prüfungstermine der Nutzerin davon betroffen ist, muss das System die Nutzerin darüber informieren. Herkunft: NEU, entschieden 2026-09-06; vormals SCHED-F-220. Verträgt sich mit der Anforderung „Kein serverseitiges Speichern des persönlichen Stundenplans" der Capability `backend-and-api` (API-F-100): Das Backend meldet nur, dass sich der Bestand geändert hat; der Abgleich erfolgt lokal gegen die ausschließlich gerätegespeicherte Auswahl, indem die App den geänderten Bestand abruft und gegen ihre Auswahl hält.
+Wenn das Backend eine Aktualisierung des Prüfungsbestands meldet und mindestens einer der lokal ausgewählten Prüfungstermine der Nutzerin davon betroffen ist, muss das System die Nutzerin darüber informieren. Der Abgleich erfolgt beim Anzeigen der Wochenansicht und nur, solange eine künftige Prüfung im Plan steht; eine Push-Benachrichtigung gibt es nicht. Der Hinweis nennt die bisherigen und, soweit vorhanden, die neuen Angaben. Das System darf den Plan dabei nie selbsttätig ändern oder kürzen. Herkunft: NEU, entschieden 2026-09-06; vormals SCHED-F-220. Verträgt sich mit der Anforderung „Kein serverseitiges Speichern des persönlichen Stundenplans" der Capability `backend-and-api` (API-F-100): Das Backend meldet nur, dass sich der Bestand geändert hat; der Abgleich erfolgt lokal gegen die ausschließlich gerätegespeicherte Auswahl, indem die App den geänderten Bestand abruft und gegen ihre Auswahl hält.
 
 #### Scenario: Ausgewählte Prüfung betroffen
 - **WHEN** eine Aktualisierung des Prüfungsbestands einen lokal ausgewählten Prüfungstermin betrifft
@@ -375,6 +439,38 @@ Wenn das Backend eine Aktualisierung des Prüfungsbestands meldet und mindestens
 #### Scenario: Keine ausgewählte Prüfung betroffen
 - **WHEN** sich der Prüfungsbestand ändert, ohne einen lokal ausgewählten Termin zu betreffen
 - **THEN** informiert das System die Nutzerin nicht
+
+#### Scenario: Geänderte Prüfung übernehmen
+- **WHEN** sich Zeit oder Räume einer ausgewählten Prüfung eindeutig geändert haben und die Nutzerin „Übernehmen" wählt
+- **THEN** ersetzt das System die Angaben dieser Prüfung durch die neuen
+
+#### Scenario: Entfallene Prüfung
+- **WHEN** eine ausgewählte künftige Prüfung im Bestand nicht mehr auffindbar ist
+- **THEN** meldet das System das und belässt die Prüfung im Plan
+
+#### Scenario: Mehrere Kandidaten
+- **WHEN** mehrere Prüfungen gleicher Modulnummer und Bezeichnung in Frage kommen und keine zeitgleich ist
+- **THEN** nennt das System die Kandidaten und bietet keine Übernahme an
+
+#### Scenario: Kein selbsttätiges Ändern
+- **WHEN** ein Hinweis angezeigt wird und die Nutzerin nichts wählt
+- **THEN** bleibt der Plan unverändert
+
+#### Scenario: Hinweis erledigt
+- **WHEN** die Nutzerin „Verstanden" wählt
+- **THEN** erscheint der Hinweis erst wieder, wenn sich der Bestand erneut ändert oder die Nutzerin eine weitere Prüfung übernimmt
+
+#### Scenario: Unerledigter Hinweis nach Neustart
+- **WHEN** ein Hinweis angezeigt wurde und die Nutzerin die App neu startet, ohne ihn zu erledigen
+- **THEN** zeigt das System ihn erneut an
+
+#### Scenario: Prüfung aus älterem Bestand übernommen
+- **WHEN** die Nutzerin eine Prüfung aus einem zwischengespeicherten Bestand übernimmt, der inzwischen überholt ist
+- **THEN** hält das System sie gegen den aktuellen Bestand und informiert über die Abweichung
+
+#### Scenario: Abgleich nicht möglich
+- **WHEN** der Abruf für den Abgleich fehlschlägt
+- **THEN** gilt der Änderungsstand nicht als abgeglichen
 
 ### Requirement: Konflikthinweis bei überschneidenden Terminen
 
@@ -410,11 +506,23 @@ Das System muss der Nutzerin das Übertragen der ausgewählten Termine in einen 
 
 ### Requirement: Vorbelegter Exportzeitraum
 
-Das System sollte den beim Kalenderexport vorgeschlagenen Zeitraum auf das serverseitig gepflegte aktuelle Semester (Beginn und Ende) vorbelegen. Herkunft: Recherche: alte apps/android-fb4, dialog/CalendarExportDialog.java:204,215, 2026-08-26 (vormals SCHED-F-176).
+Das System sollte den beim Kalender- und beim Datei-Export vorgeschlagenen Zeitraum auf das serverseitig gepflegte aktuelle Semester (Beginn und Ende) vorbelegen. Sind die Semesterdaten nicht verfügbar, darf das System keinen Zeitraum erfinden: Die Felder bleiben leer und sind vor dem Export auszufüllen. Eine Eingabe der Nutzerin darf durch eine später eintreffende Vorbelegung nicht überschrieben werden. Liegt das Ende vor dem Beginn, muss das System den Export sperren und den Grund nennen. Herkunft: Recherche: alte apps/android-fb4, dialog/CalendarExportDialog.java:204,215, 2026-08-26 (vormals SCHED-F-176).
 
 #### Scenario: Export-Dialog öffnen
 - **WHEN** die Nutzerin den Export-Dialog öffnet
 - **THEN** sind Von- und Bis-Feld mit dem aktuellen Semester vorbelegt und bleiben änderbar
+
+#### Scenario: Semesterdaten fehlen
+- **WHEN** keine Semesterdaten verfügbar sind
+- **THEN** bleiben Von und Bis leer, das System erklärt warum und sperrt den Export bis zur Eingabe
+
+#### Scenario: Eingabe vor Eintreffen der Semesterdaten
+- **WHEN** die Nutzerin ein Datum wählt, bevor die Semesterdaten eintreffen
+- **THEN** bleibt ihre Eingabe bestehen
+
+#### Scenario: Ende vor Beginn
+- **WHEN** das Bis-Datum vor dem Von-Datum liegt
+- **THEN** sperrt das System den Export und nennt den Grund
 
 ### Requirement: Gleichrangiger Datei-Export und Verhalten bei verweigerter Berechtigung
 
@@ -430,11 +538,19 @@ Das System muss das Übertragen in einen Gerätekalender und den Datei-Export (.
 
 ### Requirement: Auswahl der Terminarten beim Export
 
-Das System muss der Nutzerin vor jedem Export die separate Auswahl ermöglichen, ob offizielle Termine, eigene Termine und Prüfungstermine jeweils enthalten sind. Herkunft: NEU (vormals SCHED-F-240).
+Das System muss der Nutzerin vor jedem Export die separate Auswahl ermöglichen, ob offizielle Termine, eigene Termine und Prüfungstermine jeweils enthalten sind. Alle drei sind voreingestellt ausgewählt. Ergibt die Auswahl keinen Termin, muss das System den Export sperren und den Grund nennen. Herkunft: NEU (vormals SCHED-F-240).
 
 #### Scenario: Export mit ausgewählten Terminarten
 - **WHEN** die Nutzerin vor dem Export nur Prüfungstermine auswählt
 - **THEN** enthält der Export ausschließlich Prüfungstermine
+
+#### Scenario: Keine Terminart ausgewählt
+- **WHEN** die Nutzerin alle drei Terminarten abwählt
+- **THEN** sperrt das System den Export und nennt den Grund
+
+#### Scenario: Kein Termin im Zeitraum
+- **WHEN** im gewählten Zeitraum kein Termin der ausgewählten Arten liegt
+- **THEN** sperrt das System den Export und nennt den Grund
 
 ### Requirement: Auswahl beim Anlegen des offiziellen Stundenplans
 
@@ -1094,11 +1210,15 @@ Das System muss der Nutzerin ermöglichen, den Gültigkeitszeitraum eines einzel
 
 ### Requirement: Kennzeichnung vorlesungsfreier Wochen
 
-Falls die angezeigte Woche außerhalb der Vorlesungszeit liegt, muss das System dies kenntlich machen, statt einen regulären Plan darzustellen. Herkunft: Recherche: Rücksprache Studierender, 2026-09-04 (vormals SCHED-F-510).
+Falls die angezeigte Woche außerhalb der Vorlesungszeit liegt, muss das System dies kenntlich machen, statt einen regulären Plan darzustellen. Übernommene Prüfungen gehören nicht zum regulären Plan und bleiben auch in solchen Wochen sichtbar. Herkunft: Recherche: Rücksprache Studierender, 2026-09-04 (vormals SCHED-F-510).
 
 #### Scenario: Vorlesungsfreie Woche angezeigt
 - **WHEN** die angezeigte Woche außerhalb der Vorlesungszeit liegt
 - **THEN** kennzeichnet das System sie als vorlesungsfrei statt eines regulären Plans
+
+#### Scenario: Prüfung in vorlesungsfreier Woche
+- **WHEN** eine übernommene Prüfung in einer vorlesungsfreien Woche liegt
+- **THEN** zeigt das System die Kennzeichnung der Woche und die Prüfung
 
 ### Requirement: Proportionale Zeitachse
 
@@ -1754,6 +1874,14 @@ Wenn das System beim Öffnen des Planungsmodus gemäß „Vorbelegung eindeutige
 #### Scenario: Schließen des Hinweises belässt Auswahl
 - **WHEN** die Nutzerin den Vorbelegungs-Hinweis schließt
 - **THEN** verschwindet der Hinweis, und die automatisch vorbelegten Termine bleiben gewählt
+
+### Requirement: Prüfungen außerhalb der wöchentlichen Planung
+
+Das System darf eine übernommene Prüfung im Planungsmodus und im automatischen Planungsvorschlag nicht als wöchentlich belegte Zeit werten. Herkunft: NEU, entschieden 2026-12-22. Eine Prüfung findet einmal statt, der Planungsmodus stellt ein Wochenraster zusammen.
+
+#### Scenario: Vorschlag bei Prüfung zur selben Uhrzeit
+- **WHEN** eine Prüfung auf denselben Wochentag und dieselbe Uhrzeit fällt wie ein Gruppen-Slot
+- **THEN** behandelt der Planungsvorschlag den Slot als frei
 
 ## Entfallene Anforderungen (historisch)
 

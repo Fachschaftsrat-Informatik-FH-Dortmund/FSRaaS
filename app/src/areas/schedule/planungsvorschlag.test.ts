@@ -298,3 +298,21 @@ describe('Kandidat als Pflicht markieren', () => {
     expect(ergebnis.every((r) => r.nachher.length > 0)).toBe(true);
   });
 });
+
+describe('Prüfungen außerhalb der wöchentlichen Planung', () => {
+  it('behandelt den Slot zur Uhrzeit einer Prüfung als frei', () => {
+    const pruefung = {
+      ...eigener('Mon', 600, 690),
+      kind: 'pruefung',
+      bezeichnung: 'Analysis',
+      modulnummer: null,
+      raeume: [],
+      beginn: '2027-02-08T10:00:00+01:00',
+      ende: '2027-02-08T11:30:00+01:00',
+    } as unknown as PlanEntry;
+    const ergebnis = erzeugeVorschlag(eingabe([mathe], [], { umgebung: [pruefung] }));
+    const uebung = ergebnis.find((r) => r.reihe.art === 'Ü')!;
+    expect(schluessel(uebung.nachher)).toEqual(schluessel([matheUeMo]));
+    expect(uebung.konfliktMit).toEqual([]);
+  });
+});

@@ -25,7 +25,9 @@ export type CachedResource =
   | 'ekeyStatus'
   | 'wiki'
   | 'studiengaenge'
-  | 'stundenplanTermine';
+  | 'stundenplanTermine'
+  | 'pruefungsbestand'
+  | 'pruefungsplanStand';
 
 type Ttl = number | (() => number);
 
@@ -48,6 +50,10 @@ const TTL: Record<CachedResource, Ttl> = {
   // sich selten, der Terminbestand innerhalb eines Semesters kaum.
   studiengaenge: DAY,
   stundenplanTermine: DAY,
+  // Prüfungsbestand des Backends (Change `pruefungsauswahl-app`); der
+  // Änderungszeitpunkt ist klein und löst den Abgleich aus, deshalb kürzer.
+  pruefungsbestand: HOUR,
+  pruefungsplanStand: 15 * MINUTE,
 };
 
 /** staleTime in ms für eine Datenart. */
@@ -87,6 +93,9 @@ export function quelleMaxAlter(resource: CachedResource): number {
  * Requirements „Alter eines veralteten Raumplan-Stands anzeigen".
  */
 export const RAUMPLAN_ABRUFTAKT = HOUR;
+
+/** Abruftakt des Prüfungsbestands im Backend (Change `pruefungsbestand-aus-raumplan`). */
+export const PRUEFUNGSABRUF_TAKT = 6 * HOUR;
 
 /**
  * Arbeitsziel-Obergrenze für den gesamten persistierten Zwischenspeicher

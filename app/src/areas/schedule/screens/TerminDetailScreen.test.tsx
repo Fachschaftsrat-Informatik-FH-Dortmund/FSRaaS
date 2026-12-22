@@ -8,6 +8,7 @@ import type { Modul } from '../kursbaum';
 import { __resetModulnamenForTest, readModulnamen } from '../modulnamen';
 import { farbeFuerVeranstaltung, kontrastZuHintergrund, textfarbeFuerHintergrund } from '../farbe';
 import { __resetScheduleEntriesForTest, readScheduleEntries } from '../planStore';
+import { alsPlanEintrag } from '../pruefungen';
 import { ermittlePlanungsstand } from '../planungsstand';
 import type { CustomPlanEntry, OfficialPlanEntry, PlanEntry } from '../typen';
 import { TerminDetailScreen } from './TerminDetailScreen';
@@ -646,5 +647,45 @@ describe('Unterscheidung abgeleiteter Angaben von Quelldaten', () => {
     expect(within(zeilen[0]!).getByText('Gruppenzugehörigkeit: Andere Gruppe')).toBeTruthy();
     expect(within(zeilen[1]!).getByText('⚠')).toBeTruthy();
     expect(within(zeilen[1]!).getByText('Überschneidung mit Sport')).toBeTruthy();
+  });
+});
+
+describe('Auswahl aus dem offiziellen Prüfungsplan: Termindetail', () => {
+  const PRUEFUNG = alsPlanEintrag(
+    {
+      modulnummer: '43051',
+      bezeichnung: 'Analysis Klausur',
+      raeume: [],
+      beginn: new Date(2027, 1, 10, 8, 0).toISOString(),
+      ende: new Date(2027, 1, 10, 10, 0).toISOString(),
+    },
+    'p1',
+  );
+
+  it('zeigt die Angaben der Prüfung, ohne Bearbeitung und ohne einmaliges Deaktivieren', async () => {
+    await seed([PRUEFUNG], 'p1');
+    await zeige();
+
+    expect(screen.getByText('✎ Prüfung')).toBeTruthy();
+    expect(screen.getByText('43051')).toBeTruthy();
+    expect(screen.getByText('Raum nicht angegeben')).toBeTruthy();
+    expect(screen.getByText(/Mi 10\.02\.2027, 08:00–10:00/)).toBeTruthy();
+    expect(screen.getByText(/Aus dem Raumplan des Fachbereichs abgeleitet/)).toBeTruthy();
+    expect(screen.queryByText('Gültigkeitszeitraum')).toBeNull();
+    expect(screen.queryByText('Termin bearbeiten')).toBeNull();
+    expect(screen.queryByText('Nur dieses Vorkommen deaktivieren')).toBeNull();
+    expect(screen.getByText('Dauerhaft deaktivieren')).toBeTruthy();
+
+    fireEvent.press(screen.getByText('Aus meinem Plan nehmen'));
+    await waitFor(async () => expect(await readScheduleEntries()).toEqual([]));
+  });
+
+  it('führt von einem offiziellen Termin zur Prüfung mit vorbelegter Modulnummer', async () => {
+    await seed([offiziell({ id: 'a' })], 'a');
+    await zeige();
+
+    fireEvent.press(screen.getByText('Prüfung anzeigen'));
+
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/pruefungen', params: { suche: '43051' } });
   });
 });
