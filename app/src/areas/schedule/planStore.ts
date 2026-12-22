@@ -33,6 +33,10 @@ function istKennungsliste(x: unknown): x is string[] {
   return Array.isArray(x) && x.every((k) => typeof k === 'string');
 }
 
+function istZeitpunkt(x: unknown): boolean {
+  return typeof x === 'string' && !Number.isNaN(Date.parse(x));
+}
+
 function istGueltigeDeaktiviertBis(x: unknown): boolean {
   return x === null || x === 'dauerhaft' || typeof x === 'number';
 }
@@ -76,6 +80,15 @@ function istGueltigerEintrag(x: unknown): x is PlanEntry {
   if (e.kind === 'eigen') {
     // SCHED-F-730: wöchentlich wiederkehrend oder einmalig an einem Datum.
     return typeof e.title === 'string' && typeof e.wiederkehrend === 'boolean';
+  }
+  if (e.kind === 'pruefung') {
+    return (
+      typeof e.bezeichnung === 'string' &&
+      (e.modulnummer === null || typeof e.modulnummer === 'string') &&
+      istKennungsliste(e.raeume) &&
+      istZeitpunkt(e.beginn) &&
+      istZeitpunkt(e.ende)
+    );
   }
   return false;
 }
@@ -314,7 +327,8 @@ export function useScheduleEntries() {
    * Requirement „Nutzeraktion „Stundenplan leeren"": entfernt die offiziellen
    * Termine, lässt selbst angelegte (`kind: 'eigen'`) stehen, sofern
    * `eigeneMitentfernen` nicht ausdrücklich zustimmt — sie sind Handarbeit und
-   * im FBWS nicht wiederbeschaffbar, anders als die offiziellen.
+   * im FBWS nicht wiederbeschaffbar, anders als die offiziellen. Übernommene
+   * Prüfungen gehen mit: Sie lassen sich aus dem Prüfungsbestand neu übernehmen.
    */
   const clear = useCallback((eigeneMitentfernen: boolean = false) => {
     schreiben(eigeneMitentfernen ? [] : snapshot.filter((e) => e.kind === 'eigen'));

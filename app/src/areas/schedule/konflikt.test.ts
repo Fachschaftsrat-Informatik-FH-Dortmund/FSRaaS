@@ -212,3 +212,19 @@ describe('Konfliktprüfung gegenüber angepinnten Terminen', () => {
     expect(stufe).toBe('konflikt');
   });
 });
+
+describe('Auswahl aus dem offiziellen Prüfungsplan: Prüfung als belegte Zeit', () => {
+  const pruefung = termin({ id: 'p', kind: 'pruefung', gueltigVon: 1000, gueltigBis: 1000 } as Partial<PlanEntry> & { id: string });
+
+  it('kollidiert mit einem Termin, der an ihrem Datum gilt', () => {
+    const vorlesung = termin({ id: 'v', gueltigVon: 500, gueltigBis: 1500 });
+    expect(ermittleKonflikte([vorlesung, pruefung], JETZT_SEK).offen).toHaveLength(1);
+  });
+
+  it('kollidiert nicht mit einem Termin, der an ihrem Datum nicht gilt', () => {
+    const vorbei = termin({ id: 'v', gueltigVon: 0, gueltigBis: 900 });
+    const spaeter = termin({ id: 's', gueltigVon: 1100, gueltigBis: null });
+    expect(ermittleKonflikte([vorbei, pruefung], JETZT_SEK).offen).toEqual([]);
+    expect(ermittleKonflikte([pruefung, spaeter], JETZT_SEK).offen).toEqual([]);
+  });
+});

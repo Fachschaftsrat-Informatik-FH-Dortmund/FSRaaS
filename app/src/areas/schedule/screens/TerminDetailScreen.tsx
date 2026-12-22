@@ -13,16 +13,25 @@ import { Screen } from '@/ui/Screen';
 import { anzeigeFarbe, farbeFuerVeranstaltung, textfarbeFuerHintergrund } from '../farbe';
 import { ermittleKonflikte } from '../konflikt';
 import { useAnsichtEinstellungen } from '../ansichtEinstellungen';
-import { MODULNAME_MAX_LAENGE, eigenerNameVon, modulSchluesselVon, useModulnamen } from '../modulnamen';
+import {
+  MODULNAME_MAX_LAENGE,
+  eigenerNameVon,
+  modulSchluesselVon,
+  offiziellerTitel as titelVon,
+  useModulnamen,
+} from '../modulnamen';
 import { useScheduleEntries, wiederkehrendAusZeitraum, wochentagEigenerTermin } from '../planStore';
+import { raumAngabe, zeitAngabe } from '../pruefungen';
 import { istAktiv } from '../time';
 import type { PlanEntry } from '../typen';
+import { PRUEFUNG_SYMBOL } from '../ui/pruefungSymbol';
 import { SCHLUSS_SYMBOL, SchlussZeile } from '../ui/SchlussZeile';
 import { endeDesNaechstenVorkommens } from '../wochenrechnung';
 
 /** Schlüssel der automatischen Farbvergabe (`farbe.ts`) für einen Planeintrag — courseId, ersatzweise Name/Titel (wie `kursbaum.ts`). */
 function automatikSchluessel(entry: PlanEntry): string {
   if (entry.kind === 'offiziell') return entry.courseId.trim() !== '' ? entry.courseId : entry.name;
+  if (entry.kind === 'pruefung') return entry.modulnummer ?? entry.bezeichnung;
   return entry.title;
 }
 
@@ -41,10 +50,6 @@ function formatZeit(minutenSeitMitternacht: number): string {
   const stunden = Math.floor(minutenSeitMitternacht / MINUTEN_JE_STUNDE);
   const minuten = minutenSeitMitternacht % MINUTEN_JE_STUNDE;
   return `${String(stunden).padStart(2, '0')}:${String(minuten).padStart(2, '0')}`;
-}
-
-function titelVon(entry: PlanEntry): string {
-  return entry.kind === 'offiziell' ? entry.name : entry.title;
 }
 
 function formatZeitpunkt(unixSekunden: number): string {
@@ -156,7 +161,18 @@ export function TerminDetailScreen() {
 
   return (
     <Screen scroll tight hideScrollbar>
-      <View style={[styles.kopf, { backgroundColor: kopffarbe }]}>
+      <View
+        style={[
+          styles.kopf,
+          { backgroundColor: kopffarbe },
+          entry.kind === 'pruefung' && [styles.kopfPruefung, { borderColor: colors.text }],
+        ]}
+      >
+        {entry.kind === 'pruefung' ? (
+          <Text style={[styles.pruefung, { color: textfarbeFuerHintergrund(kopffarbe) }]}>
+            {`${PRUEFUNG_SYMBOL} ${t('schedule.pruefungen.kennzeichen')}`}
+          </Text>
+        ) : null}
         <Text style={[styles.titel, { color: textfarbeFuerHintergrund(kopffarbe) }]}>
           {titelVon(entry)}
         </Text>
@@ -183,6 +199,16 @@ export function TerminDetailScreen() {
             />
             <Angabe label={t('schedule.detailLehrperson')} wert={entry.lecturerName} />
             <Angabe label={t('schedule.detailRaum')} wert={entry.roomId} />
+          </>
+        ) : entry.kind === 'pruefung' ? (
+          <>
+            <Angabe label={t('schedule.detailBezeichnung')} wert={entry.bezeichnung} />
+            {entry.modulnummer ? (
+              <Angabe label={t('schedule.pruefungen.modulnummer')} wert={entry.modulnummer} />
+            ) : null}
+            <Angabe label={t('schedule.terminDatumLabel')} wert={zeitAngabe(t, entry.beginn, entry.ende)} />
+            <Angabe label={t('schedule.detailRaum')} wert={raumAngabe(t, entry.raeume)} />
+            <Angabe label={t('schedule.detailHerkunft')} wert={t('schedule.pruefungen.quelle')} />
           </>
         ) : (
           <>
@@ -213,7 +239,9 @@ export function TerminDetailScreen() {
         ) : null}
       </View>
 
-      <GueltigkeitszeitraumAbschnitt entry={entry} onSetzen={aktualisieren} />
+      {entry.kind !== 'pruefung' ? (
+        <GueltigkeitszeitraumAbschnitt entry={entry} onSetzen={aktualisieren} />
+      ) : null}
 
       <DeaktivierenAbschnitt entry={entry} jetztSek={jetztSek} onSetzen={deaktivierungSetzen} />
 
@@ -303,7 +331,15 @@ export function TerminDetailScreen() {
         ist damit nicht zerstörend: weder rot gestaltet noch bestätigungspflichtig.
         Ein eigener Termin ist Handarbeit ohne Quelle und bleibt zerstörend.
       */}
-      {entry.kind === 'offiziell' ? (
+      {entry.kind === 'offiziell' && entry.courseId.trim() !== '' ? (
+        <AppButton
+          variant="secondary"
+          label={t('schedule.pruefungen.anzeigen')}
+          onPress={() => router.push({ pathname: '/pruefungen', params: { suche: entry.courseId.trim() } })}
+        />
+      ) : null}
+
+      {entry.kind !== 'eigen' ? (
         <AppButton
           variant="secondary"
           label={t('schedule.terminAusPlanNehmen')}
@@ -517,13 +553,17 @@ function DeaktivierenAbschnitt({
             label={t('schedule.detailDeaktivierenDauerhaft')}
             onPress={() => onSetzen(entry.id, 'dauerhaft')}
           />
-          <AppButton
-            variant="secondary"
-            label={t('schedule.detailDeaktivierenEinmalig')}
-            onPress={() =>
-              onSetzen(entry.id, endeDesNaechstenVorkommens(jetztSek, entry.weekday, entry.timeEndMin))
-            }
-          />
+          {/* Eine Prüfung hat nur ein Vorkommen an ihrem Datum; „nächstes
+              Vorkommen" rechnete ab dem laufenden Wochentag. */}
+          {entry.kind !== 'pruefung' ? (
+            <AppButton
+              variant="secondary"
+              label={t('schedule.detailDeaktivierenEinmalig')}
+              onPress={() =>
+                onSetzen(entry.id, endeDesNaechstenVorkommens(jetztSek, entry.weekday, entry.timeEndMin))
+              }
+            />
+          ) : null}
         </View>
       ) : (
         <AppButton label={t('schedule.detailAktivieren')} onPress={() => onSetzen(entry.id, null)} />
@@ -620,6 +660,8 @@ function Angabe({ label, wert }: { label: string; wert: string }) {
 
 const styles = StyleSheet.create({
   kopf: { borderRadius: 10, padding: 14, gap: 4 },
+  kopfPruefung: { borderWidth: 4 },
+  pruefung: { fontWeight: '700' },
   titel: { fontSize: 20, fontWeight: '700' },
   angaben: { gap: 10 },
   angabe: { gap: 2 },

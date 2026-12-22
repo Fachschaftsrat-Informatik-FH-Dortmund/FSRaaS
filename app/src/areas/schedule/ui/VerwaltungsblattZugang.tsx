@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import Ionicons from "@react-native-vector-icons/ionicons";
 
@@ -44,6 +45,7 @@ type Loeschaktion = 'leeren' | 'zuruecksetzen' | null;
 function VerwaltungsBlatt({ sichtbar, onSchliessen }: { sichtbar: boolean; onSchliessen: () => void }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const router = useRouter();
   const {
     einstellungen,
     loaded,
@@ -117,6 +119,14 @@ function VerwaltungsBlatt({ sichtbar, onSchliessen }: { sichtbar: boolean; onSch
               onChange={toggleAlle}
             />
 
+            <AppButton
+              variant="secondary"
+              label={t('schedule.pruefungen.titel')}
+              onPress={() => {
+                schliessenUndZuruecksetzen();
+                router.push('/pruefungen');
+              }}
+            />
             <AppButton variant="secondary" label={t('schedule.planLeeren')} onPress={() => setAktion('leeren')} />
             <AppButton
               variant="secondary"

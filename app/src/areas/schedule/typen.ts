@@ -116,7 +116,24 @@ export interface CustomPlanEntry extends PlanEntryBase {
   wiederkehrend: boolean;
 }
 
-export type PlanEntry = OfficialPlanEntry | CustomPlanEntry;
+/**
+ * Requirement „Auswahl aus dem offiziellen Prüfungsplan": eine aus dem
+ * Prüfungsbestand übernommene Prüfung. Sie findet einmal statt: `weekday`,
+ * `timeBeginMin`, `timeEndMin` und `gueltigVon` = `gueltigBis` folgen aus
+ * `beginn`/`ende` (`pruefungen.ts`). Sie gehört keinem Modul an.
+ */
+export interface PruefungPlanEntry extends PlanEntryBase {
+  kind: 'pruefung';
+  bezeichnung: string;
+  /** `null`, wenn der Raumplan keine Modulnummer hergab. */
+  modulnummer: string | null;
+  raeume: string[];
+  /** ISO-8601, wie vom Backend geliefert. */
+  beginn: string;
+  ende: string;
+}
+
+export type PlanEntry = OfficialPlanEntry | CustomPlanEntry | PruefungPlanEntry;
 
 /** Ein einzelner Termin innerhalb eines belegten Abschnitts (`dayLayout.ts`). */
 export interface TerminSlot {

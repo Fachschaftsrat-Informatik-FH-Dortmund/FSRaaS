@@ -23,7 +23,7 @@ import {
 } from './planungskriterien';
 import { terminEntsprichtEintrag, terminSchluessel } from './planungsstand';
 import { istAktiv } from './time';
-import type { CourseType, OfficialTermin, PlanEntry } from './typen';
+import type { CourseType, OfficialPlanEntry, OfficialTermin, PlanEntry, PruefungPlanEntry } from './typen';
 
 /** Termine einer Veranstaltungsart mit gleicher Gruppenmenge und gleichem Namen — eine Option. */
 export interface GruppenSlot {
@@ -128,7 +128,7 @@ function ausTermin(t: OfficialTermin): EntwurfTermin {
   };
 }
 
-function ausEintrag(e: PlanEntry): EntwurfTermin {
+function ausEintrag(e: Exclude<PlanEntry, PruefungPlanEntry>): EntwurfTermin {
   if (e.kind === 'eigen') {
     return {
       weekday: e.weekday,
@@ -155,7 +155,7 @@ interface Einordnung {
   behandlung: Behandlung;
   vorher: OfficialTermin[];
   /** Bei `fest`: die aktiven Einträge, die als Umgebung zählen. */
-  festeEintraege: PlanEntry[];
+  festeEintraege: OfficialPlanEntry[];
 }
 
 /** design.md, Entscheidung 3: welche Reihen angefasst werden dürfen. */
@@ -163,7 +163,9 @@ function ordneEin(eingabe: PlanungsEingabe): Einordnung[] {
   return bildeReihen(eingabe.module).map((reihe, index) => {
     const alleTermine = reihe.slots.flatMap((s) => s.termine);
     const vorher = alleTermine.filter((t) => eingabe.zwischenstand.some((e) => terminEntsprichtEintrag(t, e)));
-    const eintraege = eingabe.zwischenstand.filter((e) => alleTermine.some((t) => terminEntsprichtEintrag(t, e)));
+    const eintraege = eingabe.zwischenstand.filter(
+      (e): e is OfficialPlanEntry => alleTermine.some((t) => terminEntsprichtEintrag(t, e)),
+    );
     const gewaehlteSlots = new Set(vorher.map(gruppenSlotSchluessel));
     const angepinnt = eintraege.some((e) => e.angepinnt === true);
     const behandlung: Behandlung =
@@ -215,7 +217,12 @@ function istBisherGewaehlt(slot: GruppenSlot, vorher: readonly OfficialTermin[])
  */
 export function erzeugeVorschlag(eingabe: VorschlagsEingabe): ReihenErgebnis[] {
   const einordnung = ordneEin(eingabe);
-  const entwurf: EntwurfTermin[] = eingabe.umgebung.filter((e) => istAktiv(e, eingabe.jetztSek)).map(ausEintrag);
+  // Requirement „Prüfungen außerhalb der wöchentlichen Planung": Eine einmalige
+  // Prüfung belegt das Wochenraster nicht.
+  const entwurf: EntwurfTermin[] = eingabe.umgebung
+    .filter((e) => e.kind !== 'pruefung')
+    .filter((e) => istAktiv(e, eingabe.jetztSek))
+    .map(ausEintrag);
   const gesetzt = new Set<string>();
   const einsetzen = (termine: readonly OfficialTermin[]) => {
     for (const t of termine) {

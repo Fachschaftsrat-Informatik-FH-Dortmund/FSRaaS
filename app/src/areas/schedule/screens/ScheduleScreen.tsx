@@ -30,9 +30,10 @@ import { wischRichtung } from '../../canteen/gesten';
 import { ermittleJetztStatus } from '../jetzt';
 import { ermittleKonflikte, type Konflikte } from '../konflikt';
 import { baueModulliste } from '../kursbaum';
-import { kachelTitel, useModulnamen } from '../modulnamen';
+import { kachelTitel, offiziellerTitel as titelVon, useModulnamen } from '../modulnamen';
 import { teileEndzahl } from '../namenskuerzung';
 import { useScheduleEntries } from '../planStore';
+import { istKuenftig, pruefungenImPlan, raumAngabe } from '../pruefungen';
 import { useSemesterstand } from '../semesterstand';
 import { erkenneSemesterwechsel } from '../semesterwechsel';
 import { istAktiv, sortiereNachBeginnzeit } from '../time';
@@ -49,6 +50,8 @@ import {
   wochentagVonDatum,
   zielWochentagBeimOeffnen,
 } from '../wochenrechnung';
+import { PRUEFUNG_SYMBOL } from '../ui/pruefungSymbol';
+import { PruefungsHinweis } from '../ui/PruefungsHinweis';
 import { SCHLUSS_SYMBOL, SchlussZeile, type SchlussArt } from '../ui/SchlussZeile';
 import { WochentagsLeiste } from '../ui/WochentagsLeiste';
 
@@ -92,10 +95,6 @@ function formatZeit(minutenSeitMitternacht: number): string {
 function formatTagesdatum(isoDatum: string): string {
   const [, monat, tag] = isoDatum.split('-');
   return `${tag}.${monat}.`;
-}
-
-function titelVon(entry: PlanEntry): string {
-  return entry.kind === 'offiziell' ? entry.name : entry.title;
 }
 
 /** Kennung für einen aus einer Alternative übernommenen Planeintrag (design.md/`neueId()`-Muster). */
@@ -184,10 +183,11 @@ export function ScheduleScreen() {
   const kennungNachgefordert = useRef(false);
   useEffect(() => {
     if (!allesGeladen || kennungNachgefordert.current) return;
-    if (einrichtung.gruppenkennung !== null || entries.length === 0) return;
+    // Eine Prüfung braucht keine Gruppenkennung.
+    if (einrichtung.gruppenkennung !== null || entries.every((e) => e.kind === 'pruefung')) return;
     kennungNachgefordert.current = true;
     router.push('/gruppenkennung');
-  }, [allesGeladen, einrichtung.gruppenkennung, entries.length, router]);
+  }, [allesGeladen, einrichtung.gruppenkennung, entries, router]);
 
   // Requirement „Sprung zum aktuellen Wochentag": einmalig beim Öffnen, sobald
   // alle gerätelokalen Stände vorliegen. Der Ausweichtag am Wochenende gilt
@@ -368,9 +368,13 @@ export function ScheduleScreen() {
     <Screen tight>
       <SemesterwechselHinweis />
 
+      {/* Nur mit künftiger Prüfung eingehängt — erst dann wird der Stand abgefragt. */}
+      {planGeladen && pruefungenImPlan(entries).some((e) => istKuenftig(e, jetzt)) ? <PruefungsHinweis /> : null}
+
       <AsyncStates<PlanEntry[]>
         query={planQuery}
-        isEmpty={(alle) => keineEinrichtung || alle.length === 0}
+        // Übernommene Prüfungen stehen auch ohne Einrichtung im Plan.
+        isEmpty={(alle) => alle.length === 0 || (keineEinrichtung && pruefungenImPlan(alle).length === 0)}
         emptyTitle={keineEinrichtung ? t('schedule.kurseKeineEinrichtungTitel') : t('schedule.planLeerTitel')}
         emptyNextStep={
           keineEinrichtung ? t('schedule.kurseKeineEinrichtungHinweis') : t('schedule.planLeerHinweis')
@@ -431,12 +435,22 @@ export function ScheduleScreen() {
                   vorlesungszeit.data?.von ?? null,
                   vorlesungszeit.data?.bis ?? null,
                 ) ? (
-                  <MessageView
-                    symbol="◷"
-                    title={t('schedule.vorlesungsfreiTitel')}
-                    body={t('schedule.vorlesungsfreiHinweis')}
-                    style={styles.hinweisFlaeche}
-                  />
+                  // Prüfungen gehören nicht zum regulären Plan und bleiben sichtbar.
+                  <>
+                    <MessageView
+                      symbol="◷"
+                      title={t('schedule.vorlesungsfreiTitel')}
+                      body={t('schedule.vorlesungsfreiHinweis')}
+                      style={styles.hinweisFlaeche}
+                    />
+                    <KompakteListe
+                      termine={pruefungenImPlan(tagesTermine)}
+                      konflikte={konflikte}
+                      feiertag={feiertag}
+                      jetztSek={jetztSek}
+                      onOeffne={oeffneTermin}
+                    />
+                  </>
                 ) : tagesTermineAnzeige.length === 0 ? (
                   <LeererTag grund={leerGrund(entries, stand.wochenanfang, stand.wochentag)} />
                 ) : einstellungen.zeitachse ? (
@@ -1005,6 +1019,8 @@ export function TerminKachel({
   }
   if (entry.einblendung?.art === 'alternative') merke('alternative', t('schedule.kennzeichenAlternative'));
   if (entry.einblendung?.art === 'nichtGewaehlt') merke('nichtGewaehlt', t('schedule.kennzeichenNichtGewaehlt'));
+  // Angabe der Hochschule, kein Schluss der App: nicht in der `SchlussZeile`.
+  const istPruefung = entry.kind === 'pruefung';
   if (entry.kind === 'eigen') merke(null, t('schedule.kennzeichenEigen'));
   if (deaktiviert) merke(null, t('schedule.kennzeichenDeaktiviert'));
   if (!entry.gruppenzugehoerig) merke('gruppenfremd', t('schedule.kennzeichenGruppenfremd'));
@@ -1021,7 +1037,7 @@ export function TerminKachel({
     (platz.spalten >= KACHEL_SCHMAL_AB_SPALTEN ||
       platz.hoeheDp <
         KACHEL_MIT_SCHLUSSZEILE_DP +
-          (entry.kind === 'offiziell' ? KACHEL_ZEILE_DP : 0) +
+          (entry.kind !== 'eigen' ? KACHEL_ZEILE_DP : 0) +
           (eigeneAngaben.length > 0 ? KACHEL_ZEILE_DP : 0));
 
   const zeitraum = `${formatZeit(entry.timeBeginMin)}–${formatZeit(entry.timeEndMin)}`;
@@ -1030,11 +1046,17 @@ export function TerminKachel({
     <Pressable
       testID={`kachel-${entry.id}`}
       accessibilityRole="button"
-      accessibilityLabel={[zeitraum, titel, ...kennzeichen.map((k) => k.text)].join(' · ')}
+      accessibilityLabel={[
+        zeitraum,
+        titel,
+        ...(entry.kind === 'pruefung' ? [t('schedule.pruefungen.kennzeichen'), raumAngabe(t, entry.raeume)] : []),
+        ...kennzeichen.map((k) => k.text),
+      ].join(' · ')}
       onPress={() => onOeffne(entry.id)}
       style={[
         styles.kachel,
         { backgroundColor: flaeche },
+        istPruefung && [styles.kachelPruefung, { borderColor: colors.text }],
         laeuft && { borderColor: colors.text, borderWidth: 3 },
         deaktiviert && styles.kachelDeaktiviert,
         // Requirement „Zurückgenommene Darstellung eingeblendeter Termine": der
@@ -1058,6 +1080,11 @@ export function TerminKachel({
       {entry.kind === 'offiziell' ? (
         <Text style={[styles.kachelZeile, { color: textfarbe }]} numberOfLines={1}>
           {`${entry.courseType} · ${entry.roomId}`}
+        </Text>
+      ) : null}
+      {entry.kind === 'pruefung' ? (
+        <Text style={[styles.kachelZeile, styles.kachelPruefungText, { color: textfarbe }]} numberOfLines={1}>
+          {`${PRUEFUNG_SYMBOL} ${t('schedule.pruefungen.kennzeichen')} · ${raumAngabe(t, entry.raeume)}`}
         </Text>
       ) : null}
       {eigeneAngaben.length > 0 ? (
@@ -1143,6 +1170,9 @@ const styles = StyleSheet.create({
   // Requirement „Wirkung eines deaktivierten Termins": zurückgenommen dargestellt,
   // die Bedeutung trägt zusätzlich das Textkennzeichen (nie allein die Opazität).
   kachelDeaktiviert: { opacity: 0.55 },
+  // Requirement „Visuelle Kennzeichnung von Prüfungsterminen": abgesetzter Rahmen.
+  kachelPruefung: { borderWidth: 4 },
+  kachelPruefungText: { fontWeight: '700' },
   kachelEingeblendet: { borderWidth: 2, borderStyle: 'dashed' },
   kachelZeit: { fontSize: 12, fontWeight: '600' },
   kachelZeitZeile: { flexDirection: 'row', gap: 4 },
