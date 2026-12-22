@@ -3,6 +3,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 import { logError } from '@/errors/AppError';
 import { readJson, writeJson } from '@/storage/kv';
 import { LEERE_DIET_PREFS, type DietPrefs } from './dietFilter';
+import { umgeschaltet } from './umgeschaltet';
 
 // MENSA-F-250 / F-260 / F-275: Lebensstil-Vorgabe (`nurZeigen`) und Ausschluss
 // (`ausschluss`) über die Gericht-Kennzeichnungen. Gewöhnliche Ernährungs-
@@ -26,7 +27,13 @@ function bereinige(v: unknown): DietPrefs {
   const roh = (v ?? {}) as Partial<Record<keyof DietPrefs, unknown>>;
   const liste = (x: unknown): string[] =>
     Array.isArray(x) ? x.filter((e): e is string => typeof e === 'string') : [];
-  return { nurZeigen: liste(roh.nurZeigen), ausschluss: liste(roh.ausschluss) };
+  return {
+    nurZeigen: liste(roh.nurZeigen),
+    ausschluss: liste(roh.ausschluss),
+    // Fehlt bei einem vor der Aufnahme der CO₂-Klassen gespeicherten Stand; die
+    // übrige Auswahl bleibt dabei unverändert gültig.
+    co2Ausschluss: liste(roh.co2Ausschluss),
+  };
 }
 
 function subscribe(cb: () => void): () => void {
@@ -55,13 +62,10 @@ function schreiben(next: DietPrefs) {
   writeJson(KEY, next).catch((error) => logError('dietPreference.save', error));
 }
 
-function umschalten(feld: keyof DietPrefs, code: string): DietPrefs {
-  const aktuell = snapshot[feld];
-  const neu = aktuell.includes(code)
-    ? aktuell.filter((c) => c !== code)
-    : [...aktuell, code];
+function umschalten(feld: 'nurZeigen' | 'ausschluss', code: string): DietPrefs {
+  const neu = umgeschaltet(snapshot[feld], code);
   // Eine Kennzeichnung ist entweder Lebensstil-Vorgabe oder Ausschluss, nie beides.
-  const anderes: keyof DietPrefs = feld === 'nurZeigen' ? 'ausschluss' : 'nurZeigen';
+  const anderes = feld === 'nurZeigen' ? 'ausschluss' : 'nurZeigen';
   return {
     ...snapshot,
     [feld]: neu,
@@ -90,7 +94,14 @@ export function useDietPreference() {
     (code: string) => schreiben(umschalten('ausschluss', code)),
     [],
   );
+  // CO₂-Klassen stehen in einem eigenen Feld des Gerichts und kennen keine
+  // Lebensstil-Vorgabe — deshalb ein eigener Umschalter ohne Gegenstück.
+  const toggleCo2Ausschluss = useCallback(
+    (klasse: string) =>
+      schreiben({ ...snapshot, co2Ausschluss: umgeschaltet(snapshot.co2Ausschluss, klasse) }),
+    [],
+  );
   const clear = useCallback(() => schreiben(LEERE_DIET_PREFS), []);
 
-  return { prefs, loaded, toggleNurZeigen, toggleAusschluss, clear };
+  return { prefs, loaded, toggleNurZeigen, toggleAusschluss, toggleCo2Ausschluss, clear };
 }

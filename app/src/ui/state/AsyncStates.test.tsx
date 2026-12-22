@@ -147,3 +147,97 @@ describe('ARCH-N-020 Eine wiederverwendbare Grundstruktur statt je Bildschirm', 
     expect(true).toBe(true);
   });
 });
+
+describe('Altershinweis bei veralteten Daten der Mensa-Schnittstelle', () => {
+  const TAG = 24 * 60 * 60_000;
+  const inhalt = () => <Text>Inhalt</Text>;
+
+  it('zeigt den Altershinweis auch bei bestehender Netzverbindung, wenn die Quelle einen überalterten Stand meldet', () => {
+    mockOnline.mockReturnValue(true);
+    const q = query({ data: { x: 1 }, isStale: false });
+    render(
+      <AsyncStates
+        query={q}
+        emptyNextStep={NEXT_STEP}
+        quelleStand={{ zeitpunkt: new Date(Date.now() - 7 * TAG).toISOString(), maxAlterMs: TAG }}
+      >
+        {inhalt}
+      </AsyncStates>,
+    );
+    expect(screen.getByText(/Die Mensa-Schnittstelle meldet einen veralteten Stand/)).toBeTruthy();
+    expect(screen.getByText(/vor 7 Tg\./)).toBeTruthy();
+    expect(screen.getByText('Inhalt')).toBeTruthy();
+  });
+
+  it('zeigt keinen Hinweis, solange die Quelle einen Stand innerhalb der Gültigkeitsdauer meldet', () => {
+    mockOnline.mockReturnValue(true);
+    const q = query({ data: { x: 1 }, isStale: false });
+    render(
+      <AsyncStates
+        query={q}
+        emptyNextStep={NEXT_STEP}
+        quelleStand={{ zeitpunkt: new Date(Date.now() - 60_000).toISOString(), maxAlterMs: TAG }}
+      >
+        {inhalt}
+      </AsyncStates>,
+    );
+    expect(screen.queryByText(/veralteten Stand/)).toBeNull();
+    expect(screen.queryByText(/Offline/)).toBeNull();
+  });
+
+  it('nennt offline den Offline-Grund, nicht zusätzlich den der Quelle', () => {
+    mockOnline.mockReturnValue(false);
+    const q = query({ data: { x: 1 }, isStale: true });
+    render(
+      <AsyncStates
+        query={q}
+        emptyNextStep={NEXT_STEP}
+        quelleStand={{ zeitpunkt: new Date(Date.now() - 7 * TAG).toISOString(), maxAlterMs: TAG }}
+      >
+        {inhalt}
+      </AsyncStates>,
+    );
+    expect(screen.getByText(/Offline – zuletzt geladener Stand/)).toBeTruthy();
+    expect(screen.queryByText(/Die Mensa-Schnittstelle meldet/)).toBeNull();
+  });
+});
+
+describe('Alter eines veralteten Raumplan-Stands anzeigen', () => {
+  it('nennt mit eigenem Hinweisschlüssel den Raumplan statt der Mensa-Schnittstelle', () => {
+    mockOnline.mockReturnValue(true);
+    const q = query({ data: { x: 1 }, isStale: false });
+    render(
+      <AsyncStates
+        query={q}
+        emptyNextStep={NEXT_STEP}
+        quelleStand={{
+          zeitpunkt: new Date(Date.now() - 3 * 60 * 60_000).toISOString(),
+          maxAlterMs: 60 * 60_000,
+          hinweis: 'raum.standVeraltet',
+        }}
+      >
+        {() => <Text>Inhalt</Text>}
+      </AsyncStates>,
+    );
+    expect(screen.getByText(/Raumplan/)).toBeTruthy();
+    expect(screen.queryByText(/Mensa-Schnittstelle/)).toBeNull();
+  });
+});
+
+describe('Alter eines veralteten Raumplan-Stands anzeigen', () => {
+  it('nennt das Alter auch dann, wenn die Ansicht aus dem veralteten Stand leer ist', () => {
+    render(
+      <AsyncStates
+        query={query<number[]>({ data: [] })}
+        isEmpty={(d) => d.length === 0}
+        emptyNextStep={NEXT_STEP}
+        quelleStand={{ zeitpunkt: '2026-11-27T00:00:00Z', maxAlterMs: 60 * 60 * 1000, hinweis: 'raum.standVeraltet' }}
+      >
+        {() => <Text>Inhalt</Text>}
+      </AsyncStates>,
+    );
+    expect(screen.getByText(NEXT_STEP)).toBeTruthy();
+    expect(screen.getByText(/⊘/)).toBeTruthy();
+    expect(screen.getByText(/Stand/)).toBeTruthy();
+  });
+});

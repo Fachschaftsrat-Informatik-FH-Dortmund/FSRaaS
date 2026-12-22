@@ -5,6 +5,7 @@ import { api, unwrap } from '@/net/client';
 import { wendeGueltigkeitszeitraumAn } from './endpunktzeitraum';
 import { holeGruppenkennungZuMatrikelnummer, holeStudiengaenge, holeTermine, type FbwsStudiengang } from './fbwsClient';
 import { normalizeOfficialTermine } from './normalize';
+import { studiengaengeZustand } from './quellenZustand';
 import type { OfficialTermin } from './typen';
 
 // TanStack-Query-Hooks für den Stundenplan. INT-001 (Studiengänge) und INT-002
@@ -22,6 +23,9 @@ export type { FbwsStudiengang };
  * `canteen/api.ts`s `useMensen`/`istAusgangsbestand`, hier aber ein zweiter
  * Netzabruf statt eines mitgelieferten Anwendungspakets, da das Backend die
  * Rückfallliste selbst aktuell hält (API-F-240).
+ *
+ * `zustand` ist die Sicht für die Bildschirme (`quellenZustand.ts`): Er meldet
+ * auch dann einen Fehler, wenn die Rückfallliste zwar antwortet, aber leer ist.
  */
 export function useStudiengaenge() {
   const primaer = useQuery<FbwsStudiengang[]>({
@@ -51,9 +55,10 @@ export function useStudiengaenge() {
     },
   });
 
-  const istRueckfall = rueckfallAktiv && rueckfall.data !== undefined;
-  const studiengaenge = primaer.data ?? (istRueckfall ? rueckfall.data! : []);
-  return { studiengaenge, istRueckfall, query: primaer, rueckfallQuery: rueckfall };
+  const zustand = studiengaengeZustand(primaer, rueckfall);
+  const istRueckfall = primaer.data === undefined && zustand.data !== undefined;
+  const studiengaenge = zustand.data ?? [];
+  return { studiengaenge, istRueckfall, zustand, query: primaer, rueckfallQuery: rueckfall };
 }
 
 /** SCHED-F-030: Termine eines Studiengang/Fachsemester-Paars (INT-002), bereits normalisiert. */
@@ -93,6 +98,7 @@ export function useTermineFuerEndpunkte(endpunkte: readonly { sname: string; nam
     isPending: queries.some((q) => q.isPending),
     isError: queries.some((q) => q.isError),
     isFetching: queries.some((q) => q.isFetching),
+    error: queries.find((q) => q.isError)?.error,
     refetch: () => {
       for (const q of queries) void q.refetch();
     },

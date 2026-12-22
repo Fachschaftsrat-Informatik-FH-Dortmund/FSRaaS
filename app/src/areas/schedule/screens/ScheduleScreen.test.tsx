@@ -1,10 +1,15 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
+import { StyleSheet } from 'react-native';
+
 import { removeKey, writeJson } from '@/storage/kv';
 import { ThemeProvider } from '@/theme';
 import { __resetAnsichtEinstellungenForTest, __resetAnsichtsstandForTest } from '../ansichtEinstellungen';
+import { __resetEinblendungsStandForTest, __setzeEinblendungsStandForTest } from '../einblendungsStand';
 import { __resetEinrichtungForTest } from '../einrichtung';
+import { aufgehellteFlaeche } from '../farbe';
+import { __resetModulnamenForTest } from '../modulnamen';
 import { __resetScheduleEntriesForTest, readScheduleEntries } from '../planStore';
 import { __resetSemesterstandForTest } from '../semesterstand';
 import type { CustomPlanEntry, OfficialPlanEntry, OfficialTermin, PlanEntry } from '../typen';
@@ -31,9 +36,27 @@ let mockAuswahlbestand: {
 // Auswahlbestand kommt über denselben Hook wie Planungsmodus und
 // Kursauswahl (`useTermineFuerEndpunkte`) — hier als „bereits geladen, aber
 // leer" vorbelegt, damit bestehende Tests ohne Alternativen unberührt bleiben.
+/** Zustand der Endpunktliste, wie `quellenZustand.studiengaengeZustand` ihn bei Erfolg liefert. */
+function mockGeladen(data: unknown) {
+  return {
+    data,
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    isStale: false,
+    error: undefined,
+    dataUpdatedAt: Date.now(),
+    refetch: jest.fn(),
+  };
+}
+let mockStudiengaengeZustand: any;
+
 jest.mock('../api', () => ({
   useVorlesungszeit: () => mockVorlesungszeit,
-  useStudiengaenge: () => ({ studiengaenge: mockStudiengaenge }),
+  useStudiengaenge: () => ({
+    studiengaenge: mockStudiengaenge,
+    zustand: mockStudiengaengeZustand ?? mockGeladen(mockStudiengaenge),
+  }),
   useTermineFuerEndpunkte: () => mockAuswahlbestand,
 }));
 
@@ -71,7 +94,6 @@ function offiziell(over: Partial<OfficialPlanEntry> & { id: string }): OfficialP
     gruppenzugehoerig: true,
     abweichendeGruppe: false,
     akzeptierteKonflikte: [],
-    istPruefung: false,
     gueltigVon: null,
     gueltigBis: null,
     courseId: '43051',
@@ -95,7 +117,6 @@ function eigen(over: Partial<CustomPlanEntry> & { id: string }): CustomPlanEntry
     gruppenzugehoerig: true,
     abweichendeGruppe: false,
     akzeptierteKonflikte: [],
-    istPruefung: false,
     gueltigVon: null,
     gueltigBis: null,
     title: 'Lerngruppe',
@@ -154,8 +175,10 @@ async function seed(entries: PlanEntry[], einstellungen: Record<string, unknown>
   __resetScheduleEntriesForTest();
   __resetEinrichtungForTest();
   __resetAnsichtEinstellungenForTest();
+  __resetEinblendungsStandForTest();
   __resetAnsichtsstandForTest();
   __resetSemesterstandForTest();
+  __resetModulnamenForTest();
 }
 
 async function zeige() {
@@ -170,6 +193,7 @@ async function zeige() {
 beforeEach(() => {
   jest.clearAllMocks();
   mockVorlesungszeit = { data: { von: null, bis: null } };
+  mockStudiengaengeZustand = undefined;
   mockStudiengaenge = [];
   mockAuswahlbestand = {
     termine: [],
@@ -266,6 +290,16 @@ describe('Blättern über Wochengrenzen', () => {
 
     fireEvent.press(screen.getByLabelText('Nächste Woche'));
     await waitFor(() => expect(screen.getByText('14.09.')).toBeTruthy());
+  });
+});
+
+describe('Einheitliche Blätter-Symbole', () => {
+  it('zeigt an den Wochen-Pfeilen das gemeinsame Symbolpaar', async () => {
+    await seed([ANALYSIS]);
+    await zeige();
+
+    expect(within(screen.getByLabelText('Vorige Woche')).getByText('chevron-back')).toBeTruthy();
+    expect(within(screen.getByLabelText('Nächste Woche')).getByText('chevron-forward')).toBeTruthy();
   });
 });
 
@@ -500,9 +534,12 @@ describe('Konflikthinweis bei überschneidenden Terminen', () => {
     ]);
     await zeige();
 
-    // Das angenommene Paar trägt allein die Kennzeichnung …
-    expect(screen.getByLabelText(/Datenbanken.*Angenommener Konflikt/)).toBeTruthy();
-    expect(screen.queryByLabelText(/Datenbanken.*· Konflikt ·/)).toBeNull();
+    // Das angenommene Paar trägt die Kennzeichnung genau einmal, beschriftet
+    // als „Konflikt" (Requirement „Bewusste Übernahme trotz Konflikt",
+    // Change `planungsmodus-anzeige`) …
+    expect(screen.getByLabelText(/Datenbanken.*· Konflikt/)).toBeTruthy();
+    expect(screen.queryByLabelText(/Datenbanken.*Konflikt.*Konflikt/)).toBeNull();
+    expect(screen.queryByLabelText(/Angenommen/)).toBeNull();
     // … das offene Paar den Hinweis.
     expect(screen.getByLabelText(/Praktikum.*Konflikt/)).toBeTruthy();
   });
@@ -526,16 +563,6 @@ describe('Kennzeichnung eigener Termine', () => {
 
     expect(screen.getByLabelText(/Lerngruppe.*Eigener Termin/)).toBeTruthy();
     expect(screen.queryByLabelText(/Analysis.*Eigener Termin/)).toBeNull();
-  });
-});
-
-describe('Visuelle Kennzeichnung von Prüfungsterminen', () => {
-  it('stellt einen Prüfungstermin gesondert von regulären Terminen dar', async () => {
-    await seed([ANALYSIS, eigen({ id: 'klausur', title: 'Klausur Analysis', istPruefung: true })]);
-    await zeige();
-
-    expect(screen.getByLabelText(/Klausur Analysis.*Prüfung/)).toBeTruthy();
-    expect(screen.queryByLabelText(/· Analysis.*Prüfung/)).toBeNull();
   });
 });
 
@@ -713,7 +740,8 @@ describe('Einblenden aller Veranstaltungen gewählter Module', () => {
   });
 
   async function seedMitAlternativen(entries: PlanEntry[]) {
-    await seed(entries, { alternativenEinblenden: true });
+    await seed(entries);
+    __setzeEinblendungsStandForTest({ alternativen: true });
     mockStudiengaenge = [{ sname: 'INPBPI', name: 'Bachelor Informatik', grades: ['2'] }];
     mockAuswahlbestand = {
       termine: [V_ROH, UE_ROH],
@@ -735,7 +763,8 @@ describe('Einblenden aller Veranstaltungen gewählter Module', () => {
   });
 
   it('lässt den Schalter ohne Auswahlbestand wirkungslos und sagt es, der eigene Plan bleibt vollständig', async () => {
-    await seed([V], { alternativenEinblenden: true });
+    await seed([V]);
+    __setzeEinblendungsStandForTest({ alternativen: true });
     mockStudiengaenge = [{ sname: 'INPBPI', name: 'Bachelor Informatik', grades: ['2'] }];
     mockAuswahlbestand = {
       termine: [],
@@ -771,9 +800,7 @@ describe('Einblenden aller Veranstaltungen gewählter Module', () => {
 
     fireEvent.press(screen.getByLabelText(/10:00–11:30 · Mathematik für Informatik 3.*Alternative/));
 
-    expect(
-      screen.getByText('„Mathematik für Informatik 3“ übernehmen — anstelle des eigenen Termins oder zusätzlich?'),
-    ).toBeTruthy();
+    expect(screen.getByText(/„Mathematik für Informatik 3“ übernehmen — anstelle des eigenen Termins oder zusätzlich\?/)).toBeTruthy();
     fireEvent.press(screen.getByText('Zusätzlich zum eigenen Termin'));
 
     await waitFor(async () => expect(await readScheduleEntries()).toHaveLength(2));
@@ -803,6 +830,193 @@ describe('Einblenden aller Veranstaltungen gewählter Module', () => {
       expect(uebungen).toHaveLength(1);
       expect(uebungen[0]!.studentSet).toBe('A-B');
     });
+  });
+});
+
+// Change `alle-veranstaltungen-einblenden`: Termine der Module ohne
+// Planeintrag, eingeblendet über den Schalter „Alle Veranstaltungen zeigen".
+const ANALYSIS_EIGEN = offiziell({ id: 'v', courseId: '43051', name: 'Analysis', timeBeginMin: 600, timeEndMin: 690 });
+const ANALYSIS_ROH = terminRoh({ courseId: '43051', name: 'Analysis', timeBeginMin: 600, timeEndMin: 690, roomId: 'A.2.02', lecturerName: 'Prof. Beispiel' });
+const RECHNERNETZE_ROH = terminRoh({ courseId: '44100', name: 'Rechnernetze', timeBeginMin: 600, timeEndMin: 690, roomId: 'B.1.10' });
+
+async function seedMitAllen(entries: PlanEntry[], alle = true) {
+  await seed(entries);
+  __setzeEinblendungsStandForTest({ alle });
+  mockStudiengaenge = [{ sname: 'INPBPI', name: 'Bachelor Informatik', grades: ['2'] }];
+  mockAuswahlbestand = {
+    termine: [ANALYSIS_ROH, RECHNERNETZE_ROH],
+    perEndpunkt: [{ sname: 'INPBPI', name: 'Bachelor Informatik', termine: [ANALYSIS_ROH, RECHNERNETZE_ROH] }],
+    alleGeladen: true,
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    refetch: jest.fn(),
+  };
+}
+
+describe('Einblenden nicht gewählter Veranstaltungen', () => {
+  it('Schalter angeschaltet: zeigt zusätzlich die Termine nicht gewählter Module, als „Nicht gewählt" abgesetzt', async () => {
+    await seedMitAllen([ANALYSIS_EIGEN]);
+    await zeige();
+
+    expect(screen.getByLabelText(/10:00–11:30 · Rechnernetze.*Nicht gewählt/)).toBeTruthy();
+    // Der eigene Termin trägt das Kennzeichen nicht.
+    expect(screen.getByLabelText(/10:00–11:30 · Analysis/).props.accessibilityLabel).not.toMatch(/Nicht gewählt/);
+  });
+
+  it('Eingeblendeter Termin zur selben Zeit: meldet keinen Konflikt', async () => {
+    await seedMitAllen([ANALYSIS_EIGEN]);
+    await zeige();
+
+    expect(screen.getByLabelText(/Rechnernetze/).props.accessibilityLabel).not.toMatch(/Konflikt/);
+    expect(screen.getByLabelText(/10:00–11:30 · Analysis/).props.accessibilityLabel).not.toMatch(/Konflikt/);
+  });
+
+  it('Schalter abgeschaltet: zeigt ausschließlich die Termine des eigenen Plans', async () => {
+    await seedMitAllen([ANALYSIS_EIGEN], false);
+    await zeige();
+
+    expect(screen.getByLabelText(/10:00–11:30 · Analysis/)).toBeTruthy();
+    expect(screen.queryByLabelText(/Rechnernetze/)).toBeNull();
+  });
+
+  it('zeigt einen eingeblendeten Termin nur in seinem Gültigkeitszeitraum', async () => {
+    await seedMitAllen([ANALYSIS_EIGEN]);
+    // Zeitraum endete vor der angezeigten Woche (Mittwoch, 9. September 2026).
+    const abgelaufen = { ...RECHNERNETZE_ROH, gueltigBis: Math.floor(new Date(2026, 7, 1).getTime() / 1000) };
+    mockAuswahlbestand = {
+      ...mockAuswahlbestand,
+      termine: [ANALYSIS_ROH, abgelaufen],
+      perEndpunkt: [{ sname: 'INPBPI', name: 'Bachelor Informatik', termine: [ANALYSIS_ROH, abgelaufen] }],
+    };
+    await zeige();
+
+    expect(screen.queryByLabelText(/Rechnernetze/)).toBeNull();
+  });
+});
+
+describe('Aufnehmen eines Moduls aus der Einblendung', () => {
+  it('Eingeblendeten Termin antippen: fragt nach der Aufnahme, vorbelegt auf „nein"', async () => {
+    await seedMitAllen([ANALYSIS_EIGEN]);
+    await zeige();
+
+    fireEvent.press(screen.getByLabelText(/Rechnernetze.*Nicht gewählt/));
+
+    expect(screen.getByText('Nicht gewählte Veranstaltung')).toBeTruthy();
+    expect(screen.getByText(/Er gehört zu einem Modul, das du nicht gewählt hast\./)).toBeTruthy();
+    expect(screen.getByText(/Soll das Modul von „Rechnernetze“ in deine Auswahl aufgenommen werden\?/)).toBeTruthy();
+    // Vorbelegung: „Nicht aufnehmen" steht als erste, hervorgehobene Aktion.
+    const buttons = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel);
+    expect(buttons.indexOf('Nicht aufnehmen')).toBeLessThan(buttons.indexOf('Modul aufnehmen'));
+    expect(mockPush).not.toHaveBeenCalledWith(expect.objectContaining({ pathname: '/detail' }));
+  });
+
+  it('Aufnahme bestätigt: führt in den Planungsmodus mit dem Modul als Kandidat', async () => {
+    await seedMitAllen([ANALYSIS_EIGEN]);
+    await zeige();
+
+    fireEvent.press(screen.getByLabelText(/Rechnernetze.*Nicht gewählt/));
+    fireEvent.press(screen.getByText('Modul aufnehmen'));
+
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/planung', params: { module: '44100|' } });
+  });
+
+  it('Aufnahme abgelehnt: die eigene Auswahl bleibt unverändert', async () => {
+    await seedMitAllen([ANALYSIS_EIGEN]);
+    await zeige();
+
+    fireEvent.press(screen.getByLabelText(/Rechnernetze.*Nicht gewählt/));
+    fireEvent.press(screen.getByText('Nicht aufnehmen'));
+
+    await waitFor(() => expect(screen.queryByText('Nicht gewählte Veranstaltung')).toBeNull());
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(await readScheduleEntries()).toEqual([ANALYSIS_EIGEN]);
+  });
+});
+
+// Change `alternativtermine-abgesetzt-und-sitzungsweise` (Issue #77).
+describe('Zurückgenommene Darstellung eingeblendeter Termine', () => {
+  const V = offiziell({ id: 'v', courseId: 'INF999', name: 'Mathematik für Informatik 3', courseType: 'V' });
+  const V_ROH = terminRoh({ courseId: 'INF999' });
+  const UE_ROH = terminRoh({
+    courseId: 'INF999',
+    courseType: 'Ü',
+    studentSet: 'A-B',
+    timeBeginMin: 600,
+    timeEndMin: 690,
+  });
+
+  async function seedMitAlternative() {
+    await seed([V]);
+    __setzeEinblendungsStandForTest({ alternativen: true });
+    mockStudiengaenge = [{ sname: 'INPBPI', name: 'Bachelor Informatik', grades: ['2'] }];
+    mockAuswahlbestand = {
+      termine: [V_ROH, UE_ROH],
+      perEndpunkt: [{ sname: 'INPBPI', name: 'Bachelor Informatik', termine: [V_ROH, UE_ROH] }],
+      alleGeladen: true,
+      isPending: false,
+      isError: false,
+      isFetching: false,
+      refetch: jest.fn(),
+    };
+  }
+
+  it('Eingeblendeter Termin neben eigenem Termin: aufgehellte Fläche mit gestricheltem Rahmen, der eigene in voller Farbe', async () => {
+    await seedMitAlternative();
+    await zeige();
+
+    const eigen = StyleSheet.flatten(screen.getByTestId('kachel-v').props.style);
+    const alternative = StyleSheet.flatten(
+      screen.getByLabelText(/10:00–11:30 · Mathematik für Informatik 3.*Alternative/).props.style,
+    );
+
+    expect(eigen.backgroundColor).toBe('#1E88E5');
+    expect(eigen.borderStyle).toBeUndefined();
+    expect(alternative.borderStyle).toBe('dashed');
+    // Fläche: Veranstaltungsfarbe (Rahmen) aufgehellt gegen den hellen Hintergrund.
+    expect(alternative.backgroundColor).toBe(aufgehellteFlaeche(alternative.borderColor as string, '#FFFFFF'));
+    expect(alternative.backgroundColor).not.toBe(alternative.borderColor);
+  });
+
+  it('stellt nicht gewählte Veranstaltungen im selben Stil dar', async () => {
+    await seedMitAllen([ANALYSIS_EIGEN]);
+    await zeige();
+
+    const nichtGewaehlt = StyleSheet.flatten(screen.getByLabelText(/Rechnernetze.*Nicht gewählt/).props.style);
+    expect(nichtGewaehlt.borderStyle).toBe('dashed');
+    expect(nichtGewaehlt.backgroundColor).toBe(aufgehellteFlaeche(nichtGewaehlt.borderColor as string, '#FFFFFF'));
+  });
+
+  it('Alternativtermin antippen: nennt die Art, dass er nicht im Plan steht, und Zeit, Art, Raum und Gruppe', async () => {
+    await seedMitAlternative();
+    await zeige();
+
+    fireEvent.press(screen.getByLabelText(/10:00–11:30 · Mathematik für Informatik 3.*Alternative/));
+
+    expect(screen.getByText('Alternativtermin')).toBeTruthy();
+    const nachricht = screen.getByText(/Dieser Termin steht nicht in deinem Plan\./);
+    expect(nachricht.props.children).toContain('Mi 10:00–11:30 · Ü · A.1.01 · Gruppe A-B');
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+});
+
+describe('Einblendung nur für die laufende Sitzung', () => {
+  it('App-Start nach eingeschalteter Einblendung: ein gespeicherter Altwert blendet nichts ein', async () => {
+    await seed([ANALYSIS_EIGEN], { alternativenEinblenden: true, alleEinblenden: true });
+    mockStudiengaenge = [{ sname: 'INPBPI', name: 'Bachelor Informatik', grades: ['2'] }];
+    mockAuswahlbestand = {
+      termine: [ANALYSIS_ROH, RECHNERNETZE_ROH],
+      perEndpunkt: [{ sname: 'INPBPI', name: 'Bachelor Informatik', termine: [ANALYSIS_ROH, RECHNERNETZE_ROH] }],
+      alleGeladen: true,
+      isPending: false,
+      isError: false,
+      isFetching: false,
+      refetch: jest.fn(),
+    };
+    await zeige();
+
+    expect(screen.getByLabelText(/10:00–11:30 · Analysis/)).toBeTruthy();
+    expect(screen.queryByLabelText(/Rechnernetze/)).toBeNull();
   });
 });
 
@@ -845,3 +1059,95 @@ describe('Hinweis auf gesetzlichen Feiertag', () => {
   });
 });
 
+describe('Geltungsbereich des eigenen Namens', () => {
+  it('Eigener Name in der Wochenansicht: die Kachel zeigt den eigenen Namen, auch im Vorlesetext', async () => {
+    await seed([DATENBANKEN]);
+    await writeJson('scheduleModuleNames', { '43051': 'DB' });
+    __resetModulnamenForTest();
+    await zeige();
+
+    const kachel = screen.getByLabelText(/^10:00–11:30 · DB/);
+    expect(within(kachel).getByText('DB')).toBeTruthy();
+    expect(within(kachel).queryByText('Datenbanken')).toBeNull();
+  });
+
+  it('führt in der Jetzt-Anzeige über dem Plan weiter die offizielle Bezeichnung', async () => {
+    await seed([DATENBANKEN]); // 10:00–11:30, läuft um 10:30
+    await writeJson('scheduleModuleNames', { '43051': 'DB' });
+    __resetModulnamenForTest();
+    await zeige();
+
+    expect(screen.getByText('Jetzt: Datenbanken — noch 1 Stunde')).toBeTruthy();
+  });
+
+  it('wirkt nicht auf eigene Termine', async () => {
+    await seed([eigen({ id: 'lern', title: '43051' })]);
+    await writeJson('scheduleModuleNames', { '43051': 'DB' });
+    __resetModulnamenForTest();
+    await zeige();
+
+    expect(screen.getByLabelText(/^14:00–15:00 · 43051/)).toBeTruthy();
+    expect(screen.queryByText('DB')).toBeNull();
+  });
+});
+
+describe('Kürzung langer Veranstaltungsnamen unter Erhalt einer Endzahl', () => {
+  it('Name mit Endzahl: der Stamm wird am Ende gekürzt, die Zahl steht getrennt und schrumpft nicht', async () => {
+    await seed([offiziell({ id: 'mathe', name: 'Mathematik für Informatiker 1' })]);
+    await zeige();
+
+    const stamm = screen.getByTestId('kachelTitelStamm');
+    const endzahl = screen.getByTestId('kachelTitelEndzahl');
+    expect(stamm).toHaveTextContent('Mathematik für Informatiker');
+    expect(stamm.props.numberOfLines).toBe(2);
+    expect(stamm.props.ellipsizeMode).toBe('tail');
+    expect(endzahl).toHaveTextContent('1');
+    expect(endzahl).toHaveStyle({ flexShrink: 0 });
+    expect(stamm).toHaveStyle({ flexShrink: 1 });
+    // Der Vorleser bekommt den ungekürzten Namen.
+    expect(screen.getByLabelText('08:00–09:30 · Mathematik für Informatiker 1')).toBeTruthy();
+  });
+
+  it('gilt gleichermaßen für einen eigenen Namen', async () => {
+    await seed([ANALYSIS]);
+    await writeJson('scheduleModuleNames', { '43051': 'Ana 2' });
+    __resetModulnamenForTest();
+    await zeige();
+
+    expect(screen.getByTestId('kachelTitelStamm')).toHaveTextContent('Ana');
+    expect(screen.getByTestId('kachelTitelEndzahl')).toHaveTextContent('2');
+  });
+
+  it('Name ohne Endzahl: ein einzelner Text, am Ende gekürzt', async () => {
+    await seed([offiziell({ id: 'bs', name: 'Grundlagen der Betriebssysteme' })]);
+    await zeige();
+
+    const titel = screen.getByTestId('kachelTitel');
+    expect(titel).toHaveTextContent('Grundlagen der Betriebssysteme');
+    expect(titel.props.numberOfLines).toBe(2);
+    expect(titel.props.ellipsizeMode).toBe('tail');
+    expect(screen.queryByTestId('kachelTitelEndzahl')).toBeNull();
+  });
+
+  it('Name passt vollständig: alle Zeichen stehen unverändert in der Kachel', async () => {
+    await seed([ANALYSIS]);
+    await zeige();
+
+    expect(screen.getByTestId('kachelTitel')).toHaveTextContent('Analysis');
+    expect(screen.getByText('Analysis')).toBeTruthy();
+  });
+});
+
+describe('Fehlerzustand bei nicht abrufbarem Bestand des Lehrangebots', () => {
+  it('Einblendung ohne Endpunktliste: meldet den Bestand als nicht verfügbar, bietet Wiederholen und behält den Plan', async () => {
+    await seedMitAllen([ANALYSIS_EIGEN]);
+    mockStudiengaenge = [];
+    mockStudiengaengeZustand = { ...mockGeladen(undefined), isError: true };
+    mockAuswahlbestand = { ...mockAuswahlbestand, termine: [], perEndpunkt: [] };
+    await zeige();
+    expect(await screen.findByText('Der Auswahlbestand ist derzeit nicht verfügbar. Dein Plan bleibt vollständig sichtbar.')).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    expect(mockStudiengaengeZustand.refetch).toHaveBeenCalled();
+    expect(screen.getByLabelText(/10:00–11:30 · Analysis/)).toBeTruthy();
+  });
+});

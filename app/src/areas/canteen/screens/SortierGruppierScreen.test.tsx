@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { Modal } from 'react-native';
 
 import { ThemeProvider } from '@/theme';
 import { SortierGruppierScreen } from './SortierGruppierScreen';
@@ -67,6 +68,21 @@ describe('Sortierkriterien für Gerichte', () => {
     expect(within(kriterium).getByLabelText('Reihenfolge der Mensa')).toBeTruthy();
     expect(within(kriterium).queryByLabelText('Reihenfolge der Quelle')).toBeNull();
   });
+
+  it('bietet alle geforderten Kriterien an, einschließlich der CO₂-Klasse', async () => {
+    renderScreen();
+    const kriterium = await screen.findByLabelText('Sortierung der Gerichte');
+    for (const label of [
+      'Reihenfolge der Mensa',
+      'Bezeichnung',
+      'Preis',
+      'eigene Bewertungsstufe',
+      'Community-Gesamtbewertung',
+      'CO₂-Klasse',
+    ]) {
+      expect(within(kriterium).getByLabelText(label)).toBeTruthy();
+    }
+  });
 });
 
 describe('Gruppenreihenfolge-Kriterien bei Mensa-Gruppierung', () => {
@@ -120,6 +136,20 @@ describe('Beschriftung des Reihenfolge-Kriteriums nach seiner Bedeutung', () => 
     expect(screen.queryByLabelText('Reihenfolge der Quelle')).toBeNull();
     expect(screen.queryByText('Reihenfolge der Quelle')).toBeNull();
   });
+
+  it('beschriftet es bei CO₂-Gruppierung als „Reihenfolge der Mensa", nicht als Kategorie-Reihenfolge', async () => {
+    mockAktiv = {
+      id: 'entwurf',
+      eigen: false,
+      gruppierung: 'co2',
+      gruppenreihenfolge: { kriterium: 'reihenfolge', richtung: 'auf' },
+      gerichteSortierung: { kriterium: 'co2', richtung: 'auf' },
+    };
+    renderScreen();
+    const gruppe = await screen.findByLabelText('Reihenfolge der Gruppen');
+    expect(within(gruppe).getByLabelText('Reihenfolge der Mensa')).toBeTruthy();
+    expect(within(gruppe).queryByLabelText('Meine Mensa-Reihenfolge')).toBeNull();
+  });
 });
 
 describe('Wahl der Gruppierung', () => {
@@ -129,6 +159,15 @@ describe('Wahl der Gruppierung', () => {
     fireEvent.press(screen.getByLabelText('keine Gruppierung'));
     expect(mockSpies.stelleEin).toHaveBeenCalledWith(
       expect.objectContaining({ gruppierung: 'keine' }),
+    );
+  });
+
+  it('bietet die Gruppierung nach CO₂-Klasse an und übernimmt sie', async () => {
+    renderScreen();
+    await waitFor(() => expect(screen.getByLabelText('nach CO₂-Klasse')).toBeTruthy());
+    fireEvent.press(screen.getByLabelText('nach CO₂-Klasse'));
+    expect(mockSpies.stelleEin).toHaveBeenCalledWith(
+      expect.objectContaining({ gruppierung: 'co2' }),
     );
   });
 });
@@ -168,5 +207,27 @@ describe('Umbenennen und Löschen eigener Presets', () => {
     fireEvent.changeText(screen.getByLabelText('Name des Presets'), 'Abendessen');
     fireEvent.press(screen.getByLabelText('Als eigenes Preset speichern'));
     expect(mockSpies.speichereEigenes).toHaveBeenCalledWith('Abendessen', expect.objectContaining({ gruppierung: 'mensa' }));
+  });
+});
+
+describe('Bestätigungsdialoge als Pop-up', () => {
+  it('Rückfrage vor einer zerstörenden Aktion: das Löschen eines eigenen Presets fragt im Pop-up und wirkt erst nach Bestätigung', async () => {
+    mockPresets = [
+      {
+        id: 'eigen-1',
+        name: 'Mein Preset',
+        kombination: { gruppierung: 'keine', gerichteSortierung: { kriterium: 'preis', richtung: 'auf' } },
+      },
+    ];
+    renderScreen();
+    await waitFor(() => expect(screen.getByText('Mein Preset')).toBeTruthy());
+
+    fireEvent.press(screen.getByLabelText('Löschen – Mein Preset'));
+    const offen = screen.UNSAFE_getAllByType(Modal).filter((m) => m.props.visible);
+    expect(offen).toHaveLength(1);
+    expect(mockSpies.loesche).not.toHaveBeenCalled();
+
+    fireEvent.press(within(offen[0]!).getByRole('button', { name: 'Löschen' }));
+    expect(mockSpies.loesche).toHaveBeenCalledWith('eigen-1');
   });
 });

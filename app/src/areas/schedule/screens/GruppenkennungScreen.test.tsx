@@ -1,15 +1,21 @@
 import { TextInput } from 'react-native';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native';
+import { useEffect as mockUseEffect } from 'react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
+import { AppError } from '@/errors/AppError';
 import { ThemeProvider } from '@/theme';
 import { GruppenkennungScreen } from './GruppenkennungScreen';
 import { __leseWeiterAktionForTest, __resetWeiterAktionForTest } from '../weiterAktion';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
 let mockParams: { module?: string };
+// `useFocusEffect` (expo-router) verhält sich hier wie `useEffect`: Ohne
+// echten Navigations-Stapel gibt es keinen Fokuswechsel zu simulieren — der
+// Bildschirm ist beim Rendern schlicht fokussiert.
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
+  useFocusEffect: (effect: () => void | (() => void)) => mockUseEffect(effect, [effect]),
 }));
 
 let mockEinrichtung: any;
@@ -90,7 +96,20 @@ beforeEach(() => {
   mockParams = {};
   mockEinrichtung = { endpunkte: ['INPBPI'], gruppenkennung: null, gruppenkennungVorschlag: null };
   mockMatrikelnummer = null;
-  mockStudiengaengeHook = { studiengaenge: STUDIENGAENGE, istRueckfall: false };
+  mockStudiengaengeHook = {
+    studiengaenge: STUDIENGAENGE,
+    istRueckfall: false,
+    zustand: {
+      data: STUDIENGAENGE,
+      isPending: false,
+      isError: false,
+      isFetching: false,
+      isStale: false,
+      error: undefined,
+      dataUpdatedAt: Date.now(),
+      refetch: jest.fn(),
+    },
+  };
   mockTermineQuery = termineQueryMit([]);
   mockErmittelnHook = { isPending: false, isError: false, isSuccess: false, data: undefined };
 });
@@ -154,17 +173,22 @@ describe('Gruppenkennung verpflichtend vor dem Planungsmodus', () => {
     expect(screen.getByText(/Ohne Gruppenkennung geht es nicht weiter/)).toBeTruthy();
   });
 
-  it('führt mit gesetzter Kennung in den Planungsmodus und reicht die gewählten Module weiter', () => {
+  it('führt mit gesetzter Kennung in den Planungsmodus und reicht die gewählten Module weiter', async () => {
     mockEinrichtung.gruppenkennung = 'C8';
     mockParams = { module: '46813|4,46884|2' };
     renderScreen();
 
     weiterAktion()?.weiter();
 
-    expect(mockRouter.push).toHaveBeenCalledWith({
-      pathname: '/planung',
-      params: { module: '46813|4,46884|2' },
-    });
+    // Das Kopfzeilen-Symbol ist sofort abgemeldet, der Sprung folgt einen Frame
+    // später (Change `weiter-bedienweg-absturzschutz`, design.md Entscheidung 2).
+    expect(weiterAktion()).toBeNull();
+    await waitFor(() =>
+      expect(mockRouter.push).toHaveBeenCalledWith({
+        pathname: '/planung',
+        params: { module: '46813|4,46884|2' },
+      }),
+    );
   });
 
   it('Kennung ersetzen statt entfernen: bietet keinen Bedienweg zum ersatzlosen Entfernen', () => {
@@ -262,5 +286,27 @@ describe('SCHED-F-700 Ermittelte Gruppenkennung erst nach Bestätigung übernehm
     renderScreen();
     fireEvent.press(screen.getByText('Das bin nicht ich'));
     expect(mockVorschlagVerwerfen).toHaveBeenCalled();
+  });
+});
+
+describe('Fehlerzustand bei nicht abrufbarem Bestand des Lehrangebots', () => {
+  it('Gruppenkennung ohne Terminbestand: keine Trefferzahl, Fehlerzustand mit Wiederholen, Eingabe bleibt möglich', () => {
+    mockParams = { module: 'mathe' };
+    mockEinrichtung = { endpunkte: ['INPBPI'], gruppenkennung: 'C8', gruppenkennungVorschlag: null };
+    mockStudiengaengeHook = {
+      studiengaenge: [],
+      istRueckfall: false,
+      zustand: {
+        ...mockStudiengaengeHook.zustand,
+        data: undefined,
+        isError: true,
+        error: new AppError({ kind: 'server', message: 'error.fbws', retryable: true }),
+      },
+    };
+    renderScreen();
+    expect(screen.getByText('Der Stundenplan-Dienst der Hochschule ist gerade nicht erreichbar.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Erneut versuchen' })).toBeTruthy();
+    expect(screen.queryByText(/von 0/)).toBeNull();
+    expect(screen.getByLabelText('Gruppenkennung manuell eingeben')).toBeTruthy();
   });
 });

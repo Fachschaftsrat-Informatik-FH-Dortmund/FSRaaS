@@ -1,6 +1,8 @@
+import { Platform } from 'react-native';
 import { Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
+import { nativeStackScreenOptions } from '@/navigation/stackOptions';
 import { useTheme } from '@/theme';
 import { useReducedMotion } from '@/ui/reducedMotion';
 
@@ -16,15 +18,14 @@ export default function MoreLayout() {
   const reducedMotion = useReducedMotion();
 
   return (
-    <Stack
-      screenOptions={{
-        animation: reducedMotion ? 'none' : 'default', // UX-N-030
-        headerStyle: { backgroundColor: colors.background },
-        headerTintColor: colors.text,
-        contentStyle: { backgroundColor: colors.background },
-      }}
-    >
-      <Stack.Screen name="index" options={{ title: t('more.title') }} />
+    <Stack screenOptions={nativeStackScreenOptions({ colors, reducedMotion })}>
+      <Stack.Screen
+        name="index"
+        options={{
+          title: t('more.title'),
+          ...(Platform.OS === 'ios' ? { headerLargeTitle: true } : {}),
+        }}
+      />
       <Stack.Screen name="ticket" options={{ title: t('more.ticket') }} />
       <Stack.Screen name="settings" options={{ title: t('more.settings') }} />
       {/* Verwaltung ist ein eigener verschachtelter Stack mit eigenen Kopfzeilen. */}

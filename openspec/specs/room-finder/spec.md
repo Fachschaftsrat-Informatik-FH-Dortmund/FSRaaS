@@ -6,19 +6,39 @@ Ermöglicht Studierenden und Lehrenden das Finden freier Räume, das Nachschlage
 
 ### Requirement: Belegung eines gewählten Raums anzeigen
 
-Das System muss der Nutzerin die Anzeige der Belegung eines per Kennung gewählten Raums für den aktuellen Tag ermöglichen. Herkunft: Android: unbekannt (vormals RAUM-F-010).
+Das System muss der Nutzerin die Anzeige der Belegung eines per Kennung gewählten Raums für den aktuellen Tag ermöglichen. Wählbar ist jeder Raum, den der Raumplan-Zwischenspeicher führt, auch einer außerhalb der kuratierten Raumliste. Ist die Kennung weder im Raumplan noch in der kuratierten Liste bekannt, muss das System den Hinweis „Raum unbekannt" zeigen statt einer Fehlermeldung wie bei einem technischen Ausfall. Herkunft: Android: unbekannt (vormals RAUM-F-010); um nicht kuratierte Räume und den unbekannten Raum ergänzt mit dem Change `raumsuche-app`, 2026-11-26, weil Übersicht und laufende Veranstaltungen nach dem Requirement „Tagesbelegung aus Übersicht oder laufenden Veranstaltungen öffnen" auch nicht kuratierte Räume öffnen.
 
 #### Scenario: Raum per Kennung wählen
 - **WHEN** die Nutzerin die Kennung eines Raums eingibt
 - **THEN** zeigt das System dessen Belegung für den aktuellen Tag an
 
+#### Scenario: Nicht kuratierter Raum
+- **WHEN** die Nutzerin die Kennung eines Raums wählt, der im Raumplan geführt wird, aber nicht auf der kuratierten Liste steht
+- **THEN** zeigt das System dessen Belegung für den aktuellen Tag an
+
+#### Scenario: Unbekannte Raumkennung
+- **WHEN** die Nutzerin eine Kennung eingibt, die weder der Raumplan noch die kuratierte Liste führt
+- **THEN** zeigt das System den Hinweis „Raum unbekannt" und keine Fehlermeldung eines technischen Ausfalls
+
 ### Requirement: Suche nach freien Räumen
 
-Das System muss der Nutzerin die Suche nach zu einem gewählten Zeitraum freien Räumen ermöglichen. Herkunft: Recherche: alte apps/android-fb4, service/RoomService.java, 2026-08-25 (vormals RAUM-F-020).
+Das System muss der Nutzerin die Suche nach zu einem gewählten Zeitraum freien Räumen ermöglichen. Ein Raum gilt für den Zeitraum als frei, wenn zu dessen Beginn kein Termin in ihm läuft, vor dessen Ende kein Termin in ihm beginnt und das Ende nicht nach seiner gepflegten Gebäudeschließzeit liegt. Ein kuratierter Raum, zu dem der Raumplan-Zwischenspeicher keinerlei Angabe führt, darf nicht als frei ausgewiesen werden. Herkunft: Recherche: alte apps/android-fb4, service/RoomService.java, 2026-08-25 (vormals RAUM-F-020); Bedeutung von „frei im Zeitraum" und Umgang mit Räumen ohne Raumplan-Eintrag festgelegt mit dem Change `raumsuche-app`, 2026-11-26. Ohne Angabe ist der Zustand unbekannt, und „unbekannt" als „frei" auszugeben führt die Nutzerin im ungünstigsten Fall vor eine besetzte Tür.
 
 #### Scenario: Zeitraum ohne belegte Räume
 - **WHEN** für einen gewählten Zeitraum keine belegten Räume vorliegen
 - **THEN** liefert die Suche eine nachvollziehbare Leermeldung statt eines Fehlers
+
+#### Scenario: Termin beginnt innerhalb des Zeitraums
+- **WHEN** ein Raum zu Beginn des gewählten Zeitraums frei ist, aber vor dessen Ende ein Termin in ihm beginnt
+- **THEN** weist die Suche ihn für diesen Zeitraum nicht als frei aus
+
+#### Scenario: Kein freier Raum im Zeitraum
+- **WHEN** im gewählten Zeitraum kein Raum der kuratierten Liste frei ist
+- **THEN** zeigt das System den Hinweis „keine freien Räume gefunden" und bietet an, ein späteres Zeitfenster zu suchen
+
+#### Scenario: Kuratierter Raum ohne Raumplan-Eintrag
+- **WHEN** ein Raum auf der kuratierten Liste steht, der Raumplan-Zwischenspeicher ihn aber nicht führt
+- **THEN** weist die Suche ihn nicht als frei aus
 
 ### Requirement: Raum als belegt kennzeichnen
 
@@ -114,11 +134,15 @@ Das System muss die Raumsuche auf die vom FSR gepflegte Raumliste beschränken, 
 
 ### Requirement: Gepflegte Gebäudeschließzeit statt fester Wert
 
-Falls für einen freien Raum kein nachfolgender Termin vorliegt, muss das System als Endzeitpunkt die gepflegte Gebäudeschließzeit verwenden, nicht einen fest im Quellcode hinterlegten Wert. Herkunft: Alt: bewusst verworfen (vormals RAUM-F-130). Die Android-Alt-App setzt pauschal 21:30 Uhr fest im Quellcode an; ein solcher Wert veraltet unbemerkt und ist nur per App-Update korrigierbar.
+Falls für einen freien Raum kein nachfolgender Termin vorliegt, muss das System als Endzeitpunkt die gepflegte Gebäudeschließzeit verwenden, nicht einen fest im Quellcode hinterlegten Wert. Ist für den Raum keine Schließzeit gepflegt, muss das System angeben, dass kein weiterer Termin bekannt ist, statt einen Endzeitpunkt anzunehmen. Herkunft: Alt: bewusst verworfen (vormals RAUM-F-130); Fall ohne gepflegte Schließzeit ergänzt mit dem Change `raumsuche-app`, 2026-11-26. Die Android-Alt-App setzt pauschal 21:30 Uhr fest im Quellcode an; ein solcher Wert veraltet unbemerkt und ist nur per App-Update korrigierbar. Ein Ersatzwert in der App wäre derselbe Fehler unter anderem Namen.
 
 #### Scenario: Kein nachfolgender Termin
 - **WHEN** für einen freien Raum kein nachfolgender Termin vorliegt
 - **THEN** verwendet das System die serverseitig gepflegte Gebäudeschließzeit als Endzeitpunkt
+
+#### Scenario: Keine Schließzeit gepflegt
+- **WHEN** für einen freien Raum kein nachfolgender Termin vorliegt und keine Schließzeit gepflegt ist
+- **THEN** zeigt das System an, dass kein weiterer Termin bekannt ist, ohne einen Endzeitpunkt zu nennen
 
 ### Requirement: Besetzt-Meldung zurückziehen
 
@@ -130,7 +154,7 @@ Solange die meldende Person dieselbe Gerätesitzung verwendet, muss das System i
 
 ### Requirement: Übersicht aller Räume mit Belegungszustand
 
-Das System muss der Nutzerin eine Übersicht aller im Raumplan-Zwischenspeicher (INT-009) geführten Räume mit ihrem aktuellen Belegungszustand (frei oder belegt) anzeigen. Herkunft: NEU (vormals RAUM-F-150). Anders als die Freie-Raum-Suche nicht auf die kuratierte Liste beschränkt (Entscheidung FSR FB4, 2026-09-03).
+Das System muss der Nutzerin eine Übersicht aller im Raumplan-Zwischenspeicher (INT-009) geführten Räume mit ihrem aktuellen Belegungszustand (frei oder belegt) anzeigen. Herkunft: NEU (vormals RAUM-F-150). Anders als die Freie-Raum-Suche nicht auf die kuratierte Liste beschränkt (entschieden 2026-09-03).
 
 #### Scenario: Übersicht zeigt alle Raumplan-Räume
 - **WHEN** die Raumübersicht geöffnet wird
@@ -230,11 +254,91 @@ Wenn die Nutzerin in der Raumübersicht oder in der Ansicht laufender Veranstalt
 
 ### Requirement: Alter eines veralteten Raumplan-Stands anzeigen
 
-Falls der Raumplan-Zwischenspeicher älter als die vorgesehene Aktualisierungsfrequenz ist, muss das System das Alter des Stands in Raumübersicht und Ansicht laufender Veranstaltungen sichtbar anzeigen. Herkunft: NEU (vormals RAUM-F-260).
+Falls der Raumplan-Zwischenspeicher älter als die vorgesehene Aktualisierungsfrequenz ist, muss das System das Alter des Stands in Raumübersicht, Ansicht laufender Veranstaltungen, Freie-Raum-Suche und Tagesbelegung sichtbar anzeigen. Die vorgesehene Aktualisierungsfrequenz ist der stündliche Abruftakt des Backends. Maßgeblich ist das Alter des Bestands zum Zeitpunkt, zu dem die App ihn abgerufen hat. Herkunft: NEU (vormals RAUM-F-260); Takt und Messzeitpunkt festgelegt und auf alle Raumsichten ausgedehnt mit dem Change `raumsuche-app`, 2026-11-26. Alle vier Sichten lesen denselben Bestand; ein Altershinweis nur in zwei davon ließe die Freie-Raum-Suche einen alten Stand kommentarlos als aktuell ausgeben. Gemessen beim Abruf wird, weil sonst die Gültigkeitsdauer des App-Zwischenspeichers zum Bestandsalter hinzukäme und der Hinweis im Normalbetrieb jede Stunde kurz aufträte.
 
 #### Scenario: Veralteter Zwischenspeicher
 - **WHEN** der Raumplan-Zwischenspeicher älter als die vorgesehene Aktualisierungsfrequenz ist
 - **THEN** zeigt das System dessen Alter sichtbar an, statt ihn kommentarlos als aktuell darzustellen
+
+#### Scenario: Aktueller Zwischenspeicher
+- **WHEN** der Bestand beim Abruf durch die App jünger als eine Stunde ist
+- **THEN** zeigt das System keinen Altershinweis an
+
+### Requirement: Gültigkeitsdauer einer Besetzt-Meldung
+
+Das System muss eine Besetzt-Meldung ab ihrem Auslösezeitpunkt 90 Minuten lang als gültig zählen und danach nicht mehr anzeigen. Das gilt auch für eine Meldung, die offline ausgelöst und später übertragen wird: Maßgeblich ist der Auslösezeitpunkt auf dem Gerät, nicht der Zeitpunkt der Übertragung. Ein Auslösezeitpunkt in der Zukunft gilt als Zeitpunkt des Eingangs. Herkunft: NEU, Change `besetzt-meldungen`, 2026-11-26. Schließt den offenen Punkt „Zeitfenster, nach dem eine Besetzt-Meldung verfällt" mit dem Arbeitsziel von 90 Minuten. Ohne Bezug auf den Auslösezeitpunkt würde eine Meldung, die Stunden in der Offline-Warteschlange lag, einen inzwischen wieder freien Raum als besetzt ausweisen.
+
+#### Scenario: Meldung nach Ablauf
+- **WHEN** seit der Auslösung einer Besetzt-Meldung mehr als 90 Minuten vergangen sind
+- **THEN** zählt das System sie nicht mehr zur angezeigten Meldungsanzahl des Raums
+
+#### Scenario: Verspätet übertragene Meldung
+- **WHEN** eine offline ausgelöste Besetzt-Meldung erst nach Ablauf von 90 Minuten übertragen wird
+- **THEN** erhöht sie die angezeigte Meldungsanzahl nicht
+
+### Requirement: Laufwege über das eigene Backend beziehen
+
+Wenn ein Referenzraum angegeben ist, muss das System die Laufwege kontofrei über das eigene Backend (INT-008) beziehen. Ein vorgehaltener Stand gilt wie bei den ferngepflegten Stammdaten höchstens einen Tag als aktuell und wird danach erneut abgerufen; scheitert dieser Abruf, darf das System den vorgehaltenen Stand weiter verwenden. Herkunft: NEU, Change `naechster-freier-raum`, 2026-12-03.
+
+#### Scenario: Laufwege nicht abrufbar
+- **WHEN** der Abruf der Laufwege scheitert und kein vorgehaltener Stand vorliegt
+- **THEN** zeigt das System eine Fehlermeldung mit Wiederholen-Möglichkeit, und der Weg zur allgemeinen Suche bleibt erreichbar
+
+### Requirement: Fußweg als kürzester Weg im Laufwege-Graphen
+
+Das System muss den Fußweg vom Referenzraum zu einem Raum als kleinste Summe der Gewichte entlang der erfassten Laufwege bestimmen. Jeder Eintrag gilt in beide Richtungen; sind beide Richtungen mit verschiedenen Gewichten erfasst, zählt das kleinere. Zwischenpunkte müssen weder Räume mit Terminen noch Räume der kuratierten Liste sein. Raumkennungen werden ohne Rücksicht auf Groß-/Kleinschreibung und umgebende Leerzeichen verglichen. Einen Eintrag mit negativem Gewicht muss das System übergehen und protokollieren. Herkunft: NEU, Change `naechster-freier-raum`, 2026-12-03. Grundlage ist die Festlegung vom 2026-08-26, die Laufwege als Nachbarschaftsgraphen mit Fußweg-Minuten als Gewicht zu führen; gepflegt werden damit nur Nachbarschaften, nicht jedes Raumpaar.
+
+#### Scenario: Weg über einen Zwischenpunkt
+- **WHEN** vom Referenzraum ein Laufweg zu einem Treppenhaus und von dort einer zu einem freien Raum erfasst ist
+- **THEN** gilt als Fußweg zu diesem Raum die Summe beider Gewichte
+
+#### Scenario: Eintrag in Gegenrichtung
+- **WHEN** nur der Laufweg von einem anderen Raum zum Referenzraum erfasst ist
+- **THEN** gilt er ebenso für den Weg vom Referenzraum dorthin
+
+#### Scenario: Kürzerer Umweg
+- **WHEN** der Weg über Zwischenpunkte kürzer ist als der unmittelbar erfasste Laufweg
+- **THEN** gilt der kürzere Weg
+
+### Requirement: Nähe-Suche nach Fußweg ordnen
+
+Solange ein Referenzraum mit erfassten Laufwegen angegeben ist, muss das System die im gewählten Zeitraum freien Räume nach Fußweg aufsteigend ordnen, bei Gleichstand nach Raumkennung, zu jedem den Fußweg in Minuten nennen und die Räume mit dem kleinsten Fußweg als nächstgelegen kennzeichnen. Zeitraum, Größenklasse, E-Key-Filter und die Beschränkung auf die kuratierte Raumliste gelten unverändert. Besetzt-Meldungen werden angezeigt, schließen einen Raum aber weder aus noch ändern sie die Reihenfolge. Herkunft: NEU, Change `naechster-freier-raum`, 2026-12-03. Eine einzelne kontofreie Meldung soll keinen Raum verschwinden lassen; die Nutzerin sieht sie und kann den nächsten Eintrag wählen.
+
+#### Scenario: Näherer Raum zuerst
+- **WHEN** zwei freie Räume mit erfasstem Fußweg von 4 und 1 Minuten vorliegen
+- **THEN** steht der Raum mit 1 Minute oben und ist als nächstgelegen gekennzeichnet
+
+#### Scenario: Näherer Raum ist belegt
+- **WHEN** der nächstgelegene Raum der Raumliste im gewählten Zeitraum belegt ist
+- **THEN** erscheint er nicht, und der nächste freie Raum ist als nächstgelegen gekennzeichnet
+
+#### Scenario: Referenzraum ist selbst frei
+- **WHEN** der Referenzraum selbst auf der kuratierten Liste steht und im gewählten Zeitraum frei ist
+- **THEN** steht er ohne Fußweg oben
+
+#### Scenario: Näherer Raum als besetzt gemeldet
+- **WHEN** für den nächstgelegenen freien Raum eine gültige Besetzt-Meldung vorliegt
+- **THEN** bleibt er an seiner Stelle und trägt den Hinweis auf die Meldung
+
+### Requirement: Rückfall auf die allgemeine Suche in der Nähe-Suche
+
+Falls kein im gewählten Zeitraum freier Raum über Laufwege vom Referenzraum erreichbar ist, muss das System darauf hinweisen, dass kein naher freier Raum gefunden wurde, und die allgemeine Suche nach freien Räumen anbieten. Falls freie Räume ohne erfassten Fußweg neben erreichbaren vorliegen, muss das System deren Anzahl nennen und ebenfalls die allgemeine Suche anbieten. Herkunft: NEU, Change `naechster-freier-raum`, 2026-12-03; der Leerzustand steht bereits in „UI-Flows & Zustände". Ohne die Anzahl sähe eine lückenhaft gepflegte Laufwege-Liste aus, als wären die übrigen Räume belegt.
+
+#### Scenario: Kein freier Raum erreichbar
+- **WHEN** zum Referenzraum Laufwege erfasst sind, aber kein erreichbarer Raum im Zeitraum frei ist
+- **THEN** zeigt das System den Hinweis „kein naher freier Raum gefunden" und bietet die allgemeine Suche an
+
+#### Scenario: Freie Räume ohne erfassten Fußweg
+- **WHEN** neben erreichbaren freien Räumen weitere freie Räume ohne Verbindung zum Referenzraum vorliegen
+- **THEN** nennt das System deren Anzahl und bietet die allgemeine Suche an
+
+### Requirement: Referenzraum entfernen
+
+Solange ein Referenzraum angegeben ist, muss das System der Nutzerin das Entfernen ermöglichen und danach wieder die allgemeine Suche nach freien Räumen zeigen. Herkunft: NEU, Change `naechster-freier-raum`, 2026-12-03.
+
+#### Scenario: Zur allgemeinen Suche zurück
+- **WHEN** die Nutzerin den Referenzraum entfernt
+- **THEN** zeigt das System wieder alle freien Räume ohne Fußweg-Angabe
 
 ## Entfallene Anforderungen (historisch)
 
@@ -247,7 +351,7 @@ Falls der Raumplan-Zwischenspeicher älter als die vorgesehene Aktualisierungsfr
 
 **Erweiterung vom 2026-09-03.** Neben der Suche nach einem freien Raum brauchen Studierende zwei weitere Blickrichtungen auf dieselben Raumtermine: eine Übersicht aller Räume mit ihrer aktuellen Belegung und deren Umkehrung, eine Ansicht der gerade laufenden Veranstaltungen. Beide leiten sich ohne zusätzliche Schnittstelle aus dem Raumplan-Zwischenspeicher (INT-009) ab. Der daraus ebenfalls mögliche Abgleich „mein Stundenplan-Termin gegen den Raumplan" ist in Capability `schedule` (SCHED-F-410 bis SCHED-F-450) verortet, weil er im Stundenplan angezeigt wird, nicht hier.
 
-**Nicht-Scope.** Raumbuchung/-reservierung (FBWS ist rein lesend), persönlicher Stundenplan (Capability `schedule`), Navigation/Wegbeschreibung im Gebäude, Geräte-Standortzugriff (GPS — bewusst nicht genutzt, Entscheidung FSR FB4, 2026-08-25, stattdessen manuelle Referenzraum-Eingabe mit serverseitigen Laufwege-Daten), Lokalisierung über WLAN-Access-Points (möglicher künftiger Ausbauschritt, nicht Teil dieses Umfangs), Hinweis auf Raumänderung/Ausfall am Stundenplan-Eintrag (Capability `schedule`, SCHED-F-410 ff.).
+**Nicht-Scope.** Raumbuchung/-reservierung (FBWS ist rein lesend), persönlicher Stundenplan (Capability `schedule`), Navigation/Wegbeschreibung im Gebäude, Geräte-Standortzugriff (GPS — bewusst nicht genutzt, entschieden 2026-08-25, stattdessen manuelle Referenzraum-Eingabe mit serverseitigen Laufwege-Daten), Lokalisierung über WLAN-Access-Points (möglicher künftiger Ausbauschritt, nicht Teil dieses Umfangs), Hinweis auf Raumänderung/Ausfall am Stundenplan-Eintrag (Capability `schedule`, SCHED-F-410 ff.).
 
 **Kuratierte Raumliste.** Die Android-Alt-App führt eine gepflegte Liste von 19 Räumen mit je einer Größenklasse (klein, mittel, groß) und einem Kennzeichen für E-Key-Zugänglichkeit; der Terminbestand liefert nur die Belegung dazu. Nicht jeder Raum im Terminbestand eignet sich für eine Lerngruppe — Hörsäle, Labore und Räume anderer Fachbereiche sind keine sinnvollen Suchergebnisse. Pflege über die Verwaltungsoberfläche (Capability `admin`), Auslieferung über das Backend (Capability `backend-and-api`, API-F-230).
 
@@ -302,7 +406,7 @@ Keine über Capability `non-functional` hinausgehenden Anforderungen.
 ## Offene Fragen
 
 - Aktualisierungsfrequenz des serverseitigen Abrufs: 15 Minuten (Arbeitsziel, konsistent mit Capability `data-and-storage` Abschnitt 4).
-- Herkunft der Größenklassen und Gebäudeschließzeiten für die Raumliste: eingeschätzt 2026-08-26 (FSR FB4) als vermutlich noch aktuell, keine Vollprüfung vor Übernahme vorgesehen; Korrektur bei Bedarf über die Verwaltungsoberfläche (Capability `admin`).
+- Herkunft der Größenklassen und Gebäudeschließzeiten für die Raumliste: eingeschätzt 2026-08-26 als vermutlich noch aktuell, keine Vollprüfung vor Übernahme vorgesehen; Korrektur bei Bedarf über die Verwaltungsoberfläche (Capability `admin`).
 - Herkunft der Laufwege-Datenstruktur: geklärt 2026-08-26 — ein früherer Lageplan existierte, ist aber nicht mehr erreichbar; die Daten müssen von Hand erstellt und über die Laufwege-Verwaltung in Capability `admin` (ADMIN-F-090) gepflegt werden. Detailgrad: ein Nachbarschaftsgraph mit Fußweg-Minuten als Gewicht, grobe Etage-/Gebäude-Granularität.
 - Zeitfenster, nach dem eine Besetzt-Meldung verfällt: 90 Minuten (Arbeitsziel).
 - Lokalisierung über WLAN-Access-Points: eigenständiges Infrastrukturvorhaben, bei Bedarf als spätere Erweiterung zu behandeln, nicht Teil des aktuellen Umfangs.

@@ -30,6 +30,14 @@ public static class PublicEndpoints
             return Results.Ok(raeume.Select(r => r.ToDto()).ToList());
         }).AllowAnonymous().WithTags("raum");
 
+        // Requirement „Kontofreie Auslieferung der Laufwege": Grundlage der
+        // Nähe-Suche in der Raumsuche. Gepflegt werden sie unter /verwaltung.
+        app.MapGet("/raeume/laufwege", async (StammdatenStore store, CancellationToken ct) =>
+        {
+            var (wege, _) = await store.LaufwegeAsync(ct);
+            return Results.Ok(wege);
+        }).AllowAnonymous().WithTags("raum");
+
         // API-F-240: Rückfallliste der Studiengänge; im Regelfall spricht die App
         // INT-001 unmittelbar an (ARCH-F-020).
         app.MapGet("/stundenplan/studiengaenge", async (Fb4DbContext db, CancellationToken ct) =>

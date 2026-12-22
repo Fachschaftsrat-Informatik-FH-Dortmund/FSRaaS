@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { logError } from '@/errors/AppError';
 import { readJson, writeJson } from '@/storage/kv';
 import { useTheme } from '@/theme';
+import { GlassSurface } from './GlassSurface';
 
 // UX-F-190: Höchstens ein schließbarer Einführungshinweis je Bereich, danach nie
 // wieder. Der Zustand liegt lokal unter `introSeen:<bereich>`.
@@ -51,7 +52,7 @@ export function IntroHint({ area, text }: { area: string; text: string }) {
   if (!visible) return null;
 
   return (
-    <View style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+    <GlassSurface bordered style={[styles.row, Platform.OS === 'ios' && styles.rowIos]}>
       <Text style={[styles.text, { color: colors.text }]}>{text}</Text>
       <Pressable
         accessibilityRole="button"
@@ -61,7 +62,7 @@ export function IntroHint({ area, text }: { area: string; text: string }) {
       >
         <Text style={[styles.closeGlyph, { color: colors.textMuted }]}>✕</Text>
       </Pressable>
-    </View>
+    </GlassSurface>
   );
 }
 
@@ -70,10 +71,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 8,
     paddingLeft: 12,
   },
+  rowIos: { borderRadius: 16 },
   text: { flex: 1, fontSize: 13, paddingVertical: 10 },
   close: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   closeGlyph: { fontSize: 15 },

@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RefreshControl } from 'react-native';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import { AppError } from '@/errors/AppError';
 import { ThemeProvider } from '@/theme';
@@ -21,20 +21,55 @@ let mockLimit: number | null;
 let mockHas: jest.Mock;
 const mockToggle = jest.fn();
 
+
+// Öffnungsangaben kommen seit der Ablösung von INT-015 aus der Schnittstelle
+// (Requirement „Öffnungszeiten je Mensa und Wochentag"), nicht mehr aus den
+// Stammdaten. Sie entscheiden auch über „geöffnet oder geschlossen"; das Fehlen
+// von Gerichten tut es nicht mehr. Der Wochenplan führt alle sieben Tage gleich,
+// damit die Erwartungen unabhängig vom angezeigten Datum gelten.
+const wochenplanMit = (zeit: string, weiteres: Record<string, unknown> = {}) => {
+  const [oeffnet, schliesst] = zeit.split(' - ');
+  return {
+    wochenplan: [1, 2, 3, 4, 5, 6, 7].map((wochentag) => ({
+      wochentag,
+      geoeffnet: true,
+      oeffnet,
+      schliesst,
+      ...weiteres,
+    })),
+    vorausschau: [],
+    schliesstage: [],
+  };
+};
+
+/** Mensa, die die Schnittstelle an jedem Tag als geschlossen führt. */
+const immerGeschlossen = (
+  tagesangaben: Record<string, unknown> = {},
+  schliesstage: unknown[] = [],
+) => ({
+  wochenplan: [1, 2, 3, 4, 5, 6, 7].map((wochentag) => ({
+    wochentag,
+    geoeffnet: false,
+    ...tagesangaben,
+  })),
+  vorausschau: [],
+  schliesstage,
+});
+
+let mockOeffnung: Record<string, any>;
+
 const mockMensen = [
   {
     id: 'Mensa',
     name: 'Hauptmensa',
     standardAuswahl: true,
     reihenfolge: 10,
-    oeffnungszeiten: ['11:30 - 14:45', 'a', 'b', 'c', 'd'],
   },
   {
     id: 'Sued',
     name: 'Mensa Süd',
     standardAuswahl: false,
     reihenfolge: 20,
-    oeffnungszeiten: ['12:00 - 14:00', 'a', 'b', 'c', 'd'],
   },
 ];
 
@@ -78,6 +113,7 @@ jest.mock('../api', () => ({
     queryFn: async () => ({ gerichte: [], standAlter: {} }),
   }),
   useMensen: () => ({ mensen: mockMensen, istAusgangsbestand: false, query: {} }),
+  useOeffnungsangaben: (ids: string[]) => ids.map((id) => ({ data: mockOeffnung[id] })),
   useMensaVerzeichnisse: () => mockVerzeichnisse,
   useSpeisepläne: (ids: string[]) => ids.map((id) => mockPlaene[id] ?? leer()),
 }));
@@ -161,6 +197,10 @@ beforeEach(() => {
   mockHas = jest.fn(() => false);
   mockSelection = { ids: ['Mensa'], loaded: true, toggle: jest.fn(), move: jest.fn() };
   mockPlaene = { Mensa: qr([gericht()]) };
+  mockOeffnung = {
+    Mensa: wochenplanMit('11:30 - 14:45'),
+    Sued: wochenplanMit('12:00 - 14:00'),
+  };
   mockVerzeichnisse = { data: { kategorien: [], zusatzstoffe: [], kennzeichnungen: [] } };
   mockGroup = 'student';
   mockCodes = [];
@@ -222,6 +262,84 @@ describe('MENSA-F-010 / MENSA-F-030 / MENSA-F-220 Gerichte des Tages mit dem Pre
   });
 });
 
+describe('Gerichtsbezeichnung nach Komponenten gegliedert', () => {
+  it('zeigt bei mehreren Komponenten die erste hervorgehoben und die weiteren darunter, nicht als eine Zeile mit Trennzeichen', async () => {
+    mockPlaene = {
+      Mensa: qr([
+        gericht({
+          bezeichnung: 'Gebackener Kabeljau | Dillsauce | Salzkartoffeln',
+          komponenten: ['Gebackener Kabeljau', 'Dillsauce', 'Salzkartoffeln'],
+        }),
+      ]),
+    };
+    renderScreen();
+    await waitFor(() => expect(screen.getByText('Gebackener Kabeljau')).toBeTruthy());
+    expect(screen.getByText('Dillsauce, Salzkartoffeln')).toBeTruthy();
+    expect(screen.queryByText('Gebackener Kabeljau | Dillsauce | Salzkartoffeln')).toBeNull();
+  });
+
+  it('zeigt bei genau einer Komponente allein diese als Namen', async () => {
+    mockPlaene = {
+      Mensa: qr([gericht({ bezeichnung: 'Linsensuppe', komponenten: ['Linsensuppe'] })]),
+    };
+    renderScreen();
+    await waitFor(() => expect(screen.getByText('Linsensuppe')).toBeTruthy());
+  });
+});
+
+describe('Gerichtsangaben — Kategorie, Bezeichnung, Preise, Zusatzstoffe', () => {
+  it('zeigt Kategorie, Bezeichnung, alle drei Preise sowie Allergen- und Zusatzstoffhinweise', async () => {
+    mockGroup = 'guest';
+    mockPlaene = {
+      Mensa: qr([
+        gericht({ zusatzstoffe: ['Weizen', 'Farbstoff'], allergene: ['Weizen'] }),
+      ]),
+    };
+    renderScreen();
+    await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
+    expect(screen.getByText('Gäste 6,50 €')).toBeTruthy();
+    expect(screen.getByText(/Allergene: Weizen/)).toBeTruthy();
+    expect(screen.getByText(/Zusatzstoffe: Farbstoff/)).toBeTruthy();
+  });
+
+  it('macht Allergene und Zusatzstoffe als solche unterscheidbar, statt sie doppelt zu nennen', async () => {
+    mockPlaene = {
+      Mensa: qr([gericht({ zusatzstoffe: ['Weizen', 'Farbstoff'], allergene: ['Weizen'] })]),
+    };
+    renderScreen();
+    await waitFor(() => expect(screen.getByText(/Allergene: Weizen/)).toBeTruthy());
+    // Weizen steht als Allergen, nicht zusätzlich in der Zusatzstoff-Zeile.
+    expect(screen.queryByText(/Zusatzstoffe: Weizen/)).toBeNull();
+    expect(screen.getByText(/Zusatzstoffe: Farbstoff/)).toBeTruthy();
+  });
+});
+
+describe('Anzeige von Gericht-Kennzeichnungen', () => {
+  it('zeigt jede von der Quelle gelieferte Kennzeichnung am Gericht, einschließlich „artgerecht"', async () => {
+    mockPlaene = {
+      Mensa: qr([gericht({ kennzeichnungen: ['vegan', 'artgerecht'] })]),
+    };
+    renderScreen();
+    await waitFor(() => expect(screen.getByText('vegan · artgerecht')).toBeTruthy());
+  });
+});
+
+describe('Anzeige der CO₂-Klasse am Gericht', () => {
+  it('zeigt die CO₂-Klasse eines Gerichts an', async () => {
+    mockPlaene = { Mensa: qr([gericht({ co2Klasse: 'B' })]) };
+    renderScreen();
+    await waitFor(() => expect(screen.getByText('CO₂-Klasse B')).toBeTruthy());
+    expect(screen.queryByText('Klimateller')).toBeNull();
+  });
+
+  it('kennzeichnet ein Gericht der besten CO₂-Klasse zusätzlich als Klimateller', async () => {
+    mockPlaene = { Mensa: qr([gericht({ co2Klasse: 'A' })]) };
+    renderScreen();
+    await waitFor(() => expect(screen.getByText('CO₂-Klasse A')).toBeTruthy());
+    expect(screen.getByText('Klimateller')).toBeTruthy();
+  });
+});
+
 describe('MENSA-F-012 / MENSA-F-014 zusammengefasste Liste über die gewählten Mensen', () => {
   it('führt ein an beiden Mensen angebotenes Gericht einmal und nennt beide Mensen', async () => {
     mockSelection = { ids: ['Mensa', 'Sued'], loaded: true, toggle: jest.fn(), move: jest.fn() };
@@ -271,6 +389,14 @@ describe('MENSA-F-018 / MENSA-F-025 Abschnitt je Mensa, Angaben der Abschnitts-M
   });
 });
 
+describe('Einheitliche Blätter-Symbole', () => {
+  it('zeigt an den Tages-Pfeilen das gemeinsame Symbolpaar', () => {
+    renderScreen();
+    expect(within(screen.getByLabelText('Vorheriger Tag')).getByText('chevron-back')).toBeTruthy();
+    expect(within(screen.getByLabelText('Nächster Tag')).getByText('chevron-forward')).toBeTruthy();
+  });
+});
+
 describe('MENSA-F-045 Blättern zu benachbarten Tagen', () => {
   it('ein Tastendruck auf „Nächster Tag" ändert das angezeigte Datum', async () => {
     renderScreen();
@@ -305,10 +431,23 @@ describe('MENSA-F-045 Blättern zu benachbarten Tagen', () => {
   });
 });
 
-describe('Geschlossen-Hinweis für Mensa ohne Angebot', () => {
+const OHNE_GRUPPIERUNG = {
+  id: 'preis',
+  eigen: false,
+  gruppierung: 'keine',
+  gerichteSortierung: { kriterium: 'preis', richtung: 'auf' },
+};
+
+/** Zwei Mensen; die Hauptmensa führt ein Gericht, Mensa Süd keines. */
+function zweiMensenSuedOhneGericht() {
+  mockSelection = { ids: ['Mensa', 'Sued'], loaded: true, toggle: jest.fn(), move: jest.fn() };
+  mockPlaene = { Mensa: qr([gericht()]), Sued: qr([]) };
+}
+
+describe('Geschlossen-Hinweis für geschlossene Mensa', () => {
   it('zeigt den Geschlossen-Hinweis bei Mensa-Gruppierung in ihrem Abschnitt unter der Mensa-Überschrift', async () => {
-    mockSelection = { ids: ['Mensa', 'Sued'], loaded: true, toggle: jest.fn(), move: jest.fn() };
-    mockPlaene = { Mensa: qr([gericht()]), Sued: qr([]) };
+    zweiMensenSuedOhneGericht();
+    mockOeffnung.Sued = immerGeschlossen();
     renderScreen();
     await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
     // Chip und Abschnittsüberschrift tragen beide den Namen.
@@ -317,33 +456,127 @@ describe('Geschlossen-Hinweis für Mensa ohne Angebot', () => {
   });
 
   it('zeigt sie ohne Mensa-Gruppierung am Ende der Gerichtsliste', async () => {
-    mockPreset = {
-      id: 'preis',
-      eigen: false,
-      gruppierung: 'keine',
-      gerichteSortierung: { kriterium: 'preis', richtung: 'auf' },
-    };
-    mockSelection = { ids: ['Mensa', 'Sued'], loaded: true, toggle: jest.fn(), move: jest.fn() };
-    mockPlaene = { Mensa: qr([gericht()]), Sued: qr([]) };
+    mockPreset = OHNE_GRUPPIERUNG;
+    zweiMensenSuedOhneGericht();
+    mockOeffnung.Sued = immerGeschlossen();
     renderScreen();
     await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
     expect(screen.getByText('Mensa Süd hat an diesem Tag geschlossen.')).toBeTruthy();
   });
+
+  it('zeigt für eine geöffnete Mensa ohne Gericht keinen Geschlossen-Hinweis', async () => {
+    // Maßgeblich ist die Öffnungsangabe, nicht das Fehlen von Gerichten: Mensa Süd
+    // ist laut Wochenplan geöffnet und führt dennoch keinen Speiseplan.
+    zweiMensenSuedOhneGericht();
+    renderScreen();
+    await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
+    expect(screen.queryByText(/hat an diesem Tag geschlossen/)).toBeNull();
+  });
+});
+
+describe('Hinweis für geöffnete Mensa ohne Speiseplan', () => {
+  it('zeigt bei Mensa-Gruppierung in ihrem Abschnitt den Hinweis samt Öffnungszeit, nicht den Geschlossen-Hinweis', async () => {
+    zweiMensenSuedOhneGericht();
+    renderScreen();
+    await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
+    expect(screen.getByText('Für diesen Tag liegt kein Speiseplan vor.')).toBeTruthy();
+    expect(screen.getByText('Geöffnet 12:00 - 14:00')).toBeTruthy(); // Süd-Öffnungszeit
+    expect(screen.queryByText(/hat an diesem Tag geschlossen/)).toBeNull();
+  });
+
+  it('zeigt sie ohne Mensa-Gruppierung am Ende der Gerichtsliste, samt Öffnungszeit', async () => {
+    mockPreset = OHNE_GRUPPIERUNG;
+    zweiMensenSuedOhneGericht();
+    renderScreen();
+    await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
+    expect(
+      screen.getByText('Mensa Süd: für diesen Tag liegt kein Speiseplan vor.'),
+    ).toBeTruthy();
+    expect(screen.getByText('Mensa Süd: geöffnet 12:00 - 14:00')).toBeTruthy();
+  });
+});
+
+describe('Grund und Zeitraum einer Schließung', () => {
+  it('nennt Grund und Enddatum zusammen mit dem Geschlossen-Hinweis', async () => {
+    // Mensa Süd, Stand 2026-09-22: Betriebsferien bis zum 04.10.
+    zweiMensenSuedOhneGericht();
+    mockOeffnung.Sued = immerGeschlossen(
+      { grund: 'Restaurant-Schließtag: Betriebsferien' },
+      [
+        {
+          bezeichnung: 'Betriebsferien',
+          von: '2026-09-01',
+          bis: '2026-10-04',
+          feiertag: false,
+          geltungsbereich: 'mensa',
+        },
+      ],
+    );
+    renderScreen();
+    await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
+    expect(
+      screen.getByText(/Restaurant-Schließtag: Betriebsferien, bis 04\.10\./),
+    ).toBeTruthy();
+  });
+
+  it('zeigt ohne Grundangabe allein den Geschlossen-Hinweis', async () => {
+    zweiMensenSuedOhneGericht();
+    mockOeffnung.Sued = immerGeschlossen();
+    renderScreen();
+    await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
+    expect(screen.getByText('Mensa Süd hat an diesem Tag geschlossen.')).toBeTruthy();
+    expect(screen.queryByText(/bis \d{2}\.\d{2}\./)).toBeNull();
+  });
+});
+
+describe('Ausweis der Ausgabezeit bei abweichender Öffnungszeit', () => {
+  it('weist Öffnungszeit und Ausgabezeit getrennt aus, wo die Quelle eine abweichende Ausgabezeit führt', async () => {
+    // Max-Ophüls-Platz: offen ab 08:00, Essensausgabe ab 11:30.
+    mockOeffnung.Mensa = wochenplanMit('08:00 - 14:15', { ausgabeBeginn: '11:30' });
+    renderScreen();
+    await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
+    expect(screen.getByText('Geöffnet 08:00 - 14:15')).toBeTruthy();
+    expect(screen.getByText('Ausgabe 11:30 - 14:15')).toBeTruthy();
+  });
+
+  it('weist ohne Abweichung allein die Öffnungszeit aus', async () => {
+    // Hauptmensa: die Quelle setzt die Ausgabezeit nur bei Abweichung.
+    renderScreen();
+    await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
+    expect(screen.getByText('Geöffnet 11:30 - 14:45')).toBeTruthy();
+    expect(screen.queryByText(/^Ausgabe /)).toBeNull();
+  });
+
+  it('nennt die Ausgabezeit auch in der Öffnungszeit-Zeile am Listenende', async () => {
+    mockPreset = OHNE_GRUPPIERUNG;
+    mockOeffnung.Mensa = wochenplanMit('08:00 - 14:15', { ausgabeBeginn: '11:30' });
+    renderScreen();
+    await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
+    expect(
+      screen.getByText('Hauptmensa: geöffnet 08:00 - 14:15, Ausgabe 11:30 - 14:15'),
+    ).toBeTruthy();
+  });
 });
 
 describe('Wiedereröffnungshinweis an der geschlossenen Mensa', () => {
-  it('zeigt den nächstgelegenen Tag mit Angebot im Zwischenspeicher (Geschlossene Mensa mit späterem Angebot im Zwischenspeicher)', async () => {
-    mockSelection = { ids: ['Mensa', 'Sued'], loaded: true, toggle: jest.fn(), move: jest.fn() };
+  // Der Wiedereröffnungstag kommt aus Öffnungsvorschau und Schließtagen der
+  // Schnittstelle; das Backend ermittelt ihn daraus und liefert ihn mit dem
+  // Tages-Speiseplan (MensaQuelle.NaechsteOeffnung). Der Speiseplan-Bestand, aus
+  // dem er früher stammte, ist mit der Ablösung von INT-015 entfallen.
+  it('zeigt den nächstgelegenen Öffnungstag des Vorausblicks (Geschlossene Mensa mit späterem Öffnungstag)', async () => {
+    zweiMensenSuedOhneGericht();
     // MONTAG = 2026-09-07; 2026-09-09 ist Mittwoch, zwei Tage entfernt.
-    mockPlaene = { Mensa: qr([gericht()]), Sued: qr([], {}, '2026-09-09') };
+    mockPlaene.Sued = qr([], {}, '2026-09-09');
+    mockOeffnung.Sued = immerGeschlossen();
     renderScreen();
     await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
     expect(screen.getByText(/Wieder geöffnet am Mittwoch\.$/)).toBeTruthy();
   });
 
-  it('zeigt keinen Wiedereröffnungshinweis ohne bekannten Tag mit Angebot (Kein bekannter Tag mit Angebot)', async () => {
-    mockSelection = { ids: ['Mensa', 'Sued'], loaded: true, toggle: jest.fn(), move: jest.fn() };
-    mockPlaene = { Mensa: qr([gericht()]), Sued: qr([], {}, null) };
+  it('zeigt keinen Wiedereröffnungshinweis, wo der Vorausblick keinen Öffnungstag hergibt', async () => {
+    zweiMensenSuedOhneGericht();
+    mockPlaene.Sued = qr([], {}, null);
+    mockOeffnung.Sued = immerGeschlossen();
     renderScreen();
     await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
     expect(screen.getByText(/Mensa Süd hat an diesem Tag geschlossen\.$/)).toBeTruthy();
@@ -351,19 +584,35 @@ describe('Wiedereröffnungshinweis an der geschlossenen Mensa', () => {
   });
 
   it('ergänzt das Datum in Kurzform, wenn der Tag mehr als sechs Tage entfernt liegt', async () => {
-    mockSelection = { ids: ['Mensa', 'Sued'], loaded: true, toggle: jest.fn(), move: jest.fn() };
+    zweiMensenSuedOhneGericht();
     // MONTAG = 2026-09-07; 2026-09-20 (Sonntag) liegt 13 Tage entfernt.
-    mockPlaene = { Mensa: qr([gericht()]), Sued: qr([], {}, '2026-09-20') };
+    mockPlaene.Sued = qr([], {}, '2026-09-20');
+    mockOeffnung.Sued = immerGeschlossen();
     renderScreen();
     await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
     expect(screen.getByText(/Wieder geöffnet am Sonntag\. \(20\.09\.\)$/)).toBeTruthy();
   });
+
+  it('nennt ihn auch für eine Mensa, für die grundsätzlich kein Speiseplan geführt wird', async () => {
+    // Drei Standorte führen nie einen Speiseplan; die Öffnungsangaben der
+    // Schnittstelle tragen die Aussage trotzdem.
+    zweiMensenSuedOhneGericht();
+    mockPlaene.Sued = qr([], {}, '2026-09-09');
+    mockOeffnung.Sued = immerGeschlossen({ grund: 'Restaurant-Schließtag: Betriebsferien' });
+    renderScreen();
+    await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
+    expect(
+      screen.getByText(
+        /Mensa Süd hat an diesem Tag geschlossen\. Restaurant-Schließtag: Betriebsferien\. Wieder geöffnet am Mittwoch\.$/,
+      ),
+    ).toBeTruthy();
+  });
 });
 
-describe('Keine Öffnungszeit für Mensa ohne Angebot', () => {
+describe('Keine Öffnungszeit für geschlossene Mensa', () => {
   it('zeigt bei Mensa-Gruppierung an ihrer Abschnittsüberschrift keine Öffnungszeit', async () => {
-    mockSelection = { ids: ['Mensa', 'Sued'], loaded: true, toggle: jest.fn(), move: jest.fn() };
-    mockPlaene = { Mensa: qr([gericht()]), Sued: qr([]) };
+    zweiMensenSuedOhneGericht();
+    mockOeffnung.Sued = immerGeschlossen();
     renderScreen();
     await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
     expect(screen.queryByText(/Geöffnet 12:00/)).toBeNull(); // Süd-Öffnungszeit
@@ -371,18 +620,20 @@ describe('Keine Öffnungszeit für Mensa ohne Angebot', () => {
   });
 
   it('zeigt ohne Mensa-Gruppierung keine Öffnungszeit-Zeile am Listenende', async () => {
-    mockPreset = {
-      id: 'preis',
-      eigen: false,
-      gruppierung: 'keine',
-      gerichteSortierung: { kriterium: 'preis', richtung: 'auf' },
-    };
-    mockSelection = { ids: ['Mensa', 'Sued'], loaded: true, toggle: jest.fn(), move: jest.fn() };
-    mockPlaene = { Mensa: qr([gericht()]), Sued: qr([]) };
+    mockPreset = OHNE_GRUPPIERUNG;
+    zweiMensenSuedOhneGericht();
+    mockOeffnung.Sued = immerGeschlossen();
     renderScreen();
     await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
     expect(screen.queryByText(/Mensa Süd: geöffnet/)).toBeNull();
     expect(screen.getByText(/Hauptmensa: geöffnet/)).toBeTruthy();
+  });
+
+  it('zeigt die Öffnungszeit einer geöffneten Mensa ohne Speiseplan dagegen an', async () => {
+    zweiMensenSuedOhneGericht();
+    renderScreen();
+    await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
+    expect(screen.getByText('Geöffnet 12:00 - 14:00')).toBeTruthy();
   });
 });
 
@@ -410,14 +661,24 @@ describe('Nicht auswählbare Chips ohne sichtbaren Abschnitt', () => {
   });
 
   it('lässt bei Mensa-Gruppierung den Chip einer geschlossenen Mensa auswählbar, er führt zu ihrem Abschnitt mit dem Geschlossen-Hinweis', async () => {
-    mockSelection = { ids: ['Mensa', 'Sued'], loaded: true, toggle: jest.fn(), move: jest.fn() };
-    mockPlaene = { Mensa: qr([gericht()]), Sued: qr([]) };
+    zweiMensenSuedOhneGericht();
+    mockOeffnung.Sued = immerGeschlossen();
     renderScreen();
     await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
     const chip = screen.getByLabelText('Mensa Süd');
     expect(chip.props.accessibilityState.disabled).toBe(false);
     fireEvent.press(chip);
     expect(screen.getByText(/Mensa Süd hat an diesem Tag geschlossen\./)).toBeTruthy();
+  });
+
+  it('lässt den Chip einer geöffneten Mensa ohne Speiseplan auswählbar, er führt zu ihrem Abschnitt mit dem Hinweis auf den fehlenden Speiseplan', async () => {
+    zweiMensenSuedOhneGericht();
+    renderScreen();
+    await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
+    const chip = screen.getByLabelText('Mensa Süd');
+    expect(chip.props.accessibilityState.disabled).toBe(false);
+    fireEvent.press(chip);
+    expect(screen.getByText('Für diesen Tag liegt kein Speiseplan vor.')).toBeTruthy();
   });
 });
 
@@ -461,16 +722,22 @@ describe('Öffnungszeit an der Mensa-Abschnittsüberschrift', () => {
   });
 
   it('zeigt ohne Mensa-Gruppierung die Öffnungszeiten am Ende der Gerichtsliste', async () => {
-    mockPreset = {
-      id: 'preis',
-      eigen: false,
-      gruppierung: 'keine',
-      gerichteSortierung: { kriterium: 'preis', richtung: 'auf' },
-    };
+    mockPreset = OHNE_GRUPPIERUNG;
     renderScreen();
     await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
     expect(screen.getByText(/Hauptmensa: geöffnet/)).toBeTruthy();
     expect(screen.queryByText('Geöffnet 11:30 - 14:45')).toBeNull();
+  });
+
+  it('führt die Öffnungszeit an der Überschrift auch für eine geöffnete Mensa ohne Speiseplan', async () => {
+    zweiMensenSuedOhneGericht();
+    renderScreen();
+    await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
+    // Überschrift der Süd-Mensa mit Öffnungszeit und dem Hinweis darunter.
+    expect(screen.getAllByText('Mensa Süd').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Geöffnet 12:00 - 14:00')).toBeTruthy();
+    expect(screen.getByText('Für diesen Tag liegt kein Speiseplan vor.')).toBeTruthy();
+    expect(screen.queryByText(/Mensa Süd: geöffnet/)).toBeNull();
   });
 });
 
@@ -665,5 +932,75 @@ describe('MENSA-F-080 / Abschnitt 7 Lieblingsgericht markieren und Hervorhebung'
     await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
     fireEvent.press(screen.getByLabelText('Als Lieblingsgericht markieren'));
     expect(mockToggle).toHaveBeenCalledWith({ schluessel: 'bolognese', bezeichnung: 'Bolognese' });
+  });
+});
+
+describe('Altershinweis bei veralteten Daten der Mensa-Schnittstelle', () => {
+  const TAG = 24 * 60 * 60_000;
+
+  const mitQuelleStand = (alterMs: number | null) =>
+    qr([gericht()], {
+      data: {
+        gerichte: [gericht()],
+        standAlter: {
+          abgerufenAm: new Date().toISOString(),
+          quelleStand: alterMs === null ? null : new Date(Date.now() - alterMs).toISOString(),
+        },
+        naechsteOeffnung: null,
+      },
+    });
+
+  it('zeigt den Hinweis bei bestehender Netzverbindung, wenn die Quelle einen überalterten Stand meldet', async () => {
+    // Messung vom 2026-09-22: 6,7 Tage alte Speisepläne, während `/health` der
+    // Quelle weiterhin `ok` meldete. Ohne diesen Hinweis wäre das für die
+    // Nutzerin nicht von einem aktuellen Plan zu unterscheiden.
+    mockPlaene = { Mensa: mitQuelleStand(7 * TAG) };
+    renderScreen();
+    await waitFor(() =>
+      expect(screen.getByText(/Die Mensa-Schnittstelle meldet einen veralteten Stand/)).toBeTruthy(),
+    );
+    // Die Gerichte werden trotzdem angezeigt, nicht durch den Hinweis ersetzt.
+    expect(screen.getByText('Bolognese')).toBeTruthy();
+  });
+
+  it('zeigt keinen Hinweis, solange die Quelle einen Stand innerhalb der Gültigkeitsdauer meldet', async () => {
+    mockPlaene = { Mensa: mitQuelleStand(60_000) };
+    renderScreen();
+    await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
+    expect(screen.queryByText(/veralteten Stand/)).toBeNull();
+  });
+
+  it('zeigt keinen Hinweis, wenn die Quelle gar keinen Stand meldet', async () => {
+    mockPlaene = { Mensa: mitQuelleStand(null) };
+    renderScreen();
+    await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
+    expect(screen.queryByText(/veralteten Stand/)).toBeNull();
+  });
+
+  it('richtet sich nach der ältesten gemeldeten Angabe über die gewählten Mensen', async () => {
+    mockSelection = { ids: ['Mensa', 'Sued'], loaded: true, toggle: jest.fn() };
+    mockPlaene = { Mensa: mitQuelleStand(60_000), Sued: mitQuelleStand(7 * TAG) };
+    renderScreen();
+    await waitFor(() =>
+      expect(screen.getByText(/Die Mensa-Schnittstelle meldet einen veralteten Stand/)).toBeTruthy(),
+    );
+  });
+
+  it('übergeht eine nicht lesbare Standangabe, statt sie für die älteste zu halten', async () => {
+    // Die unlesbare Angabe steht hinten: ein ungeschützter Vergleich hätte sie
+    // als „älteste" gewählt und damit den Hinweis für Mensa unterdrückt.
+    mockSelection = { ids: ['Mensa', 'Sued'], loaded: true, toggle: jest.fn() };
+    const kaputt = qr([gericht()], {
+      data: {
+        gerichte: [gericht()],
+        standAlter: { abgerufenAm: new Date().toISOString(), quelleStand: 'kein Datum' },
+        naechsteOeffnung: null,
+      },
+    });
+    mockPlaene = { Mensa: mitQuelleStand(7 * TAG), Sued: kaputt };
+    renderScreen();
+    await waitFor(() =>
+      expect(screen.getByText(/Die Mensa-Schnittstelle meldet einen veralteten Stand/)).toBeTruthy(),
+    );
   });
 });

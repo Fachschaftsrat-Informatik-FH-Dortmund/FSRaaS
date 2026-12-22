@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet } from 'react-native';
 
 import { useTheme } from '@/theme';
+import { GlassSurface } from '@/ui/GlassSurface';
 import type { Weekday } from '../typen';
 
 // Requirement „Wochentagsleiste über die volle Bildschirmbreite": gemeinsame
@@ -29,7 +30,12 @@ export function WochentagsLeiste({
   const { colors } = useTheme();
 
   return (
-    <View style={styles.leiste}>
+    <GlassSurface
+      interactive
+      bordered
+      fallbackBackground="transparent"
+      style={[styles.leiste, Platform.OS === 'ios' && styles.leisteIos]}
+    >
       {eintraege.map(({ wochentag, accessibilityLabel, inhalt }) => {
         const aktiv = wochentag === aktiverWochentag;
         return (
@@ -41,7 +47,7 @@ export function WochentagsLeiste({
             onPress={() => onWaehle(wochentag)}
             style={[
               styles.eintrag,
-              { borderColor: colors.border },
+              Platform.OS === 'ios' ? styles.eintragIos : { borderColor: colors.border },
               aktiv && styles.eintragAktiv,
               aktiv && { backgroundColor: colors.accent, borderColor: colors.accent },
             ]}
@@ -50,12 +56,13 @@ export function WochentagsLeiste({
           </Pressable>
         );
       })}
-    </View>
+    </GlassSurface>
   );
 }
 
 const styles = StyleSheet.create({
   leiste: { flexDirection: 'row' },
+  leisteIos: { borderRadius: 16, padding: 3, gap: 2 },
   eintrag: {
     flex: 1,
     minHeight: 44,
@@ -64,6 +71,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 4,
   },
+  eintragIos: { borderWidth: 0, borderRadius: 12 },
   // UX-F-070: Der gewählte Tag ist zusätzlich zur Farbfläche an der dickeren
   // unteren Kante erkennbar — die Auswahl hängt nicht allein an der Farbe.
   eintragAktiv: { borderBottomWidth: 4 },

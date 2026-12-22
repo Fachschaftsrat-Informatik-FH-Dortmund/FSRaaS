@@ -1,17 +1,19 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { Modal, StyleSheet } from 'react-native';
 
 import { writeJson } from '@/storage/kv';
+import { AppError } from '@/errors/AppError';
 import { ThemeProvider } from '@/theme';
 import { SCHEDULE_NEUTRAL } from '@/theme/tokens';
 import { anzeigeFarbe } from '../farbe';
 import { __resetAnsichtEinstellungenForTest } from '../ansichtEinstellungen';
 import { __resetPlanungAktionForTest } from '../planungAktion';
+import { __resetPlanungsEinstellungenForTest } from '../planungseinstellungen';
 import { PlanungSpeichernZugang } from '../ui/PlanungSpeichernZugang';
 import { PlanungScreen } from './PlanungScreen';
 
-const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismissTo: jest.fn() };
 let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
@@ -58,8 +60,26 @@ jest.mock('../planStore', () => ({
 let mockStudiengaenge: { sname: string; name: string; grades: string[]; po: string | null }[];
 let mockTermineQuery: any;
 
+/** Zustand der Endpunktliste, wie `quellenZustand.studiengaengeZustand` ihn bei Erfolg liefert. */
+function mockGeladen(data: unknown) {
+  return {
+    data,
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    isStale: false,
+    error: undefined,
+    dataUpdatedAt: Date.now(),
+    refetch: jest.fn(),
+  };
+}
+let mockStudiengaengeZustand: any;
+
 jest.mock('../api', () => ({
-  useStudiengaenge: () => ({ studiengaenge: mockStudiengaenge }),
+  useStudiengaenge: () => ({
+    studiengaenge: mockStudiengaenge,
+    zustand: mockStudiengaengeZustand ?? mockGeladen(mockStudiengaenge),
+  }),
   useTermineFuerEndpunkte: () => mockTermineQuery,
 }));
 
@@ -112,7 +132,6 @@ function offiziellerEintrag(over: Record<string, unknown>) {
     gruppenzugehoerig: true,
     abweichendeGruppe: false,
     akzeptierteKonflikte: [],
-    istPruefung: false,
     gueltigVon: null,
     gueltigBis: null,
     courseId: 'INF999',
@@ -130,6 +149,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   __resetAnsichtEinstellungenForTest();
   __resetPlanungAktionForTest();
+  mockStudiengaengeZustand = undefined;
   mockRegistrierungen.length = 0;
   letztePreventRemove = null;
   mockParams = { module: MODUL_KEY };
@@ -216,7 +236,7 @@ describe('Hervorhebung der eigenen Gruppe im Planungsmodus', () => {
     renderScreen();
     fireEvent.press(screen.getByLabelText('Dienstag'));
 
-    expect(screen.getByText(/Eigene Gruppe/)).toBeTruthy();
+    expect(screen.getByLabelText('C8, eigene Gruppe')).toBeTruthy();
   });
 
   it('zeigt einen gruppenfremden Termin weiterhin und lässt seine Wahl zu', () => {
@@ -308,7 +328,7 @@ describe('Ausdrückliches Sichern der Planung', () => {
     // `planungsmodus-sichern-absturz` (design.md Entscheidung 2) einen Frame
     // später, damit die Kopfzeilen-Mutation vor der Fragment-Transaktion
     // abgeschlossen ist.
-    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/'));
+    await waitFor(() => expect(mockRouter.dismissTo).toHaveBeenCalledWith('/'));
   });
 
   // Change `planungsmodus-sichern-absturz`, design.md Entscheidung 1: auf
@@ -332,7 +352,7 @@ describe('Ausdrückliches Sichern der Planung', () => {
     expect(screen.queryByLabelText('Planung sichern')).toBeNull();
 
     // Auch über den Frame-Versatz der Navigation hinaus bleibt es dabei.
-    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/'));
+    await waitFor(() => expect(mockRouter.dismissTo).toHaveBeenCalledWith('/'));
     expect(mockRegistrierungen.every((aktion) => aktion === null)).toBe(true);
     expect(screen.queryByLabelText('Auswahl verwerfen')).toBeNull();
   });
@@ -531,11 +551,11 @@ describe('Kennzeichnung gewählter Termine im Planungsmodus', () => {
     };
     renderScreen();
 
-    const [zeile1, zeile10] = screen.getAllByLabelText(/14:15–15:50 Technisches Englisch SV/);
+    const [zeile1, zeile10] = screen.getAllByLabelText(/14:15–15:50 Technisches Englisch \d+ SV/);
     fireEvent.press(zeile1!);
 
-    expect(screen.getAllByLabelText(/14:15–15:50 Technisches Englisch SV/)[0]!.props.accessibilityState.checked).toBe(true);
-    expect(screen.getAllByLabelText(/14:15–15:50 Technisches Englisch SV/)[1]!.props.accessibilityState.checked).toBe(false);
+    expect(screen.getAllByLabelText(/14:15–15:50 Technisches Englisch \d+ SV/)[0]!.props.accessibilityState.checked).toBe(true);
+    expect(screen.getAllByLabelText(/14:15–15:50 Technisches Englisch \d+ SV/)[1]!.props.accessibilityState.checked).toBe(false);
     expect(zeile10).toBeTruthy();
   });
 
@@ -619,11 +639,129 @@ describe('Hinweis bei fehlender konfliktfreier Option', () => {
 });
 
 describe('Unterscheidung abgeleiteter Angaben von Quelldaten', () => {
-  it('führt die Schlüsse der App (noch nicht eingeplant, eigene Gruppe) in einer abgesetzten Zeile mit vorangestelltem Symbol', () => {
+  it('führt den Planungsstand als Schluss der App in einer eigenen Zeile getrennt von den Quelldaten', () => {
     renderScreen();
     fireEvent.press(screen.getByLabelText('Dienstag'));
 
-    expect(screen.getByText(/^ⓘ .*Eigene Gruppe/)).toBeTruthy();
+    expect(screen.getAllByText('Noch einzuplanen')).toHaveLength(2);
+    expect(screen.getAllByText('Ü · A.1.01 · Prof. Beispiel')).toHaveLength(2);
+  });
+});
+
+// Change `planungsmodus-anzeige` (Gerätetest 2026-09-09, Issue #68).
+describe('Kennzeichnung des Planungsstands je Veranstaltungsreihe', () => {
+  it('kennzeichnet gewählte, anderweitig eingetragene und offene Termine; jede Zeile behält ihre Kennzeichnung (Issue #123)', () => {
+    renderScreen();
+    expect(screen.getByText('Eingeplant')).toBeTruthy();
+
+    fireEvent.press(screen.getByLabelText('Dienstag'));
+    expect(screen.getAllByText('Noch einzuplanen')).toHaveLength(2);
+
+    fireEvent.press(screen.getByLabelText(/12:00–13:30 Mathematik für Informatik 3 Ü/));
+    expect(screen.getByText('Eingeplant')).toBeTruthy();
+    expect(screen.getByText('Anderweitig eingetragen (1)')).toBeTruthy();
+    expect(screen.queryByText('Noch einzuplanen')).toBeNull();
+
+    fireEvent.press(screen.getByLabelText(/10:00–11:30 Mathematik für Informatik 3 Ü/));
+    expect(screen.getAllByText('Eingeplant (2 Termine)')).toHaveLength(2);
+  });
+});
+
+describe('Anzeige der zugewiesenen Gruppenkennungen im Planungsmodus', () => {
+  it('zeigt die zugewiesenen Kennungen und hebt die eigene hervor', () => {
+    renderScreen();
+    fireEvent.press(screen.getByLabelText('Dienstag'));
+
+    expect(screen.getByText('A-B')).toBeTruthy();
+    expect(screen.getByText('C5-E')).toBeTruthy();
+    const eigene = screen.getByLabelText('C8, eigene Gruppe');
+    expect(StyleSheet.flatten(eigene.props.style).fontWeight).toBe('700');
+    expect(StyleSheet.flatten(screen.getByText('A-B').props.style).fontWeight).toBeUndefined();
+  });
+
+  it('zeigt ohne eigene Gruppe die Kennungen ohne Hervorhebung', () => {
+    mockEinrichtung = { endpunkte: ['INPBPI'], gruppenkennung: 'Z1' };
+    renderScreen();
+    fireEvent.press(screen.getByLabelText('Dienstag'));
+
+    expect(screen.getByText('C5-E')).toBeTruthy();
+    expect(screen.queryByLabelText(/eigene Gruppe/)).toBeNull();
+  });
+});
+
+describe('Unveränderte Modulnamen im Planungsmodus', () => {
+  it('zeigt parallele Termine mit ihrer Endzahl', () => {
+    const englisch3 = termin({ courseId: '41102', name: 'Technisches Englisch 3', courseType: 'SV', timeBeginMin: 855, timeEndMin: 950 });
+    const englisch7 = { ...englisch3, name: 'Technisches Englisch 7', timeBeginMin: 960, timeEndMin: 1050 };
+    mockParams = { module: '41102|2' };
+    mockTermineQuery = {
+      ...mockTermineQuery,
+      perEndpunkt: [{ sname: 'INPBPI', name: 'Bachelor Informatik', termine: [englisch3, englisch7] }],
+    };
+    renderScreen();
+
+    expect(screen.getByText('14:15–15:50 · Technisches Englisch 3')).toBeTruthy();
+    expect(screen.getByText('16:00–17:30 · Technisches Englisch 7')).toBeTruthy();
+  });
+});
+
+describe('Einstellbare farbliche Hervorhebung im Planungsmodus', () => {
+  const hintergrund = (muster: RegExp) =>
+    StyleSheet.flatten(screen.getByTestId(new RegExp(`^zeile-.*${muster.source}`)).props.style).backgroundColor;
+
+  it('ist beim ersten Öffnen allein für die eigene Gruppe aktiv', async () => {
+    renderScreen();
+    await act(async () => {
+      await new Promise((resolve) => setImmediate(resolve));
+    });
+    expect(screen.getByRole('switch', { name: 'Eigene Gruppe' }).props.accessibilityState.checked).toBe(true);
+    expect(screen.getByRole('switch', { name: 'Konflikte' }).props.accessibilityState.checked).toBe(false);
+    expect(screen.getByRole('switch', { name: 'Eingeplante' }).props.accessibilityState.checked).toBe(false);
+  });
+
+  it('nimmt beim Abschalten der eigenen Gruppe nur die Farbe, nicht die Kennzeichnung', async () => {
+    renderScreen();
+    await act(async () => {
+      await new Promise((resolve) => setImmediate(resolve));
+    });
+    fireEvent.press(screen.getByLabelText('Dienstag'));
+    expect(hintergrund(/C5-E/)).toBeDefined();
+
+    fireEvent.press(screen.getByRole('switch', { name: 'Eigene Gruppe' }));
+
+    expect(hintergrund(/C5-E/)).toBeUndefined();
+    expect(screen.getByLabelText('C8, eigene Gruppe')).toBeTruthy();
+  });
+
+  it('hebt bei angeschalteter Konflikt-Hervorhebung kollidierende Termine farblich hervor', async () => {
+    const kollision = termin({ courseId: 'INF777', name: 'Sport', courseType: 'V', studentSet: 'A-B', weekday: 'Mon', timeBeginMin: 500, timeEndMin: 560, grade: '2' });
+    mockParams = { module: `${MODUL_KEY},INF777|2` };
+    mockTermineQuery = {
+      ...mockTermineQuery,
+      perEndpunkt: [{ sname: 'INPBPI', name: 'Bachelor Informatik', termine: [MATHE3_V, MATHE3_UE_FREMD, MATHE3_UE_EIGEN, kollision, { ...kollision, weekday: 'Wed' }] }],
+    };
+    // Zwei Sport-Slots: keiner wird vorbelegt, der am Montag kollidiert.
+    mockEntries = [offiziellerEintrag({})];
+    renderScreen();
+    await act(async () => {
+      await new Promise((resolve) => setImmediate(resolve));
+    });
+    expect(hintergrund(/Sport/)).toBeUndefined();
+
+    fireEvent.press(screen.getByRole('switch', { name: 'Konflikte' }));
+
+    expect(hintergrund(/Sport/)).toBeDefined();
+    expect(screen.getByText(/Zeitkonflikt/)).toBeTruthy();
+  });
+});
+
+describe('Kein Rückweg in den Planungsmodus nach dem Sichern', () => {
+  it('kehrt nach dem Sichern auf die vorhandene Wochenansicht zurück, statt eine neue aufzulegen', async () => {
+    renderScreen();
+    fireEvent.press(screen.getByLabelText('Planung sichern — ungesicherte Änderungen vorhanden'));
+
+    await waitFor(() => expect(mockRouter.dismissTo).toHaveBeenCalledWith('/'));
+    expect(mockRouter.replace).not.toHaveBeenCalled();
   });
 });
 
@@ -671,5 +809,416 @@ describe('Bewusste Übernahme trotz Konflikt', () => {
     expect(neuerEintrag.akzeptierteKonflikte).toContain('kollidierend');
     const aktualisierungFuerBestehenden = aktualisierungen.find((a: any) => a.id === 'kollidierend');
     expect(aktualisierungFuerBestehenden.patch.akzeptierteKonflikte).toContain(neuerEintrag.id);
+  });
+});
+
+describe('Bestätigungsdialoge als Pop-up', () => {
+  function offeneDialoge() {
+    return screen.UNSAFE_queryAllByType(Modal).filter((m) => m.props.visible);
+  }
+
+  it('Rückfrage vor einer zerstörenden Aktion: das Verwerfen der Planung fragt im Pop-up', () => {
+    renderScreen();
+    fireEvent.press(screen.getByLabelText('Dienstag'));
+    fireEvent.press(screen.getByLabelText(/10:00–11:30 Mathematik für Informatik 3 Ü/));
+    fireEvent.press(screen.getByLabelText('Auswahl verwerfen'));
+
+    const dialog = offeneDialoge()[0]!;
+    expect(offeneDialoge()).toHaveLength(1);
+    expect(within(dialog).getByText('Verwerfen')).toBeTruthy();
+  });
+
+  it('Auslösender Bedienweg während der Rückfrage: das Verlassen fragt im Pop-up, Zurück-Taste kehrt zur Bearbeitung zurück', () => {
+    renderScreen();
+    fireEvent.press(screen.getByLabelText('Dienstag'));
+    fireEvent.press(screen.getByLabelText(/10:00–11:30 Mathematik für Informatik 3 Ü/));
+    act(() => letztePreventRemove!.callback({ data: { action: { type: 'POP' } } }));
+
+    const dialog = offeneDialoge()[0]!;
+    expect(within(dialog).getByText('Es gibt ungesicherte Änderungen. Was möchtest du tun?')).toBeTruthy();
+
+    act(() => dialog.props.onRequestClose());
+    expect(offeneDialoge()).toHaveLength(0);
+    expect(mockDispatch).not.toHaveBeenCalled();
+  });
+});
+
+// Change `planungsmodus-voreinstellungen-anpinnen`: Vorschlag, Anpinnen und
+// Rücknahme im Planungsmodus. Ausgangslage: Vorlesung Montag (einziger Slot,
+// vorbelegt), Übung Dienstag 10:00 (A-B, fremd) und 12:00 (C5-E, eigene Gruppe C8).
+function eigenerTerminAmDienstag(von: number, bis: number) {
+  return {
+    id: 'job',
+    kind: 'eigen',
+    title: 'Nebenjob',
+    wiederkehrend: true,
+    deaktiviertBis: null,
+    color: '#000000',
+    weekday: 'Tue',
+    timeBeginMin: von,
+    timeEndMin: bis,
+    gruppenzugehoerig: true,
+    abweichendeGruppe: false,
+    akzeptierteKonflikte: [],
+    gueltigVon: null,
+    gueltigBis: null,
+  };
+}
+
+const uebungZehn = () => screen.getByLabelText(/^10:00–11:30 Mathematik für Informatik 3 Ü/);
+const uebungZwoelf = () => screen.getByLabelText(/^12:00–13:30 Mathematik für Informatik 3 Ü/);
+const gewaehlt = (el: { props: { accessibilityState?: { checked?: boolean } } }) => el.props.accessibilityState?.checked;
+const bestehendeUebung = (over: Record<string, unknown> = {}) =>
+  offiziellerEintrag({
+    id: 'bestehend-ue',
+    courseType: 'Ü',
+    studentSet: 'A-B',
+    weekday: 'Tue',
+    timeBeginMin: 600,
+    timeEndMin: 690,
+    ...over,
+  });
+
+describe('Automatischer Planungsvorschlag', () => {
+  beforeEach(() => __resetPlanungsEinstellungenForTest());
+
+  it('Vorschlag erzeugen und ändern: der Vorschlag steht im Zwischenstand, ist gekennzeichnet und wirkt erst beim Sichern', () => {
+    renderScreen();
+    fireEvent.press(screen.getByLabelText('Vorschlag'));
+    fireEvent.press(screen.getByLabelText('Dienstag'));
+
+    expect(gewaehlt(uebungZwoelf())).toBe(true);
+    expect(gewaehlt(uebungZehn())).toBe(false);
+    expect(screen.getByText('· Vom Vorschlag')).toBeTruthy();
+    expect(mockMehrereUebernehmen).not.toHaveBeenCalled();
+
+    // Einzeln ändern, bevor der Plan sich ändert.
+    fireEvent.press(uebungZwoelf());
+    fireEvent.press(uebungZehn());
+    expect(gewaehlt(uebungZehn())).toBe(true);
+    expect(mockMehrereUebernehmen).not.toHaveBeenCalled();
+  });
+
+  it('Nicht angepinnter Termin wird umgelegt, wenn er mit einem eigenen Termin kollidiert', () => {
+    mockEntries = [eigenerTerminAmDienstag(570, 630)];
+    renderScreen();
+    fireEvent.press(screen.getByLabelText('Dienstag'));
+    fireEvent.press(uebungZehn());
+    fireEvent.press(screen.getByLabelText('Vorschlag'));
+
+    expect(gewaehlt(uebungZehn())).toBe(false);
+    expect(gewaehlt(uebungZwoelf())).toBe(true);
+  });
+
+  it('Keine konfliktfreie Konstellation: zeigt die beste gefundene und nennt die Beteiligten im Pop-up', () => {
+    mockEntries = [eigenerTerminAmDienstag(570, 900)];
+    renderScreen();
+    fireEvent.press(screen.getByLabelText('Vorschlag'));
+
+    expect(screen.getByText(/Nicht alles passt ohne Konflikt/)).toBeTruthy();
+    expect(screen.getByText(/Mathematik für Informatik 3 Ü ↔ Nebenjob/)).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Verstanden'));
+    expect(screen.queryByText(/Nicht alles passt ohne Konflikt/)).toBeNull();
+  });
+
+  it('Keine konfliktfreie Konstellation: weist auf die Pflicht-Markierung hin und führt zu ihr', () => {
+    mockEntries = [eigenerTerminAmDienstag(570, 900)];
+    renderScreen();
+    fireEvent.press(screen.getByLabelText('Vorschlag'));
+
+    expect(screen.getByText(/in den Planungseinstellungen als Pflicht/)).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Zu den Planungseinstellungen'));
+    expect(screen.queryByText(/Nicht alles passt ohne Konflikt/)).toBeNull();
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/planung-einstellungen',
+      params: { kandidaten: JSON.stringify([[MODUL_KEY, 'Mathematik für Informatik 3']]) },
+    });
+  });
+
+  it('meldet, wenn der Vorschlag nichts umlegt', () => {
+    renderScreen();
+    fireEvent.press(screen.getByLabelText('Dienstag'));
+    fireEvent.press(uebungZwoelf());
+    fireEvent.press(screen.getByLabelText('Vorschlag'));
+    expect(screen.getByText(/bereits die beste/)).toBeTruthy();
+  });
+
+  it('führt über die Werkzeugzeile zu den Planungseinstellungen und nennt die gewählte Voreinstellung', () => {
+    renderScreen();
+    fireEvent.press(screen.getByLabelText('Planungseinstellungen öffnen, Voreinstellung: Fahrten zur Uni'));
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/planung-einstellungen',
+      params: { kandidaten: JSON.stringify([[MODUL_KEY, 'Mathematik für Informatik 3']]) },
+    });
+  });
+});
+
+// Change `planungsmodus-rangfolge-frei`: eigene Rangfolge und Zeitfenster im Planungsmodus.
+describe('Kriterienrangfolge für die Planung', () => {
+  beforeEach(() => __resetPlanungsEinstellungenForTest());
+
+  it('Rangfolge selbst ändern: eine eigene Rangfolge erscheint in der Werkzeugzeile als solche', async () => {
+    await writeJson('schedulePlanungSettings', { rangfolge: ['anwesenheitszeit', 'uniTage'] });
+    renderScreen();
+    await waitFor(() =>
+      expect(screen.getByLabelText('Planungseinstellungen öffnen, Voreinstellung: Eigene Rangfolge')).toBeTruthy(),
+    );
+  });
+});
+
+describe('Kennzeichnung außerhalb des Zeitfensters', () => {
+  beforeEach(() => __resetPlanungsEinstellungenForTest());
+
+  it('Termin außerhalb des Zeitfensters: wird gekennzeichnet, bleibt aber wählbar', async () => {
+    await writeJson('schedulePlanungSettings', { zeitfenster: { vonMin: 660, bisMin: 1080 } });
+    renderScreen();
+    fireEvent.press(screen.getByLabelText('Dienstag'));
+    // 10:00 beginnt vor 11:00 — gekennzeichnet; 12:00 liegt innerhalb.
+    await waitFor(() => expect(screen.getAllByText('· ◷ außerhalb des Zeitfensters')).toHaveLength(1));
+    expect(
+      within(screen.getByTestId(/^zeile-INF999[|]Ü[|]Tue[|]600[|]690/)).getByText('· ◷ außerhalb des Zeitfensters'),
+    ).toBeTruthy();
+    fireEvent.press(uebungZehn());
+    expect(gewaehlt(uebungZehn())).toBe(true);
+  });
+
+  it('ohne Zeitfenster kennzeichnet das System nichts', () => {
+    renderScreen();
+    fireEvent.press(screen.getByLabelText('Dienstag'));
+    expect(screen.queryByText('· ◷ außerhalb des Zeitfensters')).toBeNull();
+  });
+});
+
+describe('Anpinnen eines Termins', () => {
+  beforeEach(() => __resetPlanungsEinstellungenForTest());
+
+  it('Angepinnter Termin bei erneuter Optimierung: bleibt an seinem Zeitslot und wird mit Pin gesichert', () => {
+    mockEntries = [eigenerTerminAmDienstag(570, 630)];
+    renderScreen();
+    fireEvent.press(screen.getByLabelText('Dienstag'));
+    fireEvent.press(uebungZehn());
+    fireEvent.press(screen.getByLabelText('Termin anpinnen'));
+    expect(screen.getByLabelText('Termin anpinnen').props.accessibilityState).toMatchObject({ checked: true });
+
+    fireEvent.press(screen.getByLabelText('Vorschlag'));
+    expect(gewaehlt(uebungZehn())).toBe(true);
+
+    fireEvent.press(screen.getByLabelText('Planung sichern — ungesicherte Änderungen vorhanden'));
+    const [hinzuzufuegen] = mockMehrereUebernehmen.mock.calls[0]!;
+    expect(hinzuzufuegen.find((e: { courseType: string }) => e.courseType === 'Ü')).toMatchObject({
+      timeBeginMin: 600,
+      angepinnt: true,
+    });
+  });
+
+  it('pinnt einen bereits gespeicherten Termin an und schreibt den Pin erst beim Sichern', () => {
+    mockEntries = [offiziellerEintrag({}), bestehendeUebung()];
+    renderScreen();
+    fireEvent.press(screen.getByLabelText('Dienstag'));
+    fireEvent.press(screen.getByLabelText('Termin anpinnen'));
+    expect(mockMehrereUebernehmen).not.toHaveBeenCalled();
+
+    fireEvent.press(screen.getByLabelText('Planung sichern — ungesicherte Änderungen vorhanden'));
+    const [, entfernen, aktualisierungen] = mockMehrereUebernehmen.mock.calls[0]!;
+    expect(entfernen).toEqual([]);
+    expect(aktualisierungen).toEqual([{ id: 'bestehend-ue', patch: { angepinnt: true } }]);
+  });
+
+  it('Anpinnen zurücknehmen: zweimal umschalten hinterlässt keine ungesicherte Änderung', () => {
+    mockEntries = [offiziellerEintrag({}), bestehendeUebung()];
+    renderScreen();
+    fireEvent.press(screen.getByLabelText('Dienstag'));
+    fireEvent.press(screen.getByLabelText('Termin anpinnen'));
+    fireEvent.press(screen.getByLabelText('Termin anpinnen'));
+    expect(screen.getByLabelText('Planung sichern')).toBeTruthy();
+  });
+});
+
+describe('Rücknahme einer übernommenen Optimierung', () => {
+  beforeEach(() => __resetPlanungsEinstellungenForTest());
+
+  it('Optimierung zurücknehmen: stellt den Termin der eigenen Gruppe wieder her und lässt eigene Termine unverändert', () => {
+    mockEntries = [offiziellerEintrag({}), bestehendeUebung(), eigenerTerminAmDienstag(900, 960)];
+    renderScreen();
+    fireEvent.press(screen.getByLabelText('Nach Gruppe'));
+    fireEvent.press(screen.getByLabelText('Dienstag'));
+    expect(gewaehlt(uebungZwoelf())).toBe(true);
+    expect(gewaehlt(uebungZehn())).toBe(false);
+
+    fireEvent.press(screen.getByLabelText('Planung sichern — ungesicherte Änderungen vorhanden'));
+    const [hinzuzufuegen, entfernen] = mockMehrereUebernehmen.mock.calls[0]!;
+    expect(entfernen).toEqual(['bestehend-ue']);
+    expect(hinzuzufuegen).toEqual([expect.objectContaining({ courseType: 'Ü', timeBeginMin: 720 })]);
+  });
+
+  it('lässt einen angepinnten Termin bei der Rücknahme stehen', () => {
+    mockEntries = [offiziellerEintrag({}), bestehendeUebung({ angepinnt: true })];
+    renderScreen();
+    fireEvent.press(screen.getByLabelText('Nach Gruppe'));
+    expect(screen.getByText(/entspricht bereits der Einteilung/)).toBeTruthy();
+  });
+});
+
+// Change `planungsmodus-zeitachse`: Zeitachse im Planungsmodus (#67).
+describe('Zeitachse im Planungsmodus', () => {
+  beforeEach(() => __resetPlanungsEinstellungenForTest());
+
+  // Parallel zur fremden Übung (Dienstag 10:00) eine dritte Gruppe F-H.
+  const UEBUNG_PARALLEL = termin({
+    courseType: 'Ü',
+    studentSet: 'F-H',
+    weekday: 'Tue',
+    timeBeginMin: 600,
+    timeEndMin: 690,
+    roomId: 'B.2.02',
+  });
+  function mitTerminen(termine: ReturnType<typeof termin>[]) {
+    mockTermineQuery = {
+      ...mockTermineQuery,
+      termine,
+      perEndpunkt: [{ sname: 'INPBPI', name: 'Bachelor Informatik', termine }],
+    };
+  }
+  const platz = (studentSet: string, beginn: number) =>
+    StyleSheet.flatten(
+      screen.getByTestId(new RegExp(`^platz-INF999[|]Ü[|]Tue[|]${beginn}[|].*[|]${studentSet}[|]`)).props.style,
+    );
+  async function aufZeitachse() {
+    renderScreen();
+    fireEvent.press(screen.getByLabelText('Dienstag'));
+    fireEvent.press(screen.getByLabelText('Zeitachse'));
+    await waitFor(() => expect(screen.getByTestId('planung-zeitachse')).toBeTruthy());
+  }
+
+  it('Auf die Zeitachse umschalten: zeigt die Termine des Tages auf einer proportionalen Achse', async () => {
+    await aufZeitachse();
+    expect(screen.getByLabelText('Zeitachse').props.accessibilityState).toMatchObject({ checked: true });
+    // 10:00–11:30 und 12:00–13:30: 1,5 dp je Minute, die 30 Minuten Pause dazwischen bleiben ungestaucht.
+    expect(platz('A-B', 600)).toMatchObject({ top: 0, height: 135 });
+    expect(platz('C5-E', 720)).toMatchObject({ top: 180, height: 135 });
+    expect(screen.getByText('30 Minuten frei')).toBeTruthy();
+  });
+
+  it('Parallele Termine: stehen nebeneinander und nennen ihre Überschneidung', async () => {
+    mitTerminen([MATHE3_V, MATHE3_UE_FREMD, UEBUNG_PARALLEL, MATHE3_UE_EIGEN]);
+    await aufZeitachse();
+    expect(platz('A-B', 600).left).not.toBe(platz('F-H', 600).left);
+    expect(platz('A-B', 600).top).toBe(platz('F-H', 600).top);
+    expect(screen.getAllByLabelText(/^10:00–11:30 Mathematik für Informatik 3 Ü, überschneidet sich mit 1 Termin/)).toHaveLength(2);
+  });
+
+  it('Aufeinanderfolgende Termine: stehen untereinander, nicht daneben', async () => {
+    await aufZeitachse();
+    expect(platz('C5-E', 720).left).toBe(platz('A-B', 600).left);
+    expect(platz('C5-E', 720).top).toBeGreaterThan(platz('A-B', 600).top);
+    expect(screen.getByLabelText(/^12:00–13:30 Mathematik für Informatik 3 Ü/).props.accessibilityLabel).not.toMatch(
+      /überschneidet/,
+    );
+  });
+
+  it('Wahl in der Zeitachse: Antippen wählt den Termin, die Wahl gilt auch in der Liste', async () => {
+    await aufZeitachse();
+    fireEvent.press(screen.getByLabelText(/^12:00–13:30 Mathematik für Informatik 3 Ü/));
+    expect(gewaehlt(screen.getByLabelText(/^12:00–13:30 Mathematik für Informatik 3 Ü/))).toBe(true);
+
+    fireEvent.press(screen.getByLabelText('Zeitachse'));
+    expect(screen.queryByTestId('planung-zeitachse')).toBeNull();
+    expect(gewaehlt(uebungZwoelf())).toBe(true);
+  });
+
+  it('Viele parallele Termine: die Achse wird breiter statt die Kacheln zu verbergen', async () => {
+    const gruppen = ['G1', 'G2', 'G3', 'G4', 'G5', 'G6'].map((g) =>
+      termin({ courseType: 'Ü', studentSet: g, weekday: 'Tue', timeBeginMin: 600, timeEndMin: 690, roomId: g }),
+    );
+    mitTerminen([MATHE3_V, ...gruppen]);
+    await aufZeitachse();
+    expect(screen.getAllByLabelText(/überschneidet sich mit 5 Terminen/)).toHaveLength(6);
+    // Ohne gemessene Breite: sechs Spalten zu je 120 dp.
+    expect(platz('G6', 600)).toMatchObject({ left: 600, width: 120 });
+  });
+
+  it('der Sprung aus der Leiste der ausstehenden Veranstaltungen hebt die Kachel in der Zeitachse kurzzeitig hervor', async () => {
+    await writeJson('schedulePlanungSettings', { zeitachse: true });
+    renderScreen();
+    await waitFor(() => expect(screen.getByTestId('planung-zeitachse')).toBeTruthy());
+    fireEvent.press(screen.getByLabelText('Mathematik für Informatik 3 Ü'));
+
+    expect(screen.getByLabelText('Dienstag').props.accessibilityState.selected).toBe(true);
+    const kachel = () =>
+      StyleSheet.flatten(screen.getByTestId(/^kachel-INF999[|]Ü[|]Tue[|]720[|].*[|]C5-E[|]/).props.style);
+    expect(kachel().borderWidth).toBe(3);
+  });
+
+  it('Darstellung bleibt erhalten: beim erneuten Öffnen erscheint wieder die Zeitachse', async () => {
+    await writeJson('schedulePlanungSettings', { zeitachse: true });
+    renderScreen();
+    await waitFor(() => expect(screen.getByTestId('planung-zeitachse')).toBeTruthy());
+  });
+});
+
+/** Zustand der Endpunktliste bei ausgefallener Quelle ohne gespeicherten Stand. */
+function ausgefallen() {
+  return {
+    ...mockGeladen(undefined),
+    isError: true,
+    error: new AppError({ kind: 'server', message: 'error.fbws', retryable: true }),
+  };
+}
+
+describe('Fehlerzustand bei nicht abrufbarem Bestand des Lehrangebots', () => {
+  it('Planungsmodus ohne Termine: zeigt den Fehlerzustand mit Wiederholen statt einer fortdauernden Ladeanzeige', async () => {
+    mockTermineQuery = {
+      ...mockTermineQuery,
+      termine: [],
+      perEndpunkt: [],
+      alleGeladen: false,
+      isError: true,
+      error: new AppError({ kind: 'notFound', message: 'error.fbws', status: 404, retryable: false }),
+    };
+    renderScreen();
+    expect(await screen.findByText('Der Stundenplan-Dienst der Hochschule ist gerade nicht erreichbar.')).toBeTruthy();
+    expect(screen.queryByText('Wird geladen …')).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    expect(mockTermineQuery.refetch).toHaveBeenCalled();
+  });
+
+  it('Planungsmodus ohne Endpunktliste: behauptet nicht, es seien keine Module gewählt', async () => {
+    mockStudiengaenge = [];
+    mockStudiengaengeZustand = ausgefallen();
+    mockTermineQuery = { ...mockTermineQuery, termine: [], perEndpunkt: [] };
+    renderScreen();
+    expect(await screen.findByText('Der Stundenplan-Dienst der Hochschule ist gerade nicht erreichbar.')).toBeTruthy();
+    expect(screen.queryByText('Keine Module gewählt')).toBeNull();
+  });
+});
+
+// Issue #122: Sichtbarer Hinweis mit Grund bei automatischer Vorbelegung eindeutiger Termine.
+describe('Hinweis auf automatisch vorbelegte Termine', () => {
+  it('zeigt einen schließbaren Hinweis mit Anzahl und Grund, wenn Termine automatisch vorbelegt wurden', () => {
+    renderScreen();
+    const hinweis = screen.getByTestId('planung-vorbelegt-hinweis');
+    expect(hinweis).toBeTruthy();
+    expect(
+      within(hinweis).getByText(
+        '1 Termin wurde automatisch ausgewählt, weil es für diese Veranstaltungsart nur einen Termin gibt.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('zeigt keinen Hinweis, wenn keine Termine automatisch vorbelegt wurden', () => {
+    mockEntries = [offiziellerEintrag({})];
+    renderScreen();
+    expect(screen.queryByTestId('planung-vorbelegt-hinweis')).toBeNull();
+  });
+
+  it('Schließen des Hinweises blendet ihn aus, ohne den vorbelegten Termin abzuwählen', () => {
+    renderScreen();
+    const montagVorlesung = () => screen.getByLabelText(/08:00–09:30 Mathematik für Informatik 3 V/);
+    expect(gewaehlt(montagVorlesung())).toBe(true);
+    fireEvent.press(
+      within(screen.getByTestId('planung-vorbelegt-hinweis')).getByRole('button', { name: 'Hinweis schließen' }),
+    );
+    expect(screen.queryByTestId('planung-vorbelegt-hinweis')).toBeNull();
+    expect(gewaehlt(montagVorlesung())).toBe(true);
   });
 });

@@ -1,19 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { AnkerListe } from '@/ui/AnkerListe';
 import { useTheme } from '@/theme';
+import { ConfirmDialog } from '@/ui/ConfirmDialog';
 import { AppButton, MessageView } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
-import { AsyncStates, type QueryLike } from '@/ui/state/AsyncStates';
+import { AsyncStates } from '@/ui/state/AsyncStates';
 import { useStudiengaenge, useTermineFuerEndpunkte } from '../api';
+import { auswahlbestandZustand } from '../quellenZustand';
 import { useEinrichtung } from '../einrichtung';
 import { baueModulliste, type Modul, type ModulAbschnitt } from '../kursbaum';
 import { filtereModulAbschnitte } from '../kurssuche';
 import { registriereModulauswahlAktion } from '../modulauswahlAktion';
-import { registriereWeiterAktion } from '../weiterAktion';
+import { navigiereNachAbmeldung, useWeiterAktionAnmelden } from '../weiterAktion';
 import { planEintraegeFuerModul } from '../planungsstand';
 import { useScheduleEntries } from '../planStore';
 import type { OfficialTermin, PlanEntry } from '../typen';
@@ -43,7 +45,7 @@ export function CourseSelectionScreen() {
 
   const { einrichtung, loaded: einrichtungGeladen } = useEinrichtung();
   const { entries, loaded: planGeladen, entfernen } = useScheduleEntries();
-  const { studiengaenge } = useStudiengaenge();
+  const { studiengaenge, zustand: studiengaengeQuery } = useStudiengaenge();
 
   const gewaehlteEndpunkte = useMemo(
     () =>
@@ -56,16 +58,9 @@ export function CourseSelectionScreen() {
 
   const abschnitte = useMemo(() => baueModulliste(termineQuery.perEndpunkt), [termineQuery.perEndpunkt]);
 
-  const aggregat: QueryLike<OfficialTermin[]> = {
-    data: termineQuery.alleGeladen ? termineQuery.termine : undefined,
-    isPending: termineQuery.isPending,
-    isError: termineQuery.isError,
-    isFetching: termineQuery.isFetching,
-    isStale: false,
-    error: undefined,
-    dataUpdatedAt: Date.now(),
-    refetch: termineQuery.refetch,
-  };
+  // Requirement „Fehlerzustand bei nicht abrufbarem Bestand des Lehrangebots":
+  // Ohne Endpunktliste ist die Terminabfrage leer und gälte sonst als geladen.
+  const aggregat = auswahlbestandZustand(studiengaengeQuery, termineQuery, einrichtung.endpunkte.length);
 
   const [suchtext, setSuchtext] = useState('');
   const [auswahl, setAuswahl] = useState<string[]>([]);
@@ -97,16 +92,19 @@ export function CourseSelectionScreen() {
   // den Schritt zur Gruppenkennung, nicht mehr unmittelbar in den
   // Planungsmodus. Die angekreuzten Module reisen unverändert als
   // Routenparameter mit (design.md, Entscheidung 3).
-  useEffect(() => {
-    registriereWeiterAktion({
-      freigegeben: auswahl.length > 0,
-      weiter: () => {
-        if (auswahl.length === 0) return;
-        router.push({ pathname: '/gruppenkennung', params: { module: auswahl.join(',') } });
-      },
-    });
-    return () => registriereWeiterAktion(null);
+  //
+  // An- und Abmeldung liegen in `useWeiterAktionAnmelden`, der Navigationsweg
+  // hinter `navigiereNachAbmeldung` — beides für alle drei Bildschirme dieses
+  // Bedienwegs gleich (Change `weiter-bedienweg-absturzschutz`, design.md
+  // Entscheidungen 2 und 3).
+  const weiter = useCallback(() => {
+    if (auswahl.length === 0) return;
+    navigiereNachAbmeldung(() =>
+      router.push({ pathname: '/gruppenkennung', params: { module: auswahl.join(',') } }),
+    );
   }, [auswahl, router]);
+
+  useWeiterAktionAnmelden(auswahl.length > 0, weiter);
 
   function verwerfenBestaetigt() {
     setVerwerfenBestaetigen(false);
@@ -178,6 +176,8 @@ export function CourseSelectionScreen() {
     setBestaetigungFuer(modul.key); // Requirement „Abwahl eines Moduls mit vorhandenen Planeinträgen", vorbelegt auf „nein"
   }
 
+  const abwahlModul = bestaetigungFuer === null ? undefined : alleModule.find((m) => m.key === bestaetigungFuer);
+
   function abwahlBestaetigen(modul: Modul, terminEntfernen: boolean) {
     setAuswahl((bisher) => bisher.filter((k) => k !== modul.key));
     if (terminEntfernen) {
@@ -222,9 +222,7 @@ export function CourseSelectionScreen() {
                       key={modul.key}
                       modul={modul}
                       gewaehlt={auswahl.includes(modul.key)}
-                      bestaetigungOffen={bestaetigungFuer === modul.key}
                       onUmschalten={() => modulUmschalten(modul)}
-                      onBestaetigen={(entfernenAuch) => abwahlBestaetigen(modul, entfernenAuch)}
                     />
                   ))}
                 </View>
@@ -235,33 +233,54 @@ export function CourseSelectionScreen() {
         )}
       </AsyncStates>
 
-      {verwerfenBestaetigen ? (
-        <View style={[styles.bestaetigung, styles.bestaetigungSchwebend, { borderColor: colors.border, backgroundColor: colors.background }]}>
-          <Text style={{ color: colors.text }}>{t('schedule.modulauswahlVerwerfenFrage')}</Text>
-          <View style={styles.bestaetigungAktionen}>
-            <AppButton
-              variant="destructive"
-              label={t('schedule.modulauswahlVerwerfenBestaetigen')}
-              onPress={verwerfenBestaetigt}
-            />
-            <AppButton variant="secondary" label={t('common.cancel')} onPress={() => setVerwerfenBestaetigen(false)} />
-          </View>
-        </View>
-      ) : null}
+      {/*
+        Requirement „Bestätigungsdialoge als Pop-up": alle drei Rückfragen
+        dieser Ansicht erscheinen über ihr — auch über dem Kopfzeilen-Bedienweg
+        „Verwerfen". Schließen ohne Antwort: Abwahl unterbleibt (Modul bleibt
+        angekreuzt), Verwerfen unterbleibt, und die zweite Stufe nach bereits
+        bestätigtem Verwerfen gilt als „behalten" (design.md, Entscheidung 3).
+      */}
+      <ConfirmDialog
+        visible={abwahlModul !== undefined}
+        message={t('schedule.modulAbwahlFrage')}
+        actions={[
+          {
+            label: t('schedule.modulAbwahlBehalten'),
+            variant: 'primary',
+            onPress: () => abwahlModul && abwahlBestaetigen(abwahlModul, false),
+          },
+          {
+            label: t('schedule.modulAbwahlEntfernen'),
+            variant: 'destructive',
+            onPress: () => abwahlModul && abwahlBestaetigen(abwahlModul, true),
+          },
+        ]}
+        onDismiss={() => setBestaetigungFuer(null)}
+      />
 
-      {verwerfenEntscheidungOffen ? (
-        <View style={[styles.bestaetigung, styles.bestaetigungSchwebend, { borderColor: colors.border, backgroundColor: colors.background }]}>
-          <Text style={{ color: colors.text }}>{t('schedule.modulAbwahlFrage')}</Text>
-          <View style={styles.bestaetigungAktionen}>
-            <AppButton label={t('schedule.modulAbwahlBehalten')} onPress={() => verwerfenEntscheidungGetroffen(false)} />
-            <AppButton
-              variant="destructive"
-              label={t('schedule.modulAbwahlEntfernen')}
-              onPress={() => verwerfenEntscheidungGetroffen(true)}
-            />
-          </View>
-        </View>
-      ) : null}
+      <ConfirmDialog
+        visible={verwerfenBestaetigen}
+        message={t('schedule.modulauswahlVerwerfenFrage')}
+        actions={[
+          { label: t('schedule.modulauswahlVerwerfenBestaetigen'), variant: 'destructive', onPress: verwerfenBestaetigt },
+          { label: t('common.cancel'), onPress: () => setVerwerfenBestaetigen(false) },
+        ]}
+        onDismiss={() => setVerwerfenBestaetigen(false)}
+      />
+
+      <ConfirmDialog
+        visible={verwerfenEntscheidungOffen}
+        message={t('schedule.modulAbwahlFrage')}
+        actions={[
+          { label: t('schedule.modulAbwahlBehalten'), variant: 'primary', onPress: () => verwerfenEntscheidungGetroffen(false) },
+          {
+            label: t('schedule.modulAbwahlEntfernen'),
+            variant: 'destructive',
+            onPress: () => verwerfenEntscheidungGetroffen(true),
+          },
+        ]}
+        onDismiss={() => verwerfenEntscheidungGetroffen(false)}
+      />
     </Screen>
   );
 }
@@ -269,15 +288,11 @@ export function CourseSelectionScreen() {
 function ModulZeile({
   modul,
   gewaehlt,
-  bestaetigungOffen,
   onUmschalten,
-  onBestaetigen,
 }: {
   modul: Modul;
   gewaehlt: boolean;
-  bestaetigungOffen: boolean;
   onUmschalten: () => void;
-  onBestaetigen: (terminEntfernen: boolean) => void;
 }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -302,19 +317,6 @@ function ModulZeile({
         </View>
       </Pressable>
 
-      {bestaetigungOffen ? (
-        <View style={[styles.bestaetigung, { borderColor: colors.border }]}>
-          <Text style={{ color: colors.text }}>{t('schedule.modulAbwahlFrage')}</Text>
-          <View style={styles.bestaetigungAktionen}>
-            <AppButton label={t('schedule.modulAbwahlBehalten')} onPress={() => onBestaetigen(false)} />
-            <AppButton
-              variant="destructive"
-              label={t('schedule.modulAbwahlEntfernen')}
-              onPress={() => onBestaetigen(true)}
-            />
-          </View>
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -333,7 +335,4 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   zeileText: { flex: 1 },
-  bestaetigung: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 10, marginVertical: 6 },
-  bestaetigungSchwebend: { position: 'absolute', left: 12, right: 12, bottom: 12 },
-  bestaetigungAktionen: { flexDirection: 'row', gap: 10 },
 });

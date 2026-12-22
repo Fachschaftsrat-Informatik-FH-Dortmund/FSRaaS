@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -6,11 +6,13 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/theme';
 import { AppButton, MessageView } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
+import { AsyncStates } from '@/ui/state/AsyncStates';
 import { useGruppenkennungErmitteln, useStudiengaenge, useTermineFuerEndpunkte } from '../api';
+import { auswahlbestandZustand } from '../quellenZustand';
 import { GRUPPENKENNUNG_MUSTER, useEinrichtung, useMatrikelnummer } from '../einrichtung';
 import { zaehleGruppenTreffer } from '../groupMatch';
 import { baueModulliste } from '../kursbaum';
-import { registriereWeiterAktion } from '../weiterAktion';
+import { navigiereNachAbmeldung, useWeiterAktionAnmelden } from '../weiterAktion';
 
 // Schritt zur Gruppenkennung (Requirement „Eigener Schritt für die
 // Gruppenkennung nach der Modulauswahl"): der eigene Bildschirm zwischen
@@ -45,7 +47,7 @@ export function GruppenkennungScreen() {
   } = useEinrichtung();
   const { matrikelnummer, loaded: matrikelnummerGeladen, setMatrikelnummer } = useMatrikelnummer();
   const ermitteln = useGruppenkennungErmitteln();
-  const { studiengaenge } = useStudiengaenge();
+  const { studiengaenge, zustand: studiengaengeQuery } = useStudiengaenge();
 
   // Requirement „Gruppenkennung ohne Matrikelnummer": einzelnes Textfeld statt
   // Buchstabengitter. Der Entwurf wird lokal gehalten und erst gespeichert,
@@ -76,6 +78,7 @@ export function GruppenkennungScreen() {
     [studiengaenge, einrichtung.endpunkte],
   );
   const termineQuery = useTermineFuerEndpunkte(gewaehlteEndpunkte);
+  const bestand = auswahlbestandZustand(studiengaengeQuery, termineQuery, einrichtung.endpunkte.length);
 
   // Requirement „Rückmeldung während der Eingabe der Gruppenkennung": Die
   // Bezugsmenge sind allein die Termine der gewählten Module (design.md,
@@ -110,19 +113,23 @@ export function GruppenkennungScreen() {
   // benennt die fehlende Angabe (Requirement „Gruppenkennung verpflichtend vor
   // dem Planungsmodus", Szenario „Weitergehen ohne Kennung") — eine wortlos
   // abgeblendete Schaltfläche verwehrte zwar, benennte aber nichts.
-  useEffect(() => {
-    registriereWeiterAktion({
-      freigegeben: gespeicherteKennung !== null,
-      weiter: () => {
-        if (gespeicherteKennung === null) {
-          setFehlendeAngabe(true);
-          return;
-        }
-        router.push({ pathname: '/planung', params: { module: modulSchluessel.join(',') } });
-      },
-    });
-    return () => registriereWeiterAktion(null);
+  //
+  // An- und Abmeldung liegen in `useWeiterAktionAnmelden`, der Navigationsweg
+  // hinter `navigiereNachAbmeldung` — beides für alle drei Bildschirme dieses
+  // Bedienwegs gleich (Change `weiter-bedienweg-absturzschutz`, design.md
+  // Entscheidungen 2 und 3). Das Benennen der fehlenden Angabe navigiert nicht
+  // und läuft darum unverzögert.
+  const weiter = useCallback(() => {
+    if (gespeicherteKennung === null) {
+      setFehlendeAngabe(true);
+      return;
+    }
+    navigiereNachAbmeldung(() =>
+      router.push({ pathname: '/planung', params: { module: modulSchluessel.join(',') } }),
+    );
   }, [gespeicherteKennung, modulSchluessel, router]);
+
+  useWeiterAktionAnmelden(gespeicherteKennung !== null, weiter);
 
   if (!einrichtungGeladen || !matrikelnummerGeladen) {
     return (
@@ -247,10 +254,19 @@ export function GruppenkennungScreen() {
         ) : null}
       </View>
 
-      {treffer && termineQuery.alleGeladen ? (
+      {treffer && bestand.data !== undefined ? (
         <Text style={[styles.hinweisKlein, { color: colors.textMuted }]} accessibilityLiveRegion="polite">
           {t('schedule.treffer', { eingeschlossen: treffer.eingeschlossen, gesamt: treffer.gesamt })}
         </Text>
+      ) : null}
+
+      {/* Requirement „Fehlerzustand bei nicht abrufbarem Bestand des
+          Lehrangebots": statt der Trefferzahl; die Eingabe oben bleibt nutzbar.
+          Ohne gewählte Module wird ohnehin nichts zurückgemeldet. */}
+      {modulSchluessel.length > 0 && bestand.isError && bestand.data === undefined ? (
+        <AsyncStates query={bestand} emptyNextStep={t('schedule.kurseLeerHinweis')}>
+          {() => null}
+        </AsyncStates>
       ) : null}
     </Screen>
   );

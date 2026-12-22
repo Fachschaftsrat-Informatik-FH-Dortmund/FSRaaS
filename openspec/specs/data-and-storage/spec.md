@@ -200,6 +200,30 @@ Das System muss die Benachrichtigungsregeln für News (Positiv- und Sperrliste) 
 - **WHEN** eine Nutzerin eine Benachrichtigungsregel für News anlegt
 - **THEN** speichert die App sie ausschließlich lokal und überträgt sie nicht an das Backend oder Dritte
 
+### Requirement: Altershinweis bei veralteten Daten der Mensa-Schnittstelle
+
+Falls das Backend zu Mensa-Daten einen Stand meldet, der älter ist als die für diese Datenart festgelegte Gültigkeitsdauer, muss das System die Daten mit einem sichtbaren Hinweis auf ihr Alter anzeigen — auch dann, wenn Netzzugriff besteht. Herkunft: Recherche: mensa.fb4.it, Feld `updated` sowie `GET /health`, 2026-09-22. Die Mensa-Schnittstelle lädt erst auf Anfrage; bei einer Messung am 2026-09-22 waren ihre Speisepläne 6,7 Tage alt, während ihr Zustandsendpunkt weiterhin `ok` meldete, weil dieser nur fehlgeschlagene Abrufe kennt, nicht Überalterung. Ohne diesen Hinweis wäre ein veralteter Speiseplan für die Nutzerin nicht von einem aktuellen zu unterscheiden, da der bestehende Altershinweis allein an den gerätelokalen Zwischenspeicher und an fehlenden Netzzugriff gebunden ist.
+
+#### Scenario: Quelle meldet veralteten Stand
+- **WHEN** Netzzugriff besteht und das Backend zu den Mensa-Daten einen Stand meldet, der älter ist als deren festgelegte Gültigkeitsdauer
+- **THEN** zeigt das System die Daten mit einem sichtbaren Hinweis auf ihr Alter an
+
+#### Scenario: Quelle meldet aktuellen Stand
+- **WHEN** das Backend zu den Mensa-Daten einen Stand innerhalb der festgelegten Gültigkeitsdauer meldet
+- **THEN** zeigt das System die Daten ohne Altershinweis an
+
+### Requirement: Status der Offline-Warteschlange einsehbar
+
+Solange die Offline-Warteschlange Einträge enthält, muss das System der Nutzerin anzeigen, welche Schreibvorgänge auf ihre Übertragung warten und welche dauerhaft fehlgeschlagen sind. Herkunft: NEU, Change `besetzt-meldungen`, 2026-11-26. Hebt die Vorgabe „Sichtbarkeit" aus dem Abschnitt „Offline-Warteschlange für Schreibvorgänge" in ein prüfbares Requirement; zuvor stand sie nur in der Erläuterung.
+
+#### Scenario: Wartender Eintrag ohne Netz
+- **WHEN** ein Schreibvorgang ohne Netzverbindung eingereiht wurde
+- **THEN** zeigt das System ihn als wartend an, bis er übertragen ist
+
+#### Scenario: Eintrag älter als die Verfallsfrist
+- **WHEN** ein Eintrag der Warteschlange älter als 7 Tage ist
+- **THEN** entfernt das System ihn aus der Warteschlange und protokolliert den Verfall, statt ihn weiter anzuzeigen
+
 ## Datenklassen
 
 | Datenklasse | Speicherort | Verschlüsselung | Lebensdauer | Löschweg | Personenbezogen |

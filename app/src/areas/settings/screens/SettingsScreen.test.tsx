@@ -5,12 +5,14 @@ import i18n from '@/i18n';
 import { LanguageProvider } from '@/i18n/LanguageProvider';
 import { readJson, clearAll } from '@/storage/kv';
 import { __resetPriceGroupForTest } from '@/areas/canteen/priceGroup';
+import { __resetTicketHelligkeitForTest } from '@/areas/semester-ticket/helligkeitEinstellung';
 import { ThemeProvider, useTheme } from '@/theme';
 import { SettingsScreen } from './SettingsScreen';
 
 beforeEach(async () => {
   await clearAll();
   __resetPriceGroupForTest();
+  __resetTicketHelligkeitForTest();
   await i18n.changeLanguage('de');
 });
 
@@ -91,5 +93,18 @@ describe('SET-F-100 Wahl der Oberflächensprache zwischen Deutsch und Englisch',
     await waitFor(() => expect(screen.getByText('Appearance')).toBeTruthy());
     expect(screen.queryByText('Erscheinungsbild')).toBeNull();
     expect(await readJson('uiLanguage', 'system')).toBe('en');
+  });
+});
+
+describe('Erhöhte Bildschirmhelligkeit in der Ticketansicht', () => {
+  it('ist voreingestellt an und speichert das Abschalten sofort', async () => {
+    render(<Harness />);
+    const schalter = screen.getByLabelText('Bildschirmhelligkeit in der Ticketansicht erhöhen');
+    await waitFor(() => expect(schalter.props.value).toBe(true));
+
+    fireEvent(schalter, 'valueChange', false);
+
+    await waitFor(async () => expect(await readJson('ticketBrightness', true)).toBe(false));
+    expect(screen.getByLabelText('Bildschirmhelligkeit in der Ticketansicht erhöhen').props.value).toBe(false);
   });
 });
