@@ -8,6 +8,7 @@
     "cancel": "Cancel",
     "done": "Done",
     "refresh": "Refresh",
+    "understood": "Got it",
     "dismissHint": "Dismiss hint",
     "back": "Back"
   },
@@ -408,6 +409,9 @@
     "filterZeitachse": "Proportional time axis",
     "semesterwechselHinweis": "The course offering has changed. Check your endpoint selection and your group code.",
     "semesterwechselVerstanden": "All good",
+    "sicherungHinweis_one": "{{count}} saved entry of your timetable could not be read and is not shown. Check whether appointments are missing.",
+    "sicherungHinweis_other": "{{count}} saved entries of your timetable could not be read and are not shown. Check whether appointments are missing.",
+    "sicherungHinweisGanz": "Your saved timetable could not be read and is not shown.",
     "verwaltungZugang": "View and management",
     "verwaltungTitel": "View and management",
     "verwaltungSprungZuHeute": "Jump to the current weekday on open",

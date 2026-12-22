@@ -27,6 +27,8 @@ async function befuellen() {
   __dateien.set('file:///cache/stundenplan.ics', 'x');
   for (const name of Object.values(SECURE_SCHLUESSEL)) __eintraege.set(name, 'geheim');
   await AsyncStorage.setItem('fb4:planStore', '[]');
+  // Sicherung nicht lesbarer Stundenplan-Einträge (`schedule/planSicherung.ts`).
+  await AsyncStorage.setItem('fb4:scheduleEntriesSicherung', '[]');
   await AsyncStorage.setItem('fb4:query-cache', '{}');
 }
 

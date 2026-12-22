@@ -8,6 +8,7 @@
     "cancel": "Abbrechen",
     "done": "Fertig",
     "refresh": "Aktualisieren",
+    "understood": "Verstanden",
     "dismissHint": "Hinweis schließen",
     "back": "Zurück"
   },
@@ -408,6 +409,9 @@
     "filterZeitachse": "Proportionale Zeitachse",
     "semesterwechselHinweis": "Das Lehrangebot hat sich geändert. Prüfe deine Endpunktauswahl und deine Gruppenkennung.",
     "semesterwechselVerstanden": "Passt so",
+    "sicherungHinweis_one": "{{count}} gespeicherter Eintrag deines Stundenplans ließ sich nicht lesen und wird nicht angezeigt. Prüfe, ob Termine fehlen.",
+    "sicherungHinweis_other": "{{count}} gespeicherte Einträge deines Stundenplans ließen sich nicht lesen und werden nicht angezeigt. Prüfe, ob Termine fehlen.",
+    "sicherungHinweisGanz": "Dein gespeicherter Stundenplan ließ sich nicht lesen und wird nicht angezeigt.",
     "verwaltungZugang": "Ansicht und Verwaltung",
     "verwaltungTitel": "Ansicht und Verwaltung",
     "verwaltungSprungZuHeute": "Beim Öffnen zum aktuellen Wochentag springen",
