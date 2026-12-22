@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import Ionicons from "@react-native-vector-icons/ionicons";
 
 import { useTheme } from '@/theme';
+import { GlassSurface } from '@/ui/GlassSurface';
 import { AppButton } from '@/ui/primitives';
 import { useAnsichtEinstellungen } from '../ansichtEinstellungen';
 import { useEinblendungsStand } from '../einblendungsStand';
@@ -70,7 +71,18 @@ function VerwaltungsBlatt({ sichtbar, onSchliessen }: { sichtbar: boolean; onSch
       onRequestClose={schliessenUndZuruecksetzen}
     >
       <Pressable style={styles.hintergrund} onPress={schliessenUndZuruecksetzen} accessibilityLabel={t('schedule.verwaltungSchliessen')} />
-      <View style={[styles.blatt, { backgroundColor: colors.background, borderColor: colors.border }]}>
+      <GlassSurface
+        bordered
+        fallbackBackground={colors.background}
+        style={[styles.blatt, Platform.OS === 'ios' && styles.blattIos]}
+      >
+        {Platform.OS === 'ios' ? (
+          <View
+            style={[styles.grabber, { backgroundColor: colors.border }]}
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+          />
+        ) : null}
         {aktion === null ? (
           <>
             <Text style={[styles.titel, { color: colors.text }]}>{t('schedule.verwaltungTitel')}</Text>
@@ -129,7 +141,7 @@ function VerwaltungsBlatt({ sichtbar, onSchliessen }: { sichtbar: boolean; onSch
             }}
           />
         )}
-      </View>
+      </GlassSurface>
     </Modal>
   );
 }
@@ -190,7 +202,9 @@ function SchalterZeile({ label, wert, onChange }: { label: string; wert: boolean
 const styles = StyleSheet.create({
   zugang: { minWidth: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
   hintergrund: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
-  blatt: { borderTopWidth: 1, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, gap: 12 },
+  blatt: { borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, gap: 12 },
+  blattIos: { borderRadius: 28, marginHorizontal: 10, marginBottom: 12 },
+  grabber: { width: 36, height: 5, borderRadius: 3, alignSelf: 'center', marginBottom: 2 },
   titel: { fontSize: 17, fontWeight: '700' },
   schalterZeile: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 12 },
   schalterText: { flex: 1 },

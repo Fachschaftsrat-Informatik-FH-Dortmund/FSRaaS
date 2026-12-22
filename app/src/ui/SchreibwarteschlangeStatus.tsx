@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
@@ -9,6 +9,7 @@ import {
   type WarteschlangenEintrag,
 } from '@/state/schreibwarteschlange';
 import { useTheme } from '@/theme';
+import { GlassSurface } from './GlassSurface';
 import { AppButton } from './primitives';
 
 // Sichtbarer Status der Offline-Schreib-Warteschlange (Capability
@@ -31,10 +32,11 @@ export function SchreibwarteschlangeStatus({
   if (eintraege.length === 0) return null;
 
   return (
-    <View
+    <GlassSurface
+      bordered
       accessibilityRole="summary"
       accessibilityLabel={t('warteschlange.titel')}
-      style={[styles.kasten, { borderColor: colors.border, backgroundColor: colors.surface }]}
+      style={[styles.kasten, Platform.OS === 'ios' && styles.kastenIos]}
     >
       <Text style={[styles.titel, { color: colors.text }]}>{t('warteschlange.titel')}</Text>
       {eintraege.map((e) => (
@@ -61,12 +63,13 @@ export function SchreibwarteschlangeStatus({
           ) : null}
         </View>
       ))}
-    </View>
+    </GlassSurface>
   );
 }
 
 const styles = StyleSheet.create({
-  kasten: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 8, marginBottom: 12 },
+  kasten: { borderRadius: 10, padding: 12, gap: 8, marginBottom: 12 },
+  kastenIos: { borderRadius: 18 },
   titel: { fontSize: 15, fontWeight: '700' },
   eintrag: { gap: 4 },
   reihe: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
