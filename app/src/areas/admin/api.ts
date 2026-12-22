@@ -2,7 +2,7 @@
 // Ein openapi-fetch-Client gegen denselben Vertrag wie der öffentliche Client,
 // zusätzlich mit Bearer-Token je Anfrage und Zeitgrenze (NFR-F-070).
 
-import createClient, { type Client } from 'openapi-fetch';
+import type { Client } from 'openapi-fetch';
 import { useMemo } from 'react';
 import {
   useMutation, useQuery, useQueryClient, type UseQueryResult,
@@ -10,9 +10,8 @@ import {
 
 import type { components, paths } from '@/api/generated/schema';
 import { useAuth } from '@/auth/AuthProvider';
-import { config } from '@/config';
 import { AppError } from '@/errors/AppError';
-import { fetchWithTimeout } from '@/net/client';
+import { backendClient } from '@/net/client';
 import { problemToAppError } from '@/net/problem';
 
 type Stammdaten = paths['/verwaltung/stammdaten']['get']['responses']['200']['content']['application/json'];
@@ -37,7 +36,7 @@ export interface LaufwegeMitStand {
 }
 
 function adminClient(getAccessToken: () => Promise<string | null>): Client<paths> {
-  const client = createClient<paths>({ baseUrl: config.apiBaseUrl, fetch: fetchWithTimeout });
+  const client = backendClient();
   client.use({
     async onRequest({ request }) {
       const token = await getAccessToken();
