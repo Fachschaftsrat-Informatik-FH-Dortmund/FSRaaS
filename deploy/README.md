@@ -245,7 +245,8 @@ die `access_log`-Zeile aus `nginx-fsrfb4aas.conf` von Hand übernehmen, dann
 Stundenplan- und Raumdaten holt das Backend nicht selbst: Ein Abrufdienst liefert
 sie über `PUT /v1/annahme/stundenplan` und `PUT /v1/annahme/raumplan` (stündlich,
 je höchstens 10 MB) und weist sich mit dem Kopf `X-Abruf-Schluessel` aus. Der
-Schlüssel berechtigt nur zum Liefern.
+Schlüssel berechtigt nur zum Liefern. Einrichtung und Betrieb des Dienstes:
+[`abrufdienst/README.md`](abrufdienst/README.md).
 
 ```bash
 # 1. Schlüssel erzeugen (256 Bit Zufall)

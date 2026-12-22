@@ -1,0 +1,56 @@
+# systemd-Unit des Abrufdienstes (ADR 0022). Nach
+#   /etc/systemd/system/fb4-abrufdienst.service
+# kopieren, Einrichtung siehe deploy/abrufdienst/README.md.
+#
+# Der Dienst öffnet keinen Port. Er baut nur HTTPS-Verbindungen zur Quelle und
+# zum Backend auf.
+
+[Unit]
+Description=FB4-App Abrufdienst (Stundenplan und Räume)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/opt/fb4-abrufdienst/Fb4.Abrufdienst
+EnvironmentFile=/etc/fb4-abrufdienst/abrufdienst.env
+Restart=always
+RestartSec=60
+KillSignal=SIGTERM
+SyslogIdentifier=fb4-abrufdienst
+
+# Kein eigenes Konto nötig. HOME zeigt auf ein beschreibbares Verzeichnis, weil
+# .NET dort Zertifikatsketten ablegt.
+DynamicUser=true
+StateDirectory=fb4-abrufdienst
+CacheDirectory=fb4-abrufdienst
+Environment=HOME=/var/lib/fb4-abrufdienst
+Environment=DOTNET_BUNDLE_EXTRACT_BASE_DIR=/var/cache/fb4-abrufdienst
+Environment=DOTNET_EnableDiagnostics=0
+
+# Härtung. MemoryDenyWriteExecute fehlt mit Absicht: die .NET-Laufzeit übersetzt
+# zur Laufzeit und startete damit nicht.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+UMask=0077
+# Nur ausgehend: Lauschen ist verboten.
+SocketBindDeny=any
+
+[Install]
+WantedBy=multi-user.target
