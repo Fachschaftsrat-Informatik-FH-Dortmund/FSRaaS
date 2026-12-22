@@ -11,6 +11,7 @@ import { __resetEinrichtungForTest } from '../einrichtung';
 import { aufgehellteFlaeche } from '../farbe';
 import { __resetModulnamenForTest } from '../modulnamen';
 import { __resetScheduleEntriesForTest, readScheduleEntries } from '../planStore';
+import { alsPlanEintrag } from '../pruefungen';
 import { __resetSemesterstandForTest } from '../semesterstand';
 import type { CustomPlanEntry, OfficialPlanEntry, OfficialTermin, PlanEntry } from '../typen';
 import { ScheduleScreen } from './ScheduleScreen';
@@ -1179,5 +1180,41 @@ describe('Unterscheidung abgeleiteter Angaben von Quelldaten', () => {
     expect(screen.getByText('08:00–08:30')).toBeTruthy();
     expect(screen.getByText('Praktikum')).toBeTruthy();
     expect(screen.getByLabelText(/Praktikum · Andere Gruppe/)).toBeTruthy();
+  });
+});
+
+const PRUEFUNG = alsPlanEintrag(
+  {
+    modulnummer: '43051',
+    bezeichnung: 'Analysis Klausur',
+    raeume: ['A.E.01'],
+    // Heute, vor der festgehaltenen Uhrzeit: kein Abgleich, also kein Netzzugriff.
+    beginn: new Date(2026, 8, 9, 8, 0).toISOString(),
+    ende: new Date(2026, 8, 9, 9, 0).toISOString(),
+  },
+  'pruefung',
+);
+
+describe('Visuelle Kennzeichnung von Prüfungsterminen', () => {
+  it('trägt Symbol, Text, Vorlesetext und einen eigenen Rahmen', async () => {
+    await seed([PRUEFUNG]);
+    await zeige();
+
+    const kachel = screen.getByTestId('kachel-pruefung');
+    expect(within(kachel).getByText('✎ Prüfung · A.E.01')).toBeTruthy();
+    expect(kachel.props.accessibilityLabel).toContain('Analysis Klausur · Prüfung · A.E.01');
+    expect(StyleSheet.flatten(kachel.props.style).borderWidth).toBe(4);
+  });
+});
+
+describe('Kennzeichnung vorlesungsfreier Wochen', () => {
+  it('zeigt eine Prüfung auch in einer vorlesungsfreien Woche', async () => {
+    mockVorlesungszeit = { data: { von: 0, bis: 1 } };
+    await seed([PRUEFUNG, ANALYSIS]);
+    await zeige();
+
+    expect(screen.getByText('Vorlesungsfreie Woche')).toBeTruthy();
+    expect(screen.getByTestId('kachel-pruefung')).toBeTruthy();
+    expect(screen.queryByTestId('kachel-analysis')).toBeNull();
   });
 });

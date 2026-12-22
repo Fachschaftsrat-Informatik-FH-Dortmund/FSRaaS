@@ -35,6 +35,19 @@ function istAngenommen(a: PlanEntry, b: PlanEntry): boolean {
 }
 
 /**
+ * Eine Prüfung findet an genau einem Datum statt. Sie kollidiert nur mit einem
+ * Termin, dessen Gültigkeitszeitraum dieses Datum einschließt — das
+ * Termindetail vergleicht sonst allein den Wochentag. Ihr Zeitraum ist ein
+ * einzelner Zeitpunkt (Mittag ihres Tages, `pruefungen.ts`).
+ */
+function amSelbenDatumMoeglich(a: PlanEntry, b: PlanEntry): boolean {
+  const [pruefung, anderer] = a.kind === 'pruefung' ? [a, b] : [b, a];
+  if (pruefung.kind !== 'pruefung' || pruefung.gueltigVon === null) return true;
+  const tag = pruefung.gueltigVon;
+  return (anderer.gueltigVon === null || anderer.gueltigVon <= tag) && (anderer.gueltigBis === null || anderer.gueltigBis >= tag);
+}
+
+/**
  * Ermittelt die Konflikte unter den Terminen eines Tages (bereits nach Wochentag
  * und Sichtbarkeit gefiltert). Geprüft werden ausschließlich aktive Termine
  * (`istAktiv`, `time.ts`): Ein deaktivierter Termin erzeugt keinen Hinweis,
@@ -53,6 +66,7 @@ export function ermittleKonflikte(tagesTermine: readonly PlanEntry[], jetztSek: 
       const a = aktive[i]!;
       const b = aktive[j]!;
       if (!ueberschneidenSich(a.timeBeginMin, a.timeEndMin, b.timeBeginMin, b.timeEndMin)) continue;
+      if (!amSelbenDatumMoeglich(a, b)) continue;
       if (istAngenommen(a, b)) {
         angenommen.push({ a, b });
         angenommenIds.add(a.id);
