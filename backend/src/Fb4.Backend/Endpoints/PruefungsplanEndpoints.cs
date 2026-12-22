@@ -58,7 +58,7 @@ public static class PruefungsplanEndpoints
                     QuelleStand = null,
                 },
             });
-        }).AllowAnonymous().WithTags("stundenplan");
+        }).KontofreiLesen().WithTags("stundenplan");
 
         app.MapGet("/stundenplan/pruefungsplan/stand", async (Fb4DbContext db, CancellationToken ct) =>
         {
@@ -67,7 +67,7 @@ public static class PruefungsplanEndpoints
                 .Select(s => s.GeaendertAm)
                 .FirstOrDefaultAsync(ct);
             return Results.Ok(new { geaendertAm });
-        }).AllowAnonymous().WithTags("stundenplan");
+        }).KontofreiLesen().WithTags("stundenplan");
 
         return app;
     }

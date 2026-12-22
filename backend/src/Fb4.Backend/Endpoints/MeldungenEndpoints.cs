@@ -20,7 +20,7 @@ public static class MeldungenEndpoints
             string? klassifizierung, string? cursor, int? limit,
             MeldungenStore store, CancellationToken ct) =>
             Results.Ok(await store.SeiteAsync(cursor, limit, klassifizierung, ct)))
-            .AllowAnonymous()
+            .KontofreiLesen(standIstAnfragezeit: true)
             .WithTags("news");
 
         var g = app.MapGroup("/meldungen/entwuerfe")

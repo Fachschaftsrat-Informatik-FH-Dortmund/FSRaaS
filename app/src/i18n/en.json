@@ -704,6 +704,10 @@
     "offlineHint": "Offline – last loaded state",
     "quelleHinweis": "The canteen interface reports outdated data"
   },
+  "neuanlage": {
+    "title": "New app",
+    "body": "Your timetable and semester ticket from the previous app are not carried over and have to be set up again."
+  },
   "consent": {
     "title": "Privacy",
     "intro": "Before you use features that process personal data, we need your consent to the privacy policy.",

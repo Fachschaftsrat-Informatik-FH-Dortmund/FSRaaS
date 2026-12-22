@@ -7,6 +7,7 @@ import createClient, { type Client } from 'openapi-fetch';
 import type { paths } from '@/api/generated/schema';
 import { config } from '@/config';
 import { AppError } from '@/errors/AppError';
+import { CLIENT_VERSION_KOPF, clientVersion } from './clientVersion';
 import { problemToAppError } from './problem';
 
 /** fetch mit harter Zeitgrenze; bricht den Abruf nach config.netTimeoutMs ab (NFR-F-070). */
@@ -20,10 +21,16 @@ export const fetchWithTimeout: typeof fetch = async (input, init) => {
   }
 };
 
-export const api: Client<paths> = createClient<paths>({
-  baseUrl: config.apiBaseUrl,
-  fetch: fetchWithTimeout,
-});
+/** Client gegen das eigene Backend, mit Zeitgrenze und Client-Version. */
+export function backendClient(): Client<paths> {
+  return createClient<paths>({
+    baseUrl: config.apiBaseUrl,
+    fetch: fetchWithTimeout,
+    headers: { [CLIENT_VERSION_KOPF]: clientVersion() },
+  });
+}
+
+export const api: Client<paths> = backendClient();
 
 /** Ergebnisform von openapi-fetch: entweder `data` oder `error`, plus `response`. */
 export interface ApiResult<T> {

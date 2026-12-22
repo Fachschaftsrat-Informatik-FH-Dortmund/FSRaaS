@@ -25,8 +25,8 @@ builder.Services.AddSingleton<JobStatusRegistry>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddMemoryCache();
 
-// Ratenbegrenzung kontofreier Schreibpfade (API-N-015): je Netzadresse, nur im
-// Arbeitsspeicher. Hinter nginx liefert ASPNETCORE_FORWARDEDHEADERS_ENABLED die
+// Ratenbegrenzung kontofreier Schreib- (API-N-015) und Lesepfade (API-N-017):
+// je Netzadresse, nur im Arbeitsspeicher. Hinter nginx liefert ASPNETCORE_FORWARDEDHEADERS_ENABLED die
 // Adresse der Person, nicht die des Proxys (deploy/fsrfb4aas.service).
 builder.Services.AddFb4Ratenbegrenzung(builder.Configuration);
 
@@ -106,12 +106,15 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+// Ganz außen, damit der protokollierte Status der tatsächlich gesendete ist.
+app.UseClientVersionProtokoll();
 app.UseStatusCodePages();
 app.UseExceptionHandler();
 
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
+app.UseLeseCache();
 
 // Betriebszustand des Backends (API-N-090). Nennt je periodischem
 // Hintergrund-Job Zeitpunkt und Ergebnis des letzten Durchlaufs (API-F-260).

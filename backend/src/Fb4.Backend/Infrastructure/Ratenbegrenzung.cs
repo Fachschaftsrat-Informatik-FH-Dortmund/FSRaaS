@@ -8,8 +8,9 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace Fb4.Backend.Infrastructure;
 
 /// <summary>
-/// Ratenbegrenzung kontofreier Schreibpfade (Capability <c>backend-and-api</c>,
-/// Requirement „Ratenbegrenzung kontofreier Schreibpfade"). Quelle ist die
+/// Ratenbegrenzung kontofreier Schreib- und Lesepfade (Capability <c>backend-and-api</c>,
+/// Requirements „Ratenbegrenzung kontofreier Schreibpfade" und „Ratenbegrenzung
+/// kontofreier Lesepfade"), je mit eigenem Zähler. Quelle ist die
 /// Netzadresse (IPv6: /64-Präfix). Die Zählung lebt ausschließlich im
 /// Arbeitsspeicher dieses Prozesses und verfällt mit ihrem Zeitfenster; keine
 /// Adresse wird gespeichert oder protokolliert.
@@ -23,33 +24,27 @@ public static class Ratenbegrenzung
     public const int StandardAnzahl = 30;
     public const int StandardFensterSekunden = 600;
 
+    public const string KontofreiLesen = "kontofrei-lesen";
+    public const string AbschnittLesen = "Ratenbegrenzung:KontofreiLesen";
+
+    /// <summary>Arbeitswerte: sehr großzügig, das ganze Hochschulnetz kann eine Adresse teilen.</summary>
+    public const int StandardAnzahlLesen = 3000;
+    public const int StandardFensterSekundenLesen = 60;
+
     public static IServiceCollection AddFb4Ratenbegrenzung(this IServiceCollection services, IConfiguration config)
     {
         services.AddRateLimiter(o =>
         {
             o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            o.AddPolicy(KontofreiSchreiben, http =>
-            {
-                // Bei jeder Partition neu gelesen, damit Tests den Schwellwert über
-                // die Konfiguration setzen können; die Partition selbst bleibt bestehen.
-                var anzahl = config.GetValue($"{Abschnitt}:Anzahl", StandardAnzahl);
-                var fenster = Fenster(config);
-                return RateLimitPartition.GetFixedWindowLimiter(
-                    Quelle(http.Connection.RemoteIpAddress),
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = anzahl,
-                        Window = fenster,
-                        QueueLimit = 0,
-                        AutoReplenishment = true,
-                    });
-            });
+            o.AddPolicy(KontofreiSchreiben, http => Partition(http, config, KontofreiSchreiben));
+            o.AddPolicy(KontofreiLesen, http => Partition(http, config, KontofreiLesen));
             o.OnRejected = async (ctx, ct) =>
             {
                 var http = ctx.HttpContext;
+                var policy = http.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
                 var sekunden = ctx.Lease.TryGetMetadata(MetadataName.RetryAfter, out var nach)
                     ? (int)Math.Ceiling(nach.TotalSeconds)
-                    : (int)Math.Ceiling(Fenster(config).TotalSeconds);
+                    : (int)Math.Ceiling(Grenze(config, policy).Fenster.TotalSeconds);
                 http.Response.Headers.RetryAfter = Math.Max(1, sekunden).ToString(CultureInfo.InvariantCulture);
 
                 // Signal für Häufungen (Mustererkennung IDENT-F-065 bleibt offen) —
@@ -57,8 +52,8 @@ public static class Ratenbegrenzung
                 var muster = (http.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "unbekannt";
                 http.RequestServices.GetRequiredService<ILoggerFactory>()
                     .CreateLogger(typeof(Ratenbegrenzung).FullName!)
-                    .LogWarning("Ratenbegrenzung kontofreier Schreibpfade gegriffen: {Methode} {Endpunkt}",
-                        http.Request.Method, muster);
+                    .LogWarning("Ratenbegrenzung kontofreier {Pfadtyp} gegriffen: {Methode} {Endpunkt}",
+                        policy == KontofreiLesen ? "Lesepfade" : "Schreibpfade", http.Request.Method, muster);
 
                 await http.RequestServices.GetRequiredService<IProblemDetailsService>().WriteAsync(new ProblemDetailsContext
                 {
@@ -75,8 +70,30 @@ public static class Ratenbegrenzung
         return services;
     }
 
-    static TimeSpan Fenster(IConfiguration config) =>
-        TimeSpan.FromSeconds(config.GetValue($"{Abschnitt}:FensterSekunden", StandardFensterSekunden));
+    static (int Anzahl, TimeSpan Fenster) Grenze(IConfiguration config, string? policy)
+    {
+        var (abschnitt, anzahl, sekunden) = policy == KontofreiLesen
+            ? (AbschnittLesen, StandardAnzahlLesen, StandardFensterSekundenLesen)
+            : (Abschnitt, StandardAnzahl, StandardFensterSekunden);
+        return (config.GetValue($"{abschnitt}:Anzahl", anzahl),
+            TimeSpan.FromSeconds(config.GetValue($"{abschnitt}:FensterSekunden", sekunden)));
+    }
+
+    static RateLimitPartition<string> Partition(HttpContext http, IConfiguration config, string policy)
+    {
+        // Bei jeder Partition neu gelesen, damit Tests den Schwellwert über
+        // die Konfiguration setzen können; die Partition selbst bleibt bestehen.
+        var (anzahl, fenster) = Grenze(config, policy);
+        return RateLimitPartition.GetFixedWindowLimiter(
+            Quelle(http.Connection.RemoteIpAddress),
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = anzahl,
+                Window = fenster,
+                QueueLimit = 0,
+                AutoReplenishment = true,
+            });
+    }
 
     /// <summary>
     /// Partitionsschlüssel der Quelle. IPv6 wird auf das /64-Präfix gekürzt, weil
