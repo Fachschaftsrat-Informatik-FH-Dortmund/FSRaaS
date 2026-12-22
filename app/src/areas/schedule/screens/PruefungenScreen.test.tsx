@@ -237,7 +237,7 @@ describe('Benachrichtigung bei Prüfungsplan-Aktualisierung', () => {
   it('zeigt einen offenen Hinweis nach einem Neustart mit frischem Zwischenspeicher wieder', async () => {
     await seed([EINTRAG], 'stand-1');
     bestand = [NEU];
-    const { data } = await antwort('/stundenplan/pruefungsplan');
+    const { data } = (await antwort('/stundenplan/pruefungsplan')) as { data: unknown };
     zeige(<PruefungsHinweis />, (c) => {
       c.setQueryData(['pruefungsplanStand'], 'stand-2');
       c.setQueryData(['pruefungsbestand', 'abgleich', 'stand-2'], data);
