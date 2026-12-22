@@ -689,3 +689,14 @@ describe('Auswahl aus dem offiziellen Prüfungsplan: Termindetail', () => {
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/pruefungen', params: { suche: '43051' } });
   });
 });
+
+describe('Konflikthinweis bei überschneidenden Terminen', () => {
+  it('meldet keinen Konflikt zwischen einmaligen Terminen an verschiedenen Daten', async () => {
+    const einmalig = (id: string, title: string, tag: number) =>
+      eigen({ id, title, wiederkehrend: false, gueltigVon: tag, gueltigBis: tag });
+    await seed([einmalig('a', 'Sprechstunde', 1788948000), einmalig('b', 'Sport', 1789552800)], 'a');
+    await zeige();
+
+    expect(screen.queryByText(/Konflikt/)).toBeNull();
+  });
+});

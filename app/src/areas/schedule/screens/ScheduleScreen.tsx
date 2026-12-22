@@ -32,6 +32,7 @@ import { ermittleKonflikte, type Konflikte } from '../konflikt';
 import { baueModulliste } from '../kursbaum';
 import { kachelTitel, offiziellerTitel as titelVon, useModulnamen } from '../modulnamen';
 import { teileEndzahl } from '../namenskuerzung';
+import { planEintraegeFuerModul } from '../planungsstand';
 import { useScheduleEntries } from '../planStore';
 import { istKuenftig, pruefungenImPlan, raumAngabe } from '../pruefungen';
 import { useSemesterstand } from '../semesterstand';
@@ -336,16 +337,13 @@ export function ScheduleScreen() {
     if (!alternativeUebernehmen) return;
     const { einblendung: _einblendung, id: _id, ...rest } = alternativeUebernehmen;
     const neu: PlanEntry = { ...rest, id: neueAlternativeId() } as PlanEntry;
+    // Modulvergleich wie überall (`planEintraegeFuerModul`): `courseId`,
+    // ersatzweise der Name — eine leere Kennung ist kein gemeinsames Modul.
+    const modul = alleModule.find((m) => m.key === alternativeUebernehmen.einblendung?.modulKey);
     const zuEntfernen =
-      anstelle && alternativeUebernehmen.kind === 'offiziell'
-        ? entries
-            .filter(
-              (e): e is PlanEntry & { kind: 'offiziell' } =>
-                e.kind === 'offiziell' &&
-                alternativeUebernehmen.kind === 'offiziell' &&
-                e.courseId === alternativeUebernehmen.courseId &&
-                e.courseType === alternativeUebernehmen.courseType,
-            )
+      anstelle && alternativeUebernehmen.kind === 'offiziell' && modul
+        ? planEintraegeFuerModul(entries, modul)
+            .filter((e) => e.courseType === alternativeUebernehmen.courseType)
             .map((e) => e.id)
         : [];
     mehrereUebernehmen([neu], zuEntfernen);
@@ -561,10 +559,26 @@ function SemesterwechselHinweis() {
   const glass = useLiquidGlassActive();
   const router = useRouter();
   const { einrichtung } = useEinrichtung();
-  const { studiengaenge } = useStudiengaenge();
+  const { studiengaenge, istRueckfall, zustand } = useStudiengaenge();
   const { gespeicherteEndpunkte, loaded, merkeEndpunkte } = useSemesterstand();
 
-  if (!loaded || einrichtung.endpunkte.length === 0 || studiengaenge.length === 0) return null;
+  // Ohne Ausgangsstand gäbe es nie etwas zu vergleichen: der erste erfolgreich
+  // geladene Stand wird gemerkt. Rückfallliste, fehlgeschlagener Abruf und
+  // leere Liste gelten nicht als abgeglichen.
+  const ausgangsstandFehlt =
+    loaded &&
+    einrichtung.endpunkte.length > 0 &&
+    gespeicherteEndpunkte === null &&
+    studiengaenge.length > 0 &&
+    !istRueckfall &&
+    !zustand.error;
+  useEffect(() => {
+    if (ausgangsstandFehlt) merkeEndpunkte(studiengaenge.map((s) => s.sname));
+  }, [ausgangsstandFehlt, studiengaenge, merkeEndpunkte]);
+
+  // Die Rückfallliste sagt nichts über das aktuelle Angebot: Ein Ausfall von
+  // INT-001 darf nicht als Semesterwechsel erscheinen.
+  if (!loaded || istRueckfall || einrichtung.endpunkte.length === 0 || studiengaenge.length === 0) return null;
 
   const aktuelle = studiengaenge.map((s) => s.sname);
   const ergebnis = erkenneSemesterwechsel(gespeicherteEndpunkte, aktuelle);
