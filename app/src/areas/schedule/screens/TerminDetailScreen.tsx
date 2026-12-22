@@ -14,9 +14,10 @@ import { anzeigeFarbe, farbeFuerVeranstaltung, textfarbeFuerHintergrund } from '
 import { ermittleKonflikte } from '../konflikt';
 import { useAnsichtEinstellungen } from '../ansichtEinstellungen';
 import { MODULNAME_MAX_LAENGE, eigenerNameVon, modulSchluesselVon, useModulnamen } from '../modulnamen';
-import { useScheduleEntries, wiederkehrendAusZeitraum } from '../planStore';
+import { useScheduleEntries, wiederkehrendAusZeitraum, wochentagEigenerTermin } from '../planStore';
 import { istAktiv } from '../time';
 import type { PlanEntry } from '../typen';
+import { SCHLUSS_SYMBOL, SchlussZeile } from '../ui/SchlussZeile';
 import { endeDesNaechstenVorkommens } from '../wochenrechnung';
 
 /** Schlüssel der automatischen Farbvergabe (`farbe.ts`) für einen Planeintrag — courseId, ersatzweise Name/Titel (wie `kursbaum.ts`). */
@@ -200,8 +201,15 @@ export function TerminDetailScreen() {
           </>
         )}
         <Angabe label={t('schedule.detailZeitraum')} wert={zeitraum} />
+        {/* Requirement „Unterscheidung abgeleiteter Angaben von Quelldaten":
+            die Gruppenzugehörigkeit schließt die App aus der Kennung. */}
         {!entry.gruppenzugehoerig ? (
-          <Angabe label={t('schedule.detailGruppenzugehoerigkeit')} wert={t('schedule.kennzeichenGruppenfremd')} />
+          <SchlussZeile>
+            <Text style={{ color: colors.textMuted }}>{SCHLUSS_SYMBOL.gruppenfremd}</Text>
+            <Text style={{ color: colors.text, flexShrink: 1 }}>
+              {`${t('schedule.detailGruppenzugehoerigkeit')}: ${t('schedule.kennzeichenGruppenfremd')}`}
+            </Text>
+          </SchlussZeile>
         ) : null}
       </View>
 
@@ -252,15 +260,23 @@ export function TerminDetailScreen() {
         <View style={[styles.konflikte, { borderColor: colors.border }]}>
           <Text style={[styles.abschnitt, { color: colors.text }]}>{t('schedule.detailKonflikte')}</Text>
           {angenommeneGegenparts.map((gegenpart) => (
-            <Text key={gegenpart.id} style={{ color: colors.textMuted }}>
-              {t('schedule.konfliktPaarMit', { titel: titelVon(gegenpart) })}
-            </Text>
+            <SchlussZeile key={gegenpart.id}>
+              <Text style={{ color: colors.textMuted }}>{SCHLUSS_SYMBOL.konflikt}</Text>
+              <Text style={{ color: colors.textMuted, flexShrink: 1 }}>
+                {t('schedule.konfliktPaarMit', { titel: titelVon(gegenpart) })}
+              </Text>
+            </SchlussZeile>
           ))}
           {offeneGegenparts.map((gegenpart) => (
             <View key={gegenpart.id} style={styles.konfliktZeile}>
-              <Text style={{ color: colors.text, flex: 1 }}>
-                {t('schedule.konfliktMit', { titel: titelVon(gegenpart) })}
-              </Text>
+              <View style={styles.konfliktText}>
+                <SchlussZeile>
+                  <Text style={{ color: colors.text }}>{SCHLUSS_SYMBOL.konflikt}</Text>
+                  <Text style={{ color: colors.text, flexShrink: 1 }}>
+                    {t('schedule.konfliktMit', { titel: titelVon(gegenpart) })}
+                  </Text>
+                </SchlussZeile>
+              </View>
               <AppButton
                 variant="secondary"
                 label={t('schedule.konfliktAnnehmen')}
@@ -352,7 +368,8 @@ type OffenerPicker = 'von' | 'bis' | null;
  * das Ende vor den Beginn setzen würde, wird zurückgewiesen und benennt den
  * Grund, ohne den bisherigen Zeitraum zu verwerfen. Bei einem eigenen Termin
  * wird `wiederkehrend` bei jeder Änderung aus dem neuen Zeitraum abgeleitet
- * (design.md, Entscheidung 8) — kein unabhängiger Zustand.
+ * (design.md, Entscheidung 8) — kein unabhängiger Zustand. Schränkt der
+ * Zeitraum ihn auf genau einen Tag ein, zieht der Wochentag mit.
  */
 function GueltigkeitszeitraumAbschnitt({
   entry,
@@ -372,11 +389,12 @@ function GueltigkeitszeitraumAbschnitt({
       return;
     }
     setFehler(null);
-    onSetzen(entry.id, {
-      gueltigVon,
-      gueltigBis,
-      ...(entry.kind === 'eigen' ? { wiederkehrend: wiederkehrendAusZeitraum(gueltigVon, gueltigBis) } : {}),
-    });
+    const patch: Partial<PlanEntry> = { gueltigVon, gueltigBis };
+    if (entry.kind === 'eigen') {
+      const wiederkehrend = wiederkehrendAusZeitraum(gueltigVon, gueltigBis);
+      Object.assign(patch, { wiederkehrend, weekday: wochentagEigenerTermin(wiederkehrend, gueltigVon, entry.weekday) });
+    }
+    onSetzen(entry.id, patch);
   }
 
   return (
@@ -624,4 +642,5 @@ const styles = StyleSheet.create({
   deaktivierenAktionen: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
   konflikte: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 8 },
   konfliktZeile: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  konfliktText: { flex: 1 },
 });

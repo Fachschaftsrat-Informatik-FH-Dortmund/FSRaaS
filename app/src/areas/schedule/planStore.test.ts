@@ -400,3 +400,45 @@ describe('Anpinnen eines Termins', () => {
     expect((await readScheduleEntries())[0]!.angepinnt).toBe(false);
   });
 });
+
+describe('Wiederkehrend oder einmalig bei eigenen Terminen: gespeicherter Wochentag eines einmaligen Eintrags', () => {
+  // 2026-09-09, mittags lokale Zeit: ein Mittwoch.
+  const MITTWOCH = Math.floor(new Date(2026, 8, 9, 12, 0, 0).getTime() / 1000);
+
+  it('korrigiert beim Laden einen widersprüchlichen Wochentag nach dem Datum, ohne Einträge zu verwerfen', async () => {
+    await writeJson('scheduleEntries', [
+      eigenerTermin({ id: 'einmalig', wiederkehrend: false, gueltigVon: MITTWOCH, gueltigBis: MITTWOCH }),
+      eigenerTermin({ id: 'woechentlich', gueltigVon: MITTWOCH, gueltigBis: null }),
+      eigenerTermin({ id: 'ohneDatum', wiederkehrend: false }),
+    ]);
+    const { result } = renderHook(() => useScheduleEntries());
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+
+    expect(result.current.entries.map((e) => [e.id, e.weekday])).toEqual([
+      ['einmalig', 'Wed'],
+      ['woechentlich', 'Mon'],
+      ['ohneDatum', 'Mon'],
+    ]);
+    expect(result.current.verworfeneEintraegeAnzahl).toBe(0);
+  });
+
+  it('lässt offiziellen Terminen auch bei eintägigem Zeitraum ihren Wochentag', async () => {
+    const { kind: _k, title: _t, wiederkehrend: _w, ...basis } = eigenerTermin();
+    await writeJson('scheduleEntries', [
+      {
+        ...basis,
+        kind: 'offiziell',
+        gueltigVon: MITTWOCH,
+        gueltigBis: MITTWOCH,
+        courseId: '1',
+        name: 'Analysis',
+        courseType: 'V',
+        lecturerName: 'P',
+        studentSet: '*',
+        roomId: 'A',
+      },
+    ]);
+
+    expect((await readScheduleEntries())[0]!.weekday).toBe('Mon');
+  });
+});

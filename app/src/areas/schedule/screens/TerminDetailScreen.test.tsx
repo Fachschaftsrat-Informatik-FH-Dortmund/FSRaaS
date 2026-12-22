@@ -367,6 +367,36 @@ describe('Gültigkeitszeitraum je Eintrag änderbar', () => {
   });
 });
 
+describe('Wiederkehrend oder einmalig bei eigenen Terminen: Wochentag beim Einschränken auf einen Tag', () => {
+  async function beschraenkeAufMontag(id: string) {
+    fireEvent.press(screen.getByLabelText('Gültig ab'));
+    fireEvent(screen.getByTestId('gueltig-von-picker'), 'change', { type: 'set' }, new Date(2026, 9, 5));
+    fireEvent.press(screen.getByLabelText('Gültig bis'));
+    fireEvent(screen.getByTestId('gueltig-bis-picker'), 'change', { type: 'set' }, new Date(2026, 9, 5));
+    await waitFor(async () => {
+      const [eintrag] = await readScheduleEntries();
+      expect(eintrag!.id).toBe(id);
+      expect(eintrag!.gueltigVon).toBe(eintrag!.gueltigBis);
+      expect(eintrag!.gueltigVon).not.toBeNull();
+    });
+    return (await readScheduleEntries())[0]!;
+  }
+
+  it('zieht bei einem eigenen Termin den Wochentag auf das Datum mit', async () => {
+    await seed([eigen({ id: 'lern', weekday: 'Wed' })], 'lern');
+    await zeige();
+
+    expect((await beschraenkeAufMontag('lern')).weekday).toBe('Mon');
+  });
+
+  it('lässt einem offiziellen Termin seinen Wochentag', async () => {
+    await seed([offiziell({ id: 'analysis' })], 'analysis');
+    await zeige();
+
+    expect((await beschraenkeAufMontag('analysis')).weekday).toBe('Wed');
+  });
+});
+
 describe('Wiederkehrend aus dem Zeitraum ableiten', () => {
   it('führt einen eigenen Termin über mehrere Tage weiterhin als wiederkehrend', async () => {
     await seed([eigen({ id: 'lern', wiederkehrend: false, gueltigVon: 1000, gueltigBis: 1000 })], 'lern');
@@ -596,5 +626,25 @@ describe('Eigener Name je Modul', () => {
 
     expect(screen.UNSAFE_getAllByType(Modal).filter((m) => m.props.visible)).toHaveLength(0);
     expect(await readModulnamen()).toEqual({ AUD: 'AuD' });
+  });
+});
+
+describe('Unterscheidung abgeleiteter Angaben von Quelldaten', () => {
+  it('setzt Gruppenzugehörigkeit und Überschneidung mit demselben Symbol wie die Wochenansicht ab', async () => {
+    await seed(
+      [
+        offiziell({ id: 'a', gruppenzugehoerig: false }),
+        eigen({ id: 'b', title: 'Sport', timeBeginMin: 480, timeEndMin: 570 }),
+      ],
+      'a',
+    );
+    await zeige();
+
+    const zeilen = screen.getAllByTestId('schlussZeile');
+    expect(zeilen).toHaveLength(2);
+    expect(within(zeilen[0]!).getByText('◇')).toBeTruthy();
+    expect(within(zeilen[0]!).getByText('Gruppenzugehörigkeit: Andere Gruppe')).toBeTruthy();
+    expect(within(zeilen[1]!).getByText('⚠')).toBeTruthy();
+    expect(within(zeilen[1]!).getByText('Überschneidung mit Sport')).toBeTruthy();
   });
 });
