@@ -25,3 +25,16 @@ describe('SHELL-F-040 Betriebssystem-Schnellzugriffe auf Stundenplan und Semeste
     }
   });
 });
+
+describe('Betriebssystem-Schnellzugriff auf die Ticketansicht', () => {
+  it('öffnet direkt die Ticketansicht unter „Mehr", deren Route die Ticketansicht ausliefert', () => {
+    const ticket = quickActionTargets.find((t) => t.id === 'ticket');
+    expect(ticket?.href).toBe('/more/ticket');
+    // Route-Datei app/(tabs)/more/ticket.tsx ist ein reiner Re-Export (SHELL-F-050).
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const route = require('../../app/(tabs)/more/ticket') as { default: unknown };
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { TicketScreen } = require('@/areas/semester-ticket/screens/TicketScreen') as { TicketScreen: unknown };
+    expect(route.default).toBe(TicketScreen);
+  });
+});
