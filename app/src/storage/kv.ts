@@ -23,6 +23,19 @@ export async function readJson<T>(key: string, fallback: T): Promise<T> {
   }
 }
 
+/**
+ * Gespeicherter Text ohne Auswertung; `null`, wenn nichts abgelegt ist. Anders als
+ * `readJson` reicht er Lesefehler weiter — für Aufrufer, die einen nicht lesbaren
+ * Bestand sichern müssen, statt ihn durch den Standardwert zu ersetzen.
+ */
+export async function readRaw(key: string): Promise<string | null> {
+  try {
+    return await AsyncStorage.getItem(PREFIX + key);
+  } catch (error) {
+    throw logError(`kv.read:${key}`, error);
+  }
+}
+
 export async function writeJson<T>(key: string, value: T): Promise<void> {
   if (schreibenGesperrt()) {
     logDatenhinweis(`kv.write:${key}`, 'während des Löschens verworfen', 1);

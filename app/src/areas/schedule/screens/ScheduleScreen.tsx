@@ -367,6 +367,7 @@ export function ScheduleScreen() {
   return (
     <Screen tight>
       <SemesterwechselHinweis />
+      <SicherungsHinweis />
 
       {/* Nur mit künftiger Prüfung eingehängt — erst dann wird der Stand abgefragt. */}
       {planGeladen && pruefungenImPlan(entries).some((e) => istKuenftig(e, jetzt)) ? <PruefungsHinweis /> : null}
@@ -587,6 +588,36 @@ function SemesterwechselHinweis() {
           label={t('schedule.semesterwechselVerstanden')}
           onPress={() => merkeEndpunkte(ergebnis.nachher)}
         />
+      </View>
+    </GlassSurface>
+  );
+}
+
+/**
+ * Requirement „Kein kommentarloses Löschen bei inkonsistentem Bestand": nennt,
+ * was nicht lesbar war. Bewusst ohne Aussicht auf Wiederherstellung.
+ */
+function SicherungsHinweis() {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const glass = useLiquidGlassActive();
+  const { verworfeneEintraegeAnzahl, bestandUnlesbar, sicherungBestaetigen } = useScheduleEntries();
+
+  if (verworfeneEintraegeAnzahl === 0) return null;
+
+  return (
+    <GlassSurface
+      fallbackBackground={colors.banner}
+      style={[styles.banner, glass && styles.bannerIos]}
+      accessibilityLiveRegion="polite"
+    >
+      <Text style={{ color: glass ? colors.text : colors.onBanner }}>
+        {bestandUnlesbar
+          ? t('schedule.sicherungHinweisGanz')
+          : t('schedule.sicherungHinweis', { count: verworfeneEintraegeAnzahl })}
+      </Text>
+      <View style={styles.bannerAktionen}>
+        <AppButton variant="secondary" label={t('common.understood')} onPress={sicherungBestaetigen} />
       </View>
     </GlassSurface>
   );

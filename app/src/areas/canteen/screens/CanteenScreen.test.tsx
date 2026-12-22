@@ -1004,3 +1004,18 @@ describe('Altershinweis bei veralteten Daten der Mensa-Schnittstelle', () => {
     );
   });
 });
+
+describe('Lokale Benachrichtigung bei Lieblingsgericht im Tagesplan', () => {
+  it('sagt im Bildschirm, dass Benachrichtigungen aus sind', async () => {
+    const meldungen = jest.requireMock('../notifications');
+    meldungen.benachrichtigungErlaubt.mockResolvedValueOnce(false);
+    meldungen.benachrichtigungBerechtigungAnfragen.mockResolvedValueOnce(false);
+    renderScreen();
+
+    fireEvent.press(await screen.findByLabelText('Als Lieblingsgericht markieren'));
+    expect(await screen.findByText('Benachrichtigungen sind aus')).toBeTruthy();
+
+    fireEvent.press(screen.getByText('Verstanden'));
+    expect(screen.queryByText('Benachrichtigungen sind aus')).toBeNull();
+  });
+});

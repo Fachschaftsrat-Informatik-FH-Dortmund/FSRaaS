@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@/theme';
+import { useAktualisieren } from '@/ui/aktualisieren';
 import { AsyncStates } from '@/ui/state/AsyncStates';
 import { useRaumuebersicht } from '../api';
 import { raumplanQuelleStand } from '../standAlter';
@@ -21,6 +22,7 @@ export function LaufendSicht() {
   const router = useRouter();
   const zeitText = useZeitText();
   const query = useRaumuebersicht();
+  const { refreshControl, knopf } = useAktualisieren(query.refetch);
 
   return (
     <AsyncStates
@@ -28,12 +30,13 @@ export function LaufendSicht() {
       isEmpty={(d) => laufendeVeranstaltungen(d.raeume).length === 0}
       emptyTitle={t('raum.laufendSicht.leerTitel')}
       emptyNextStep={t('raum.laufendSicht.leerHinweis')}
+      emptyAction={knopf}
       quelleStand={raumplanQuelleStand(query.data?.standAlter, query.dataUpdatedAt)}
     >
       {(d) => {
         const jetzt = new Date();
         return (
-          <ScrollView contentContainerStyle={styles.liste}>
+          <ScrollView contentContainerStyle={styles.liste} refreshControl={refreshControl}>
             {laufendeVeranstaltungen(d.raeume).map((v) => (
               <Karte key={`${v.bezeichnung}|${v.beginn}|${v.ende}`}>
                 <Text style={[styles.titel, { color: colors.text }]}>
@@ -55,6 +58,7 @@ export function LaufendSicht() {
                 </View>
               </Karte>
             ))}
+            {knopf}
           </ScrollView>
         );
       }}

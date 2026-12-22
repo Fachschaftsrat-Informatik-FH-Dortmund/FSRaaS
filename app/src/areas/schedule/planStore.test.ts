@@ -492,3 +492,130 @@ describe('Auswahl aus dem offiziellen Prüfungsplan: gespeicherte Prüfungen', (
     expect(result.current.entries.map((e) => e.id)).toEqual(['e1']);
   });
 });
+
+describe('Kein kommentarloses Löschen bei inkonsistentem Bestand', () => {
+  const sicherung = async () =>
+    JSON.parse((await AsyncStorage.getItem('fb4:scheduleEntriesSicherung')) ?? '[]') as {
+      roh: string;
+      ganzerBestand: boolean;
+      bestaetigt: boolean;
+    }[];
+
+  let errorSpy: jest.SpyInstance;
+  beforeEach(() => {
+    errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => errorSpy.mockRestore());
+
+  async function laden() {
+    __resetScheduleEntriesForTest();
+    const hook = renderHook(() => useScheduleEntries());
+    await waitFor(() => expect(hook.result.current.loaded).toBe(true));
+    return hook;
+  }
+
+  it('sichert verworfene Einträge, bevor der Bestand überschrieben wird', async () => {
+    await writeJson('scheduleEntries', [eigenerTermin({ id: 'gueltig' }), { id: 'kaputt' }]);
+    const { result } = await laden();
+
+    act(() => result.current.hinzufuegen(eigenerTermin({ id: 'neu' })));
+    expect(await readScheduleEntries()).toHaveLength(2);
+
+    expect((await sicherung()).map((s) => s.roh)).toEqual(['{"id":"kaputt"}']);
+  });
+
+  it.each([
+    ['keine Liste', '{"irgendwas":true}'],
+    ['kein JSON', '[{"id":"e1",'],
+  ])('sichert den ganzen Bestand unverändert, wenn er %s ist', async (_fall, roh) => {
+    await AsyncStorage.setItem('fb4:scheduleEntries', roh);
+    const { result } = await laden();
+    expect(result.current.bestandUnlesbar).toBe(true);
+
+    act(() => result.current.hinzufuegen(eigenerTermin()));
+    await readScheduleEntries();
+
+    expect((await sicherung()).map((s) => s.roh)).toEqual([roh]);
+  });
+
+  it('sichert den Bestand vor dem Schreiben, wenn das Lesen beim Start scheiterte', async () => {
+    const roh = JSON.stringify([eigenerTermin({ id: 'alt' })]);
+    await AsyncStorage.setItem('fb4:scheduleEntries', roh);
+    (AsyncStorage.getItem as jest.Mock).mockRejectedValueOnce(new Error('lesen'));
+    const { result } = await laden();
+
+    act(() => result.current.hinzufuegen(eigenerTermin({ id: 'neu' })));
+    await readScheduleEntries();
+
+    expect((await sicherung()).map((s) => s.roh)).toEqual([roh]);
+  });
+
+  it('überschreibt den Bestand nicht, solange die Sicherung scheitert', async () => {
+    const roh = JSON.stringify([{ id: 'kaputt' }]);
+    await AsyncStorage.setItem('fb4:scheduleEntries', roh);
+    const setItem = AsyncStorage.setItem as jest.Mock;
+    const original = setItem.getMockImplementation()!;
+    setItem.mockImplementation((key: string, value: string) =>
+      key.endsWith('Sicherung') ? Promise.reject(new Error('voll')) : original(key, value),
+    );
+    const { result } = await laden();
+
+    act(() => result.current.hinzufuegen(eigenerTermin()));
+    await readScheduleEntries();
+
+    expect(await AsyncStorage.getItem('fb4:scheduleEntries')).toBe(roh);
+    setItem.mockImplementation(original);
+  });
+
+  it('ergänzt eine vorhandene Sicherung ohne Doppelte', async () => {
+    await writeJson('scheduleEntries', [{ id: 'a' }]);
+    await laden();
+    await writeJson('scheduleEntries', [{ id: 'a' }, { id: 'b' }]);
+    const { result } = await laden();
+
+    expect((await sicherung()).map((s) => s.roh)).toEqual(['{"id":"a"}', '{"id":"b"}']);
+    expect(result.current.verworfeneEintraegeAnzahl).toBe(2);
+  });
+
+  it('übernimmt eine nicht lesbare Sicherung, statt sie zu überschreiben', async () => {
+    await AsyncStorage.setItem('fb4:scheduleEntriesSicherung', 'kaputt{');
+    await writeJson('scheduleEntries', [{ id: 'a' }]);
+    await laden();
+
+    expect((await sicherung()).map((s) => s.roh)).toEqual(['kaputt{', '{"id":"a"}']);
+  });
+
+  it('meldet abgewiesene Einträge nicht wieder, neue schon', async () => {
+    await writeJson('scheduleEntries', [{ id: 'a' }]);
+    const { result } = await laden();
+    expect(result.current.verworfeneEintraegeAnzahl).toBe(1);
+
+    act(() => result.current.sicherungBestaetigen());
+    expect(result.current.verworfeneEintraegeAnzahl).toBe(0);
+    await readScheduleEntries();
+    expect((await laden()).result.current.verworfeneEintraegeAnzahl).toBe(0);
+
+    await writeJson('scheduleEntries', [{ id: 'a' }, { id: 'b' }]);
+    expect((await laden()).result.current.verworfeneEintraegeAnzahl).toBe(1);
+  });
+});
+
+describe('Nutzeraktion „Stundenplan leeren"', () => {
+  it.each([
+    [false, true],
+    [true, false],
+  ])('eigene mitentfernen=%s: Sicherung bleibt=%s', async (eigene, bleibt) => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    await writeJson('scheduleEntries', [{ id: 'kaputt' }]);
+    __resetScheduleEntriesForTest();
+    const { result } = renderHook(() => useScheduleEntries());
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+
+    act(() => result.current.clear(eigene));
+    await readScheduleEntries();
+
+    expect((await AsyncStorage.getItem('fb4:scheduleEntriesSicherung')) !== null).toBe(bleibt);
+    await waitFor(() => expect(result.current.verworfeneEintraegeAnzahl).toBe(bleibt ? 1 : 0));
+    jest.restoreAllMocks();
+  });
+});

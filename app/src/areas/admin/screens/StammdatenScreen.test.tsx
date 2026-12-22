@@ -1,5 +1,4 @@
-import { Alert } from 'react-native';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 
 import { AppError } from '@/errors/AppError';
 import { ThemeProvider } from '@/theme';
@@ -81,7 +80,6 @@ describe('ADMIN-F-190 Semestertermine und Ticket-Bildausschnitt ändern', () => 
 
 describe('ADMIN-F-200 Speichern gegen zwischenzeitliche Änderung', () => {
   it('meldet bei 412 den nachgeladenen Stand, nicht einen allgemeinen Fehler', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     mockMutate.mockRejectedValueOnce(
       new AppError({ kind: 'server', message: 'x', status: 412, retryable: false }),
     );
@@ -89,8 +87,65 @@ describe('ADMIN-F-200 Speichern gegen zwischenzeitliche Änderung', () => {
 
     fireEvent.press(screen.getByText('Speichern'));
 
-    await waitFor(() =>
-      expect(alert).toHaveBeenCalledWith(expect.stringContaining('neuere Stand wurde geladen')),
-    );
+    expect(await screen.findByText(/neuere Stand wurde geladen/)).toBeTruthy();
+  });
+});
+
+describe('Gleicher Funktionsumfang in App und Weboberfläche', () => {
+  it('zeigt den Erfolg im Bildschirm, bis wieder etwas geändert wird', async () => {
+    mockMutate.mockResolvedValueOnce({});
+    renderScreen();
+
+    fireEvent.press(screen.getByText('Speichern'));
+    expect(await screen.findByText('Gespeichert.')).toBeTruthy();
+
+    fireEvent.changeText(screen.getByDisplayValue('Hauptmensa'), 'Neu');
+    expect(screen.queryByText('Gespeichert.')).toBeNull();
+  });
+
+  it('zeigt ein ungültiges Datum im Bildschirm', () => {
+    renderScreen();
+    fireEvent.changeText(screen.getByLabelText('Semesterbeginn (JJJJ-MM-TT)'), '1.10.');
+    fireEvent.press(screen.getByText('Speichern'));
+
+    expect(screen.getByText(/Format JJJJ-MM-TT ausfüllen/)).toBeTruthy();
+    expect(mockMutate).not.toHaveBeenCalled();
+  });
+});
+
+describe('Pflege der Stammdaten-Listen', () => {
+  const dialog = () => screen.getByTestId('confirm-dialog');
+
+  it.each([
+    ['Mensa', 0, 'Hauptmensa'],
+    ['Raum', 1, 'A.E.01'],
+    ['Link', 2, 'Wiki'],
+  ])('fragt vor dem Entfernen (%s) mit dem Namen nach', (_art, i, name) => {
+    mockStammdatenQuery.data = {
+      ...basis,
+      daten: { ...basis.daten, links: [{ bezeichnung: 'Wiki', url: 'https://w', reihenfolge: 10 }] },
+    };
+    renderScreen();
+
+    fireEvent.press(screen.getAllByText('Entfernen')[i]!);
+    expect(screen.getByText(new RegExp(`„${name}“ entfernen`))).toBeTruthy();
+    expect(screen.getByDisplayValue(name)).toBeTruthy();
+
+    fireEvent.press(screen.getByText('Abbrechen'));
+    expect(screen.queryByText('Abbrechen')).toBeNull();
+    expect(screen.getByDisplayValue(name)).toBeTruthy();
+
+    fireEvent.press(screen.getAllByText('Entfernen')[i]!);
+    fireEvent.press(within(dialog()).getByText('Entfernen'));
+    expect(screen.queryByDisplayValue(name)).toBeNull();
+  });
+
+  it('entfernt eine neue, leere Zeile ohne Rückfrage', () => {
+    renderScreen();
+    fireEvent.press(screen.getByText('Raum hinzufügen'));
+    fireEvent.press(screen.getAllByText('Entfernen')[2]!);
+
+    expect(screen.getAllByLabelText('Raumkennung')).toHaveLength(1);
+    expect(screen.queryByText('Abbrechen')).toBeNull();
   });
 });

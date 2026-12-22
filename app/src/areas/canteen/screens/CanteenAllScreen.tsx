@@ -4,12 +4,15 @@ import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@/theme';
+import { useAktualisieren } from '@/ui/aktualisieren';
 import { Screen } from '@/ui/Screen';
 import { AsyncStates, type QueryLike } from '@/ui/state/AsyncStates';
 import { useMensen, useSpeisepläne, type Gericht } from '../api';
 import { useGerichtFilter, type GerichtKennzeichen } from '../filter';
 import { gruppiereNachKategorie } from '../consolidate';
+import { formatDatum } from '../datum';
 import { preisText } from '../preise';
+import { AllergeneZusatzstoffe, Co2Angabe, GerichtName } from '../ui/GerichtAngaben';
 import { isoHeute } from '../tageswahl';
 import { AnkerListe } from '@/ui/AnkerListe';
 
@@ -56,21 +59,24 @@ export function CanteenAllScreen() {
   };
 
   const { colors } = useTheme();
+  const { refreshControl, knopf } = useAktualisieren(aggregat.refetch);
 
   return (
     <Screen tight>
-      <Text style={[styles.datum, { color: colors.textMuted }]}>{datum}</Text>
+      <Text style={[styles.datum, { color: colors.textMuted }]}>{formatDatum(datum, t)}</Text>
       <AsyncStates
         query={aggregat}
         isEmpty={(d) => d.abschnitte.length === 0}
         emptyTitle={t('mensa.keinAngebotTitel')}
         emptyNextStep={t('mensa.alleMensenLeerHinweis')}
+        emptyAction={knopf}
       >
         {(d) => (
           <AnkerListe
             chips={d.abschnitte.map((a) => ({ id: a.id, titel: a.name }))}
             contentContainerStyle={styles.liste}
-            scrollProps={{ showsVerticalScrollIndicator: false }}
+            scrollProps={{ refreshControl, showsVerticalScrollIndicator: false }}
+            fuss={knopf}
             abschnitte={d.abschnitte.map((a) => ({
               id: a.id,
               inhalt: (
@@ -118,12 +124,13 @@ function MensaAbschnitt({
                 accessibilityState={istBetroffen ? { disabled: true } : undefined}
                 accessibilityHint={istBetroffen ? t('mensa.durchFilterBetroffen') : undefined}
               >
-                <Text style={[styles.bezeichnung, { color: colors.text }]}>{g.bezeichnung}</Text>
+                <GerichtName gericht={g} />
                 {g.kennzeichnungen && g.kennzeichnungen.length > 0 ? (
                   <Text style={[styles.klein, { color: colors.textMuted }]}>
                     {g.kennzeichnungen.join(' · ')}
                   </Text>
                 ) : null}
+                <Co2Angabe klasse={g.co2Klasse} />
                 <Text style={[styles.klein, { color: colors.text }]}>
                   {t('mensa.preise', {
                     studierende: preisText(g.preisStudierende),
@@ -131,11 +138,7 @@ function MensaAbschnitt({
                     gaeste: preisText(g.preisGaeste),
                   })}
                 </Text>
-                {g.zusatzstoffe && g.zusatzstoffe.length > 0 ? (
-                  <Text style={[styles.klein, { color: colors.textMuted }]}>
-                    {t('mensa.zusatzstoffe', { liste: g.zusatzstoffe.join(', ') })}
-                  </Text>
-                ) : null}
+                <AllergeneZusatzstoffe gericht={g} />
               </View>
             );
           })}
@@ -154,6 +157,5 @@ const styles = StyleSheet.create({
   gruppeTitel: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
   karte: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 4 },
   ausgegraut: { opacity: 0.4 },
-  bezeichnung: { fontSize: 15, fontWeight: '600' },
   klein: { fontSize: 13 },
 });

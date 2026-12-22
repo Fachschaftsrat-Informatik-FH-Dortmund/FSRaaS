@@ -1,5 +1,4 @@
-import { Alert } from 'react-native';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { AppError } from '@/errors/AppError';
 import { ThemeProvider } from '@/theme';
@@ -56,7 +55,6 @@ describe('ADMIN-F-070 Rollen zuweisen und entziehen', () => {
   });
 
   it('meldet einen unbekannten Benutzernamen als eigenen Hinweis', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     mockMutate.mockRejectedValueOnce(
       new AppError({ kind: 'notFound', message: 'x', code: 'konto_unbekannt', status: 404, retryable: false }),
     );
@@ -65,15 +63,12 @@ describe('ADMIN-F-070 Rollen zuweisen und entziehen', () => {
     fireEvent.changeText(screen.getByPlaceholderText('Benutzername'), 'niemand');
     fireEvent.press(screen.getByText('Als FSR-Redaktion hinzufügen'));
 
-    await waitFor(() =>
-      expect(alert).toHaveBeenCalledWith('Kein Konto mit diesem Benutzernamen gefunden.'),
-    );
+    expect(await screen.findByText(/Kein Konto mit diesem Benutzernamen gefunden/)).toBeTruthy();
   });
 });
 
 describe('ADMIN-F-080 Aussperrschutz (Rückmeldung in der App)', () => {
   it('zeigt den Hinweis „letzte Redaktionsrolle", wenn der Server den Entzug ablehnt', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     mockMutate.mockRejectedValueOnce(
       new AppError({ kind: 'server', message: 'x', code: 'letzte_redaktion', status: 409, retryable: false }),
     );
@@ -82,8 +77,6 @@ describe('ADMIN-F-080 Aussperrschutz (Rückmeldung in der App)', () => {
     fireEvent.press(screen.getByText('✓ FSR-Redaktion'));
     fireEvent.press(screen.getByText('Rollen speichern'));
 
-    await waitFor(() =>
-      expect(alert).toHaveBeenCalledWith('Die letzte verbleibende FSR-Redaktions-Rolle kann nicht entzogen werden.'),
-    );
+    expect(await screen.findByText(/Die letzte verbleibende FSR-Redaktions-Rolle kann nicht entzogen werden/)).toBeTruthy();
   });
 });

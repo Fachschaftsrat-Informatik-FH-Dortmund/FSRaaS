@@ -1,7 +1,8 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
 import { logError } from '@/errors/AppError';
-import { readJson, writeJson } from '@/storage/kv';
+import { readJson, readRaw, writeJson } from '@/storage/kv';
+import { bestaetigeSicherung, sichere, verwerfeSicherung, type Fund, type Gesichert } from './planSicherung';
 import type { PlanEntry, Weekday } from './typen';
 import { isoDatumVon } from './wochenansicht';
 import { wochentagVonDatum } from './wochenrechnung';
@@ -15,9 +16,9 @@ import { wochentagVonDatum } from './wochenrechnung';
 // `openspec/specs/data-and-storage/spec.md`): Ein inkonsistenter gespeicherter
 // Bestand wird NICHT kommentarlos gelöscht. Jeder Eintrag wird einzeln
 // geprüft; ein Eintrag, der nicht dem erwarteten Schema entspricht, wird
-// protokolliert und übersprungen, der lesbare Rest bleibt erhalten. Die Zahl
-// der verworfenen Einträge wird über den Hook ausgewiesen, damit ein
-// Bildschirm die Nutzerin informieren kann (SEC-F-060).
+// protokolliert und übersprungen, der lesbare Rest bleibt erhalten. Nicht
+// Lesbares wird vor dem ersten Schreiben gesichert (`planSicherung.ts`), und der
+// Hook weist es aus, damit die Wochenansicht darauf hinweisen kann (SEC-F-060).
 
 const KEY = 'scheduleEntries';
 
@@ -148,45 +149,119 @@ function bereinige(roh: unknown): Bereinigt {
 }
 
 let snapshot: PlanEntry[] = [];
-let verworfeneAnzahl = 0;
+let offeneAnzahl = 0;
+let ganzUnlesbar = false;
 let geladen = false;
 let ladeGestartet = false;
+let ladenGescheitert = false;
+let sicherung: Promise<void> | null = null;
+/** Schreibvorgänge laufen nacheinander, jeder erst nach der Sicherung. */
+let schreibKette: Promise<unknown> = Promise.resolve();
 const hoerer = new Set<() => void>();
 
 function melden() {
   for (const h of hoerer) h();
 }
 
+/** Roher Text als Wert; `undefined` = nichts gespeichert oder kein JSON. */
+function alsWert(roh: string | null): unknown {
+  if (roh === null) return undefined;
+  try {
+    return JSON.parse(roh) as unknown;
+  } catch (error) {
+    logError('planStore.load.keinJson', error);
+    return undefined;
+  }
+}
+
+/** Was im gespeicherten Text ein Schreibvorgang vernichten würde. */
+function nichtLesbares(roh: string | null): Fund[] {
+  if (roh === null) return [];
+  const wert = alsWert(roh);
+  if (ladenGescheitert || wert === undefined || (wert !== null && !Array.isArray(wert))) {
+    return [{ roh, ganzerBestand: true }];
+  }
+  return (wert ?? [])
+    .filter((e) => !istGueltigerEintrag(e))
+    .map((e) => ({ roh: JSON.stringify(e), ganzerBestand: false }));
+}
+
+function uebernimmOffene(liste: readonly Gesichert[]) {
+  const offen = liste.filter((g) => !g.bestaetigt);
+  offeneAnzahl = offen.length;
+  ganzUnlesbar = offen.some((g) => g.ganzerBestand);
+}
+
+/** Einmal je Lauf; nach einem Fehlschlag versucht es der nächste Aufruf erneut. */
+function bestandSichern(): Promise<void> {
+  sicherung ??= readRaw(KEY)
+    .then((roh) => sichere(nichtLesbares(roh)))
+    .then(uebernimmOffene)
+    .catch((error) => {
+      sicherung = null;
+      throw error;
+    });
+  return sicherung;
+}
+
+async function laden(): Promise<void> {
+  try {
+    const ergebnis = bereinige(alsWert(await readRaw(KEY)));
+    snapshot = ergebnis.entries;
+    offeneAnzahl = ergebnis.verworfen;
+  } catch (error) {
+    ladenGescheitert = true;
+    logError('planStore.load', error);
+  }
+  try {
+    await bestandSichern();
+  } catch (error) {
+    logError('planStore.sicherung', error);
+  }
+}
+
 function subscribe(cb: () => void): () => void {
   hoerer.add(cb);
   if (!ladeGestartet) {
     ladeGestartet = true;
-    readJson<unknown>(KEY, [])
-      .then((roh) => {
-        const ergebnis = bereinige(roh);
-        snapshot = ergebnis.entries;
-        verworfeneAnzahl = ergebnis.verworfen;
-      })
-      .catch((error) => logError('planStore.load', error))
-      .finally(() => {
-        geladen = true;
-        melden();
-      });
+    void laden().finally(() => {
+      geladen = true;
+      melden();
+    });
   }
   return () => {
     hoerer.delete(cb);
   };
 }
 
-function schreiben(next: PlanEntry[]) {
+function anhaengen(schritt: () => Promise<void>) {
+  schreibKette = schreibKette.then(schritt).catch((error) => logError('planStore.save', error));
+}
+
+function schreiben(next: PlanEntry[], sicherungVerwerfen = false) {
   snapshot = next;
   geladen = true;
   melden();
-  writeJson(KEY, next).catch((error) => logError('planStore.save', error));
+  anhaengen(async () => {
+    await bestandSichern();
+    if (sicherungVerwerfen) {
+      await verwerfeSicherung();
+      uebernimmOffene([]);
+      melden();
+    }
+    await writeJson(KEY, next);
+  });
+}
+
+/** Requirement „Kein kommentarloses Löschen …": Hinweis für die gesicherten Einträge abweisen. */
+function sicherungBestaetigen() {
+  uebernimmOffene([]);
+  melden();
+  anhaengen(bestaetigeSicherung);
 }
 
 export function readScheduleEntries(): Promise<PlanEntry[]> {
-  return readJson<unknown>(KEY, []).then((roh) => bereinige(roh).entries);
+  return schreibKette.then(() => readJson<unknown>(KEY, [])).then((roh) => bereinige(roh).entries);
 }
 
 /**
@@ -216,16 +291,21 @@ export function wiederkehrendAusZeitraum(gueltigVon: number | null, gueltigBis: 
 /** Nur für Tests: Modulzustand zurücksetzen. */
 export function __resetScheduleEntriesForTest(): void {
   snapshot = [];
-  verworfeneAnzahl = 0;
+  offeneAnzahl = 0;
+  ganzUnlesbar = false;
   geladen = false;
   ladeGestartet = false;
+  ladenGescheitert = false;
+  sicherung = null;
+  schreibKette = Promise.resolve();
   hoerer.clear();
 }
 
 export function useScheduleEntries() {
   const entries = useSyncExternalStore(subscribe, () => snapshot);
   const loaded = useSyncExternalStore(subscribe, () => geladen);
-  const verworfeneEintraegeAnzahl = useSyncExternalStore(subscribe, () => verworfeneAnzahl);
+  const verworfeneEintraegeAnzahl = useSyncExternalStore(subscribe, () => offeneAnzahl);
+  const bestandUnlesbar = useSyncExternalStore(subscribe, () => ganzUnlesbar);
 
   const hinzufuegen = useCallback((entry: PlanEntry) => schreiben([...snapshot, entry]), []);
 
@@ -331,7 +411,8 @@ export function useScheduleEntries() {
    * Prüfungen gehen mit: Sie lassen sich aus dem Prüfungsbestand neu übernehmen.
    */
   const clear = useCallback((eigeneMitentfernen: boolean = false) => {
-    schreiben(eigeneMitentfernen ? [] : snapshot.filter((e) => e.kind === 'eigen'));
+    // Die Sicherung kann eigene Termine enthalten und geht nur mit ihnen.
+    schreiben(eigeneMitentfernen ? [] : snapshot.filter((e) => e.kind === 'eigen'), eigeneMitentfernen);
   }, []);
 
   /**
@@ -363,6 +444,8 @@ export function useScheduleEntries() {
     entries,
     loaded,
     verworfeneEintraegeAnzahl,
+    bestandUnlesbar,
+    sicherungBestaetigen,
     hinzufuegen,
     aktualisieren,
     entfernen,

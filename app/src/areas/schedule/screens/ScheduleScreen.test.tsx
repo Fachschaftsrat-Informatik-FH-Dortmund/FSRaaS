@@ -1218,3 +1218,30 @@ describe('Kennzeichnung vorlesungsfreier Wochen', () => {
     expect(screen.queryByTestId('kachel-analysis')).toBeNull();
   });
 });
+
+describe('Kein kommentarloses Löschen bei inkonsistentem Bestand', () => {
+  beforeEach(() => jest.spyOn(console, 'error').mockImplementation(() => {}));
+  afterEach(() => jest.restoreAllMocks());
+
+  async function mitRohbestand(roh: unknown) {
+    await seed([]);
+    await writeJson('scheduleEntries', roh);
+    __resetScheduleEntriesForTest();
+    await zeige();
+  }
+
+  it('nennt die Zahl der nicht lesbaren Einträge, bis die Nutzerin „Verstanden" wählt', async () => {
+    await mitRohbestand([ANALYSIS, { id: 'a' }, { id: 'b' }]);
+
+    expect(await screen.findByText(/2 gespeicherte Einträge deines Stundenplans ließen sich nicht lesen/)).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Verstanden'));
+
+    await waitFor(() => expect(screen.queryByText(/nicht lesen/)).toBeNull());
+  });
+
+  it('weist auch beim leeren Plan auf einen nicht lesbaren Gesamtbestand hin', async () => {
+    await mitRohbestand({ irgendwas: true });
+
+    expect(await screen.findByText(/Dein gespeicherter Stundenplan ließ sich nicht lesen/)).toBeTruthy();
+  });
+});

@@ -1,5 +1,6 @@
+import { RefreshControl } from 'react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react-native';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -140,5 +141,59 @@ describe('MENSA-F-210 Gericht mit festgelegter Unverträglichkeit ausgegraut sta
     // In der Hauptansicht wäre „Curry" ausgeblendet — hier bleibt es im Baum.
     await waitFor(() => expect(screen.getByText('Curry')).toBeTruthy());
     expect(screen.getByText('Bolognese')).toBeTruthy();
+  });
+});
+
+describe('Gerichtsangaben — Kategorie, Bezeichnung, Preise, Zusatzstoffe', () => {
+  it('nennt den Tag im selben Format wie die Hauptansicht', () => {
+    renderScreen();
+    expect(screen.getByText('Freitag, 04.09.2026')).toBeTruthy();
+    expect(screen.queryByText('2026-09-04')).toBeNull();
+  });
+
+  it('weist Allergene getrennt von den Zusatzstoffen aus', async () => {
+    mockPlaene = { Mensa: qr([gericht({ allergene: ['Fisch'], zusatzstoffe: ['Fisch', 'Farbstoff'] })]) };
+    renderScreen();
+
+    expect(await screen.findByText('Allergene: Fisch')).toBeTruthy();
+    expect(screen.getByText('Zusatzstoffe: Farbstoff')).toBeTruthy();
+  });
+});
+
+describe('Gerichtsbezeichnung nach Komponenten gegliedert', () => {
+  it('zeigt die erste Komponente als Namen, die weiteren darunter', async () => {
+    mockPlaene = { Mensa: qr([gericht({ komponenten: ['Kabeljau', 'Dillsauce', 'Salat'] })]) };
+    renderScreen();
+
+    expect(await screen.findByText('Kabeljau')).toBeTruthy();
+    expect(screen.getByText('Dillsauce, Salat')).toBeTruthy();
+  });
+});
+
+describe('Anzeige der CO₂-Klasse am Gericht', () => {
+  it('nennt die Klasse und kennzeichnet die beste als Klimateller', async () => {
+    mockPlaene = { Mensa: qr([gericht({ co2Klasse: 'A' })]) };
+    renderScreen();
+
+    expect(await screen.findByText('CO₂-Klasse A')).toBeTruthy();
+    expect(screen.getByText('Klimateller')).toBeTruthy();
+  });
+});
+
+describe('Manuelle Aktualisierungsgeste für abrufbare entfernte Daten', () => {
+  it('lädt die Speisepläne durch Ziehen und über die Aktion neu', () => {
+    renderScreen();
+
+    fireEvent(screen.UNSAFE_getByType(RefreshControl), 'refresh');
+    fireEvent.press(screen.getByRole('button', { name: 'Aktualisieren' }));
+
+    expect(mockPlaene.Mensa.refetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('zeigt den Anzeiger bei automatischem Nachladen nicht', () => {
+    mockPlaene = { Mensa: { ...qr([gericht()]), isFetching: true } };
+    renderScreen();
+
+    expect(screen.UNSAFE_getByType(RefreshControl).props.refreshing).toBe(false);
   });
 });

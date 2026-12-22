@@ -1,3 +1,4 @@
+import { RefreshControl } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
@@ -265,5 +266,19 @@ describe('Benachrichtigung bei Prüfungsplan-Aktualisierung', () => {
     await waitFor(() => expect(screen.getByText(/konnten nicht/)).toBeTruthy());
     expect(await gemerkt()).toBe('stand-1');
     expect(await readScheduleEntries()).toEqual([EINTRAG]);
+  });
+});
+
+describe('Manuelle Aktualisierungsgeste für abrufbare entfernte Daten', () => {
+  it('ruft den Prüfungsbestand durch Ziehen und über die Aktion neu ab', async () => {
+    zeige(<PruefungenScreen />);
+    await screen.findByText('Softwaretechnik 1');
+    const abrufe = () => mockGet.mock.calls.filter(([p]) => p === '/stundenplan/pruefungsplan').length;
+
+    const vorher = abrufe();
+    fireEvent(screen.UNSAFE_getByType(RefreshControl), 'refresh');
+    await waitFor(() => expect(abrufe()).toBe(vorher + 1));
+    fireEvent.press(screen.getByRole('button', { name: 'Aktualisieren' }));
+    await waitFor(() => expect(abrufe()).toBe(vorher + 2));
   });
 });

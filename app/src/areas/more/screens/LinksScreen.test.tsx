@@ -1,4 +1,4 @@
-import { Linking } from 'react-native';
+import { RefreshControl, Linking } from 'react-native';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -93,5 +93,19 @@ describe('Ferngepflegte Liste externer Links und Downloads', () => {
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Erneut versuchen' })).toBeTruthy());
     expect(screen.queryByText('Noch keine Links')).toBeNull();
+  });
+});
+
+describe('Manuelle Aktualisierungsgeste für abrufbare entfernte Daten', () => {
+  it('ruft die Links durch Ziehen und über die Aktion neu ab', async () => {
+    liefere([{ bezeichnung: 'Wiki', url: 'https://wiki.example' }]);
+    zeige();
+    await screen.findByRole('link', { name: 'Wiki' });
+
+    get.mockClear();
+    fireEvent(screen.UNSAFE_getByType(RefreshControl), 'refresh');
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
+    fireEvent.press(screen.getByRole('button', { name: 'Aktualisieren' }));
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
   });
 });

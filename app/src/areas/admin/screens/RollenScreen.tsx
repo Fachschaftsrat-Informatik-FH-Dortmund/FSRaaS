@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppError } from '@/errors/AppError';
@@ -8,6 +8,7 @@ import { AppButton } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 import { AsyncStates } from '@/ui/state/AsyncStates';
 import { AdminGate } from '../ui/AdminGate';
+import { Meldung } from '../ui/Meldung';
 import { useAdminApi, type Rollenzuweisung } from '../api';
 
 type Rolle = 'fsr-redaktion' | 'moderation';
@@ -22,6 +23,7 @@ export function RollenScreen() {
   const { colors } = useTheme();
   const { rollen, rollenSpeichern } = useAdminApi();
   const [neuKonto, setNeuKonto] = useState('');
+  const [fehler, setFehler] = useState<{ kontoId: string; schluessel: string } | null>(null);
 
   if (rollen.isError) {
     const err = AppError.from(rollen.error);
@@ -37,6 +39,7 @@ export function RollenScreen() {
   }
 
   async function speichern(kontoId: string, rollenNeu: Rolle[]) {
+    setFehler(null);
     try {
       await rollenSpeichern.mutateAsync({ kontoId, rollen: rollenNeu });
     } catch (error) {
@@ -49,7 +52,7 @@ export function RollenScreen() {
             : err.code === 'authentik_nicht_verfuegbar'
               ? 'admin.roles.unavailable'
               : 'admin.saveError';
-      Alert.alert(t(schluessel));
+      setFehler({ kontoId, schluessel });
     }
   }
 
@@ -64,7 +67,12 @@ export function RollenScreen() {
           {(list) => (
             <View style={styles.list}>
               {list.map((z) => (
-                <Zeile key={z.kontoId} zuweisung={z} onSpeichern={speichern} />
+                <Zeile
+                  key={z.kontoId}
+                  zuweisung={z}
+                  onSpeichern={speichern}
+                  fehler={fehler?.kontoId === z.kontoId ? fehler.schluessel : null}
+                />
               ))}
               <View style={styles.addBox}>
                 <Text style={[styles.addLabel, { color: colors.text }]}>{t('admin.roles.addLabel')}</Text>
@@ -88,6 +96,9 @@ export function RollenScreen() {
                   }}
                   disabled={!neuKonto.trim() || rollenSpeichern.isPending}
                 />
+                {fehler && !list.some((z) => z.kontoId === fehler.kontoId) ? (
+                  <Meldung text={t(fehler.schluessel)} fehler />
+                ) : null}
               </View>
             </View>
           )}
@@ -100,9 +111,12 @@ export function RollenScreen() {
 function Zeile({
   zuweisung,
   onSpeichern,
+  fehler,
 }: {
   zuweisung: Rollenzuweisung;
   onSpeichern: (kontoId: string, rollen: Rolle[]) => void;
+  /** i18n-Schlüssel der Ablehnung zu diesem Konto. */
+  fehler: string | null;
 }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -144,6 +158,7 @@ function Zeile({
           onPress={() => onSpeichern(zuweisung.kontoId, rollenState)}
         />
       ) : null}
+      {fehler ? <Meldung text={t(fehler)} fehler /> : null}
     </View>
   );
 }

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@/theme';
 import { AppButton, MessageView, SegmentedControl } from '@/ui/primitives';
+import { useAktualisieren } from '@/ui/aktualisieren';
 import { AsyncStates, type QueryLike } from '@/ui/state/AsyncStates';
 import { useKuratierteRaeume, useLaufwege, useRaumuebersicht } from '../api';
 import {
@@ -61,6 +62,10 @@ export function FreieRaeumeSicht() {
       ? { ...frei, data: frei.data && { raeume: frei.data, naehe: undefined } }
       : kombiniere(frei, laufwege, (raeume, wege) => ({ raeume, naehe: nachFussweg(raeume, wege, referenz) }));
 
+  const { refreshControl, knopf } = useAktualisieren(() =>
+    Promise.all([uebersicht.refetch(), kuratiert.refetch(), ...(referenz !== null ? [laufwege.refetch()] : [])]),
+  );
+
   const verschieben = (schritte: number) => setStart((s) => verschiebeStart(s, schritte, new Date()));
   const heute = new Date();
 
@@ -78,6 +83,7 @@ export function FreieRaeumeSicht() {
           onPress={() => setFilter(OHNE_FILTER)}
         />
       ) : null}
+      {knopf}
     </>
   );
   const zeitraumZeile = (
@@ -158,7 +164,7 @@ export function FreieRaeumeSicht() {
         {({ raeume, naehe }) => {
           if (naehe === null) {
             return (
-              <ScrollView>
+              <ScrollView refreshControl={refreshControl}>
                 <MessageView
                   symbol="—"
                   title={t('raum.naehe.keineDatenTitel', { roomId: referenz })}
@@ -170,7 +176,7 @@ export function FreieRaeumeSicht() {
           }
           if (naehe && naehe.raeume.length === 0) {
             return (
-              <ScrollView>
+              <ScrollView refreshControl={refreshControl}>
                 <MessageView
                   symbol="—"
                   title={t('raum.naehe.keinNaherTitel')}
@@ -186,7 +192,7 @@ export function FreieRaeumeSicht() {
             );
           }
           return (
-            <ScrollView contentContainerStyle={styles.liste}>
+            <ScrollView contentContainerStyle={styles.liste} refreshControl={refreshControl}>
               {zeitraumZeile}
               {naehe ? naehe.raeume.map((r) => karte(r, r)) : raeume.map((r) => karte(r))}
               {naehe && naehe.ohneFussweg > 0 ? (
@@ -195,6 +201,7 @@ export function FreieRaeumeSicht() {
                   <AppButton variant="secondary" label={t('raum.naehe.allgemeineSuche')} onPress={allgemeineSuche} />
                 </View>
               ) : null}
+              {knopf}
             </ScrollView>
           );
         }}

@@ -1,3 +1,4 @@
+import { RefreshControl } from 'react-native';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react-native';
 
@@ -29,6 +30,7 @@ afterAll(() => {
 });
 const inStunden = (h: number) => new Date(jetzt + h * STUNDE).toISOString();
 
+const mockRefetch = jest.fn();
 function mockQ<T>(data: T, over: Record<string, unknown> = {}) {
   return {
     data,
@@ -38,7 +40,7 @@ function mockQ<T>(data: T, over: Record<string, unknown> = {}) {
     isStale: false,
     error: null,
     dataUpdatedAt: jetzt,
-    refetch: jest.fn(),
+    refetch: mockRefetch,
     ...over,
   };
 }
@@ -346,5 +348,28 @@ describe('Raum als besetzt melden', () => {
     expect(leseWarteschlange(client)).toEqual([
       expect.objectContaining({ art: 'besetztMeldung', auftrag: expect.objectContaining({ nutzdaten: { roomId: 'C.E.40' } }) }),
     ]);
+  });
+});
+
+describe('Manuelle Aktualisierungsgeste für abrufbare entfernte Daten', () => {
+  it.each(['Freie Räume', 'Übersicht', 'Läuft gerade'])('lädt in der Sicht „%s" durch Ziehen und über die Aktion neu', (sicht) => {
+    renderScreen();
+    if (sicht !== 'Freie Räume') fireEvent.press(screen.getByRole('radio', { name: sicht }));
+
+    fireEvent(screen.UNSAFE_getByType(RefreshControl), 'refresh');
+    expect(mockRefetch).toHaveBeenCalled();
+
+    mockRefetch.mockClear();
+    fireEvent.press(screen.getByRole('button', { name: 'Aktualisieren' }));
+    expect(mockRefetch).toHaveBeenCalled();
+  });
+
+  it('bietet die Aktion auch im Leerzustand an', () => {
+    mockRaeume = [];
+    renderScreen();
+    fireEvent.press(screen.getByRole('radio', { name: 'Läuft gerade' }));
+
+    fireEvent.press(screen.getByRole('button', { name: 'Aktualisieren' }));
+    expect(mockRefetch).toHaveBeenCalled();
   });
 });
