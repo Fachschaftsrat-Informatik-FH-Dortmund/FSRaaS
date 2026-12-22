@@ -3,6 +3,7 @@ import { defaultShouldDehydrateQuery } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { beobachteBewertungsWarteschlange, EIGENE_ABFRAGE, gleicheVormerkungenAb } from '@/areas/canteen/bewertungen';
 import { AuthProvider } from '@/auth/AuthProvider';
 import { ConsentProvider } from '@/consent/ConsentProvider';
 import { LanguageProvider } from '@/i18n/LanguageProvider';
@@ -22,6 +23,7 @@ export function Providers({ children }: { children: ReactNode }) {
     // Vor der Wiederherstellung: Ein wiederhergestellter Warteschlangen-Eintrag
     // findet seine Funktion nur über die registrierten Vorgaben.
     registriereSchreibvorgaenge(client, SCHREIBVORGAENGE);
+    beobachteBewertungsWarteschlange(client);
     return client;
   });
 
@@ -33,17 +35,22 @@ export function Providers({ children }: { children: ReactNode }) {
           persister: queryPersister,
           maxAge: persistMaxAge,
           // Verwaltungsdaten sind ausschließlich online nutzbar (ADMIN Abschnitt 8)
-          // und enthalten Kontonamen — nicht auf die Platte schreiben.
+          // und enthalten Kontonamen — nicht auf die Platte schreiben. Die eigenen
+          // Bewertungen hält allein die Spiegelung (areas/canteen).
           dehydrateOptions: {
             shouldDehydrateQuery: (query) =>
-              defaultShouldDehydrateQuery(query) && query.queryKey[0] !== 'verwaltung',
+              defaultShouldDehydrateQuery(query) &&
+              query.queryKey[0] !== 'verwaltung' && query.queryKey[0] !== EIGENE_ABFRAGE,
             // Offline-Schreib-Warteschlange (ARCH-F-120/DATA-F-100): wartende,
             // laufende und fehlgeschlagene Einträge überdauern den Neustart.
             // Alle übrigen Mutationen (Verwaltung) bleiben flüchtig (ARCH-F-125).
             shouldDehydrateMutation: sollEintragPersistieren,
           },
         }}
-        onSuccess={() => setzeWarteschlangeFort(queryClient)}
+        onSuccess={() => {
+          setzeWarteschlangeFort(queryClient);
+          gleicheVormerkungenAb(queryClient);
+        }}
       >
         <ThemeProvider>
           <LanguageProvider>

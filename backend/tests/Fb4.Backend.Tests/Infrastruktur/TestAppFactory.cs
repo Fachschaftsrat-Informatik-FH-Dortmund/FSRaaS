@@ -68,13 +68,13 @@ public sealed class TestAppFactory : WebApplicationFactory<Program>
         return client;
     }
 
-    public string TokenMit(params string[] gruppen)
+    public string TokenMit(params string[] gruppen) => TokenFuer("konto-test", gruppen);
+
+    /// <summary>Token eines bestimmten Kontos; ohne <paramref name="sub"/> fehlt der Claim.</summary>
+    public string TokenFuer(string? sub, params string[] gruppen)
     {
-        var claims = new List<Claim>
-        {
-            new("sub", "konto-test"),
-            new("preferred_username", "Testkonto"),
-        };
+        var claims = new List<Claim> { new("preferred_username", "Testkonto") };
+        if (sub is not null) claims.Add(new("sub", sub));
         claims.AddRange(gruppen.Select(g => new Claim("groups", g)));
 
         var token = new JwtSecurityToken(

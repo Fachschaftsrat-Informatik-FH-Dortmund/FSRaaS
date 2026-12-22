@@ -71,6 +71,22 @@ public sealed class MensaQuelle(Fb4DbContext db, FsrMensaClient quelle, TimeProv
     }
 
     /// <summary>
+    /// Gerichtsschluessel eines Tages fuer die Bewertungsuebersicht, ohne Legende
+    /// und Datenstand. Der Schluessel entsteht immer aus den deutschen Zeilen und
+    /// haengt deshalb nicht von der Oberflaechensprache ab.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> SchluesselAsync(string mensaId, DateOnly datum, CancellationToken ct)
+    {
+        var quelleId = await QuelleIdAsync(mensaId, ct);
+        var tag = FsrMensaClient.Pruefen(await quelle.TagAsync(quelleId, datum, ct));
+
+        return (tag.Categories ?? [])
+            .SelectMany(k => (k.Meals ?? []).Select(m => FsrMensaClient.Abbilden(m, k.Name ?? "", "de").Schluessel))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+    }
+
+    /// <summary>
     /// Oeffnungs- und Schliessangaben einer Mensa, durchgereicht aus INT-020.
     /// Maßgeblich fuer „geoeffnet oder geschlossen" — das Fehlen von Gerichten ist
     /// es nicht (Capability <c>canteen</c>).

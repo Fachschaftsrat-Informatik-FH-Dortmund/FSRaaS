@@ -21,11 +21,7 @@ public static class MensaEndpoints
             [FromHeader(Name = "Accept-Language")] string? sprache,
             MensaQuelle quelle, CancellationToken ct) =>
         {
-            if (!DateOnly.TryParse(datum, CultureInfo.InvariantCulture, out var tag))
-                throw ApiException.BadRequest("datum_ungueltig", "Das Datum muss im Format JJJJ-MM-TT angegeben sein.");
-
-            if (!await quelle.MensaBekanntAsync(mensaId, ct))
-                throw ApiException.NotFound("mensa_unbekannt", $"Keine Mensa mit der Kennung „{mensaId}“.");
+            var tag = await PruefeTagUndMensaAsync(mensaId, datum, quelle, ct);
 
             var (gerichte, stand, naechsteOeffnung) = await quelle.TagAsync(mensaId, tag, Sprache(sprache), ct);
             return Results.Ok(new { gerichte, standAlter = stand, naechsteOeffnung });
@@ -48,6 +44,19 @@ public static class MensaEndpoints
         }).KontofreiLesen().WithTags("mensa");
 
         return app;
+    }
+
+    /// <summary>Gemeinsame Prüfung von Speiseplan und Bewertungen eines Tages.</summary>
+    internal static async Task<DateOnly> PruefeTagUndMensaAsync(
+        string mensaId, string datum, MensaQuelle quelle, CancellationToken ct)
+    {
+        if (!DateOnly.TryParse(datum, CultureInfo.InvariantCulture, out var tag))
+            throw ApiException.BadRequest("datum_ungueltig", "Das Datum muss im Format JJJJ-MM-TT angegeben sein.");
+
+        if (!await quelle.MensaBekanntAsync(mensaId, ct))
+            throw ApiException.NotFound("mensa_unbekannt", $"Keine Mensa mit der Kennung „{mensaId}“.");
+
+        return tag;
     }
 
     /// <summary>

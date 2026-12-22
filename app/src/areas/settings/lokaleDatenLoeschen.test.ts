@@ -30,6 +30,8 @@ async function befuellen() {
   // Sicherung nicht lesbarer Stundenplan-Einträge (`schedule/planSicherung.ts`).
   await AsyncStorage.setItem('fb4:scheduleEntriesSicherung', '[]');
   await AsyncStorage.setItem('fb4:query-cache', '{}');
+  await AsyncStorage.setItem('fb4:eigeneBewertungen', '{"kontoId":"a"}');
+  await AsyncStorage.setItem('fb4:favoriteDishNotification', '"aus"');
 }
 
 beforeEach(async () => {

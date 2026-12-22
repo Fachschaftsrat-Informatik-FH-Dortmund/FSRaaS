@@ -114,7 +114,9 @@
     "appLabel": "About the app",
     "version": "Version: {{version}}",
     "build": "Build number: {{build}}",
-    "nichtVerfuegbar": "not available"
+    "nichtVerfuegbar": "not available",
+    "favoriteDishNotification": "Notify me when a favourite dish is served",
+    "favoriteDishNotificationBlocked": "To get this notice, turn on notifications in your system settings."
   },
   "ticket": {
     "leerTitel": "No ticket stored yet",
@@ -212,10 +214,8 @@
     "alleAusgeblendetTitel": "Everything hidden",
     "alleAusgeblendetHinweis": "Nothing is left after your filters. Adjust them via the access at the top right.",
     "durchFilterBetroffen": "Excluded by one of your filters.",
-    "lieblingMarkieren": "Mark as favourite dish",
-    "lieblingEntfernen": "Remove favourite mark",
     "benachrichtigungAusTitel": "Notifications are off",
-    "benachrichtigungAusHinweis": "The mark is saved. To be notified when your favourite dish is served, enable notifications in the system settings.",
+    "benachrichtigungAusHinweis": "Your rating is saved. To be told when your favourite dish is served, enable notifications in the system settings.",
     "preise": "Students {{studierende}} · Staff {{mitarbeitende}} · Guests {{gaeste}}",
     "preisEinzeln": "{{gruppe}} {{preis}}",
     "zusatzstoffe": "Additives: {{liste}}",
@@ -285,7 +285,8 @@
       "27": "All types of nuts"
     },
     "allergenGruppeAllgemein": "All subgroups of {{stamm}}",
-    "co2AusschliessenTitel": "Exclude CO₂ classes"
+    "co2AusschliessenTitel": "Exclude CO₂ classes",
+    "lieblingsgericht": "♥ Favourite dish"
   },
   "schedule": {
     "einrichtungTitel": "Setup",
@@ -1040,5 +1041,49 @@
       "benachrichtigungen": "Notifications",
       "hintergrundaufgabe": "Background check"
     }
+  },
+  "bewertung": {
+    "stufe": {
+      "1": "bad",
+      "2": "good",
+      "3": "very good"
+    },
+    "vorlesen_one": "Rating: {{stufe}}, {{count}} rating",
+    "vorlesen_other": "Rating: {{stufe}}, {{count}} ratings",
+    "gerichtTitel": "Dish",
+    "oeffnenHinweis": "Opens details and rating",
+    "titel": "Ratings",
+    "gesamt": "Overall:",
+    "heute": "Today:",
+    "keineHeute": "no rating yet today",
+    "keine": "No ratings yet – be the first!",
+    "laden": "Loading ratings …",
+    "ladefehler": "Ratings could not be loaded.",
+    "offline": "Ratings are not available without a connection.",
+    "deine": "Your rating",
+    "frueher": "Your rating is from an earlier day. You can rate again today.",
+    "anmelden": "Sign in to rate.",
+    "nichtVerfuegbar": "Sign-in is not set up here. You cannot rate.",
+    "anmeldungFehler": "Sign-in failed. Nothing was saved.",
+    "speichernFehler": "That did not work. Please try again.",
+    "lieblingsHinweis": "Very good means this is a favourite dish. You may then get a notification. You can turn it off in the settings.",
+    "wartet": "Will be sent once you are back online.",
+    "laeuft": "Sending …",
+    "fehler": {
+      "uebertragen": "Your rating was not sent.",
+      "loeschen": "Deleting did not work.",
+      "bereitsBewertet": "Already rated today on another device.",
+      "anderesKonto": "Not sent: you rated with a different account."
+    },
+    "aufStufeAendern": "Change to “{{stufe}}”",
+    "eigeneLadefehler": "Your ratings could not be loaded.",
+    "eigeneNeuLaden": "Reload your ratings",
+    "loeschen": "Delete rating",
+    "loeschenFrage": "All your ratings of this dish will be removed. Really delete?",
+    "loeschenBestaetigen": "Delete",
+    "nichtImPlanTitel": "Dish not found",
+    "nichtImPlanHinweis": "It is not on the menu (any more). Go back and pick another one.",
+    "auftragSpeichern": "Rating for {{name}}",
+    "auftragLoeschen": "Deletion for {{name}}"
   }
 }

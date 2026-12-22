@@ -15,6 +15,8 @@ namespace Fb4.Backend.Infrastructure;
 /// Netzadresse (IPv6: /64-Präfix). Die Zählung lebt ausschließlich im
 /// Arbeitsspeicher dieses Prozesses und verfällt mit ihrem Zeitfenster; keine
 /// Adresse wird gespeichert oder protokolliert.
+/// Schreibpfade mit Konto zählen stattdessen je Konto (Requirement
+/// „Ratenbegrenzung je Konto"), ebenso flüchtig und ohne Protokoll der Kennung.
 /// </summary>
 public static class Ratenbegrenzung
 {
@@ -38,14 +40,21 @@ public static class Ratenbegrenzung
     public const int StandardAnzahlLesen = 3000;
     public const int StandardFensterSekundenLesen = 60;
 
+    public const string KontoSchreiben = "konto-schreiben";
+    public const string AbschnittKonto = "Ratenbegrenzung:KontoSchreiben";
+    public const int StandardAnzahlKonto = 60;
+    public const int StandardFensterSekundenKonto = 600;
+
     public static IServiceCollection AddFb4Ratenbegrenzung(this IServiceCollection services, IConfiguration config)
     {
         services.AddRateLimiter(o =>
         {
             o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            o.AddPolicy(KontofreiSchreiben, http => Partition(http, config, KontofreiSchreiben));
-            o.AddPolicy(KontofreiLesen, http => Partition(http, config, KontofreiLesen));
-            o.AddPolicy(Annahme, http => Partition(http, config, Annahme));
+            o.AddPolicy(KontofreiSchreiben, http => Partition(http, config, KontofreiSchreiben, Quelle(http.Connection.RemoteIpAddress)));
+            o.AddPolicy(KontofreiLesen, http => Partition(http, config, KontofreiLesen, Quelle(http.Connection.RemoteIpAddress)));
+            // UseRateLimiter läuft nach der Autorisierung: `sub` steht hier fest.
+            o.AddPolicy(KontoSchreiben, http => Partition(http, config, KontoSchreiben, http.User.FindFirst("sub")!.Value));
+            o.AddPolicy(Annahme, http => Partition(http, config, Annahme, Quelle(http.Connection.RemoteIpAddress)));
             o.OnRejected = async (ctx, ct) =>
             {
                 var http = ctx.HttpContext;
@@ -56,12 +65,17 @@ public static class Ratenbegrenzung
                 http.Response.Headers.RetryAfter = Math.Max(1, sekunden).ToString(CultureInfo.InvariantCulture);
 
                 // Signal für Häufungen (Mustererkennung IDENT-F-065 bleibt offen) —
-                // ohne Adresse (SEC-N-120).
+                // ohne Adresse und ohne Konto (SEC-N-120).
                 var muster = (http.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "unbekannt";
                 http.RequestServices.GetRequiredService<ILoggerFactory>()
                     .CreateLogger(typeof(Ratenbegrenzung).FullName!)
-                    .LogWarning("Ratenbegrenzung kontofreier {Pfadtyp} gegriffen: {Methode} {Endpunkt}",
-                        policy == KontofreiLesen ? "Lesepfade" : "Schreibpfade", http.Request.Method, muster);
+                    .LogWarning("Ratenbegrenzung {Pfadtyp} gegriffen: {Methode} {Endpunkt}",
+                        policy switch
+                        {
+                            KontofreiLesen => "kontofreier Lesepfade",
+                            KontoSchreiben => "je Konto",
+                            _ => "kontofreier Schreibpfade",
+                        }, http.Request.Method, muster);
 
                 await http.RequestServices.GetRequiredService<IProblemDetailsService>().WriteAsync(new ProblemDetailsContext
                 {
@@ -69,7 +83,9 @@ public static class Ratenbegrenzung
                     ProblemDetails = new ProblemDetails
                     {
                         Status = StatusCodes.Status429TooManyRequests,
-                        Title = "Zu viele Anfragen von dieser Adresse; bitte später erneut versuchen.",
+                        Title = policy == KontoSchreiben
+                            ? "Zu viele Anfragen von diesem Konto; bitte später erneut versuchen."
+                            : "Zu viele Anfragen von dieser Adresse; bitte später erneut versuchen.",
                         Extensions = { ["code"] = "zu_viele_anfragen" },
                     },
                 });
@@ -80,20 +96,23 @@ public static class Ratenbegrenzung
 
     static (int Anzahl, TimeSpan Fenster) Grenze(IConfiguration config, string? policy)
     {
-        var (abschnitt, anzahl, sekunden) = policy == KontofreiLesen
-            ? (AbschnittLesen, StandardAnzahlLesen, StandardFensterSekundenLesen)
-            : (Abschnitt, StandardAnzahl, StandardFensterSekunden);
+        var (abschnitt, anzahl, sekunden) = policy switch
+        {
+            KontofreiLesen => (AbschnittLesen, StandardAnzahlLesen, StandardFensterSekundenLesen),
+            KontoSchreiben => (AbschnittKonto, StandardAnzahlKonto, StandardFensterSekundenKonto),
+            _ => (Abschnitt, StandardAnzahl, StandardFensterSekunden),
+        };
         return (config.GetValue($"{abschnitt}:Anzahl", anzahl),
             TimeSpan.FromSeconds(config.GetValue($"{abschnitt}:FensterSekunden", sekunden)));
     }
 
-    static RateLimitPartition<string> Partition(HttpContext http, IConfiguration config, string policy)
+    static RateLimitPartition<string> Partition(HttpContext http, IConfiguration config, string policy, string schluessel)
     {
         // Bei jeder Partition neu gelesen, damit Tests den Schwellwert über
         // die Konfiguration setzen können; die Partition selbst bleibt bestehen.
         var (anzahl, fenster) = Grenze(config, policy);
         return RateLimitPartition.GetFixedWindowLimiter(
-            Quelle(http.Connection.RemoteIpAddress),
+            schluessel,
             _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = anzahl,

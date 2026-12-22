@@ -114,7 +114,9 @@
     "appLabel": "Über die App",
     "version": "Version: {{version}}",
     "build": "Build-Nummer: {{build}}",
-    "nichtVerfuegbar": "nicht verfügbar"
+    "nichtVerfuegbar": "nicht verfügbar",
+    "favoriteDishNotification": "Hinweis, wenn ein Lieblingsgericht angeboten wird",
+    "favoriteDishNotificationBlocked": "Damit du den Hinweis bekommst, aktiviere Benachrichtigungen in den Systemeinstellungen."
   },
   "ticket": {
     "leerTitel": "Noch kein Ticket hinterlegt",
@@ -212,10 +214,8 @@
     "alleAusgeblendetTitel": "Alles ausgeblendet",
     "alleAusgeblendetHinweis": "Wegen deiner Filter ist heute nichts übrig. Passe sie über den Zugang oben rechts an.",
     "durchFilterBetroffen": "Durch einen deiner Filter ausgeschlossen.",
-    "lieblingMarkieren": "Als Lieblingsgericht markieren",
-    "lieblingEntfernen": "Lieblingsgericht-Markierung entfernen",
     "benachrichtigungAusTitel": "Benachrichtigungen sind aus",
-    "benachrichtigungAusHinweis": "Die Markierung ist gespeichert. Für den Hinweis, wenn dein Lieblingsgericht angeboten wird, aktiviere Benachrichtigungen in den Systemeinstellungen.",
+    "benachrichtigungAusHinweis": "Deine Bewertung ist gespeichert. Für den Hinweis, wenn dein Lieblingsgericht angeboten wird, aktiviere Benachrichtigungen in den Systemeinstellungen.",
     "preise": "Studierende {{studierende}} · Mitarbeitende {{mitarbeitende}} · Gäste {{gaeste}}",
     "preisEinzeln": "{{gruppe}} {{preis}}",
     "zusatzstoffe": "Zusatzstoffe: {{liste}}",
@@ -285,7 +285,8 @@
       "27": "Alle Nussarten"
     },
     "allergenGruppeAllgemein": "Alle Untergruppen von {{stamm}}",
-    "co2AusschliessenTitel": "CO₂-Klassen ausschließen"
+    "co2AusschliessenTitel": "CO₂-Klassen ausschließen",
+    "lieblingsgericht": "♥ Lieblingsgericht"
   },
   "schedule": {
     "einrichtungTitel": "Einrichtung",
@@ -1040,5 +1041,49 @@
       "benachrichtigungen": "Benachrichtigungen",
       "hintergrundaufgabe": "Hintergrundabgleich"
     }
+  },
+  "bewertung": {
+    "stufe": {
+      "1": "schlecht",
+      "2": "gut",
+      "3": "sehr gut"
+    },
+    "vorlesen_one": "Bewertung: {{stufe}}, {{count}} Bewertung",
+    "vorlesen_other": "Bewertung: {{stufe}}, {{count}} Bewertungen",
+    "gerichtTitel": "Gericht",
+    "oeffnenHinweis": "Öffnet Details und Bewertung",
+    "titel": "Bewertungen",
+    "gesamt": "Gesamt:",
+    "heute": "Heute:",
+    "keineHeute": "noch keine Bewertung heute",
+    "keine": "Noch keine Bewertungen – sei die/der Erste!",
+    "laden": "Bewertungen werden geladen …",
+    "ladefehler": "Bewertungen konnten nicht geladen werden.",
+    "offline": "Ohne Netz sind die Bewertungen nicht abrufbar.",
+    "deine": "Deine Bewertung",
+    "frueher": "Deine Bewertung ist von einem früheren Tag. Du kannst heute neu bewerten.",
+    "anmelden": "Zum Bewerten meldest du dich an.",
+    "nichtVerfuegbar": "Die Anmeldung ist hier nicht eingerichtet. Du kannst nicht bewerten.",
+    "anmeldungFehler": "Die Anmeldung hat nicht geklappt. Nichts wurde gespeichert.",
+    "speichernFehler": "Das hat nicht geklappt. Bitte versuche es erneut.",
+    "lieblingsHinweis": "Sehr gut heißt: Das ist ein Lieblingsgericht. Du kannst dann eine Benachrichtigung bekommen. Abschalten geht in den Einstellungen.",
+    "wartet": "Wird übertragen, sobald du wieder Netz hast.",
+    "laeuft": "Wird übertragen …",
+    "fehler": {
+      "uebertragen": "Deine Bewertung wurde nicht übertragen.",
+      "loeschen": "Das Löschen hat nicht geklappt.",
+      "bereitsBewertet": "Heute schon auf einem anderen Gerät bewertet.",
+      "anderesKonto": "Nicht übertragen: Du hast mit einem anderen Konto bewertet."
+    },
+    "aufStufeAendern": "Auf „{{stufe}}“ ändern",
+    "eigeneLadefehler": "Deine Bewertungen konnten nicht geladen werden.",
+    "eigeneNeuLaden": "Deine Bewertungen neu laden",
+    "loeschen": "Bewertung löschen",
+    "loeschenFrage": "Alle deine Bewertungen dieses Gerichts werden entfernt. Wirklich löschen?",
+    "loeschenBestaetigen": "Löschen",
+    "nichtImPlanTitel": "Gericht nicht gefunden",
+    "nichtImPlanHinweis": "Es steht nicht (mehr) im Speiseplan. Geh zurück und wähle ein anderes.",
+    "auftragSpeichern": "Bewertung für {{name}}",
+    "auftragLoeschen": "Löschung für {{name}}"
   }
 }

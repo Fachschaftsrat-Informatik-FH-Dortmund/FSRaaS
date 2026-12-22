@@ -185,6 +185,7 @@ public class ZugriffAufStundenplanUndRaumdatenNurFuerBerechtigte(TestAppFactory 
                 "GET /v1/mensen/verzeichnisse",
                 "GET /v1/mensen/{mensaId}/oeffnungszeiten",
                 "GET /v1/mensen/{mensaId}/speiseplan/{datum}",
+                "GET /v1/mensen/{mensaId}/speiseplan/{datum}/bewertungen",
                 "GET /v1/stammdaten",
             ],
             endpunkte.Where(e => e.Anonym).Select(e => e.Name).Order(StringComparer.Ordinal));
@@ -196,8 +197,18 @@ public class ZugriffAufStundenplanUndRaumdatenNurFuerBerechtigte(TestAppFactory 
             endpunkte.Where(e => e.Richtlinien.Contains(AnnahmeSchluessel.Schema))
                 .Select(e => e.Name).Order(StringComparer.Ordinal));
 
-        // Bloß angemeldet zu sein genügt nirgends: jede Richtlinie ist benannt.
+        // Jede Richtlinie ist benannt; bloß ein Konto genügt nur dort, wo „konto" steht.
         Assert.All(endpunkte.Where(e => !e.Anonym), e => Assert.All(e.Richtlinien, r => Assert.NotNull(r)));
+
+        Assert.Equal(
+            [
+                "DELETE /v1/bewertungen/{bewertungId:guid}",
+                "GET /v1/bewertungen",
+                "POST /v1/bewertungen",
+                "PUT /v1/bewertungen/{bewertungId:guid}",
+            ],
+            endpunkte.Where(e => e.Richtlinien.Contains(AuthSetup.KontoPolicy))
+                .Select(e => e.Name).Order(StringComparer.Ordinal));
 
         Assert.Equal(
             Geschuetzt.Select(g => $"{g.Methode} {g.Muster}").Order(StringComparer.Ordinal),
