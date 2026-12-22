@@ -68,6 +68,11 @@ function Editor({
     aendern((prev) => prev.map((z, k) => (k === i ? { ...z, ...patch } : z)));
 
   async function absenden() {
+    // Eine halb ausgefüllte Zeile fiele sonst beim Speichern stillschweigend weg.
+    if (zeilen.some((z) => !z.vonRoomId !== !z.nachRoomId)) {
+      setMeldung({ schluessel: 'admin.laufwege.unvollstaendig', fehler: true });
+      return;
+    }
     setMeldung(null);
     try {
       const ergebnis = await speichern.mutateAsync({

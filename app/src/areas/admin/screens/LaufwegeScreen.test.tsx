@@ -59,6 +59,16 @@ describe('Pflege von Laufwege-Einträgen', () => {
     expect(screen.getAllByLabelText('Von Raum')).toHaveLength(1);
     expect(screen.queryByText('Abbrechen')).toBeNull();
   });
+
+  it('speichert nicht, solange einer Zeile eine Raumkennung fehlt', () => {
+    zeige();
+    fireEvent.changeText(screen.getByDisplayValue('A.E.02'), '');
+    fireEvent.press(screen.getByText('Speichern'));
+
+    expect(mockMutate).not.toHaveBeenCalled();
+    expect(screen.getByText(/fehlt eine Raumkennung/)).toBeTruthy();
+    expect(screen.getByDisplayValue('A.E.01')).toBeTruthy();
+  });
 });
 
 describe('Gleicher Funktionsumfang in App und Weboberfläche', () => {

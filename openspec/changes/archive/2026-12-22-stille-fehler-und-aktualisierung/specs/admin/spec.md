@@ -24,6 +24,10 @@ Das System muss der Rolle FSR-Redaktion das Anlegen, Ändern und Entfernen von L
 - **WHEN** eine Redaktionsperson „Entfernen" an einem ausgefüllten Laufweg auslöst
 - **THEN** fragt das System unter Nennung der beiden Raumkennungen nach und entfernt erst nach Bestätigung
 
+#### Scenario: Raumkennung fehlt
+- **WHEN** eine Redaktionsperson speichert und in einer Zeile nur eine der beiden Raumkennungen steht
+- **THEN** speichert das System nichts, nennt den Grund und behält alle Eingaben
+
 ### Requirement: Pflege der Stammdaten-Listen
 
 Das System muss der Rolle FSR-Redaktion das Anlegen, Ändern und Entfernen von Einträgen der Mensa-Liste, der Raumliste und der Links-/Downloads-Liste ermöglichen. Vor dem Entfernen eines Eintrags muss das System nachfragen und ihn dabei benennen; eine leere, neu angelegte Zeile entfällt ohne Rückfrage. Zu einer Mensa sind dabei Anzeigereihenfolge und Zugehörigkeit zur Standardauswahl zu pflegen; Öffnungszeiten, Anschrift, Beschreibung und Kartenverweis sind es nicht — sie stammen aus der Mensa-Schnittstelle und dürfen in der Verwaltung nicht als pflegbare Felder erscheinen. Herkunft: NEU (vormals ADMIN-F-180), Öffnungszeiten und die aus der Schnittstelle stammenden Standortangaben am 2026-09-22 aus dem Pflegeumfang genommen. Das abgelöste Backend `app.fsrfb4.de` pflegte diese Daten über ein Formular ohne Übersicht, Validierung oder Historie und veraltete dadurch (siehe Capability `integrations`, INT-008, „Lese-/Schreibtrennung bei `/data`"). Gespeichert wird je Liste als Ganzes (vollständige Ersetzung), abgesichert gegen gleichzeitige Bearbeitung durch dieselbe optimistische Nebenläufigkeitskontrolle wie bei Meldungsentwürfen (`If-Match`, siehe Abschnitt „Fehlerfälle"). Strukturell fehlerhafte Eingaben (leere oder doppelte Kennungen) werden als `400` abgewiesen, nicht erst beim Speichern.

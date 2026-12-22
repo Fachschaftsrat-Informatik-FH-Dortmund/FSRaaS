@@ -766,6 +766,7 @@
       "weight": "Minuten",
       "add": "Zeile hinzufügen",
       "selfRef": "Ein Laufweg darf nicht auf dieselbe Raumkennung verweisen.",
+      "unvollstaendig": "Nicht gespeichert: In mindestens einer Zeile fehlt eine Raumkennung. Ergänze sie oder entferne die Zeile.",
       "unknownRooms": "Gespeichert. Unbekannte Raumkennungen: {{rooms}}"
     },
     "stammdaten": {

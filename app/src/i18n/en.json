@@ -766,6 +766,7 @@
       "weight": "Minutes",
       "add": "Add row",
       "selfRef": "A walking route must not point to the same room id.",
+      "unvollstaendig": "Not saved: at least one row is missing a room id. Add it or remove the row.",
       "unknownRooms": "Saved. Unknown room ids: {{rooms}}"
     },
     "stammdaten": {
