@@ -50,6 +50,7 @@
     "expo-web-browser": "~57.0.2",
     "i18next": "^26.4.2",
     "openapi-fetch": "^0.17.0",
+    "re2js": "2.12.0",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-i18next": "^17.0.13",

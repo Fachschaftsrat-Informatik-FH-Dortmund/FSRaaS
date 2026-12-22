@@ -336,7 +336,6 @@ News gehört zu den in Capability `architecture` (ARCH-F-100) benannten Bereiche
 - Technische Machbarkeit des Imports von `aktuelles-ni` (strukturierter Feed vs. Scraping) — Capability `integrations`, INT-010.
 - Visuelle Unterscheidung der drei Klassifizierungen: Arbeitsziel Icon plus Textlabel je Klassifizierung (nicht Farbe allein, konsistent mit Capability `ux-and-theming`, UX-F-070) — konkrete Icon-/Farbwahl bei Bildschirmgestaltung.
 - Wie viele Seiten beim Nachladen höchstens abgerufen werden, bevor die Liste endet — bei Umsetzung anhand des tatsächlichen Bestands festzulegen.
-- Konkrete Ausdrucks-Engine und ReDoS-Schutz für den erweiterten Suchmodus: Auswertung abseits des UI-Strangs mit Zeitscheiben oder eine Engine mit garantiert linearer Laufzeit (RE2-artig). Bei Umsetzung durch die technische Leitung festzulegen.
 - Ob der erweiterte Suchmodus dieselbe Ausdruckssyntax auch für Regeln der Positiv- und Sperrliste anbietet oder ob Regeln auf Teilzeichenketten-Stichwörter beschränkt bleiben — abhängig davon, wie tragfähig der ReDoS-Schutz im Hintergrund-Zustellpfad ist.
 - Genauer Satz der Filtermerkmale: Klassifizierung, Verteiler und Zeitraum sind gesetzt; ob zusätzlich ein Filter „nur angepinnte" sinnvoll ist, entscheidet sich bei der Bildschirmgestaltung.
 - Wo die Benachrichtigungsregeln bedient werden — im News-Bereich, in Capability `settings` oder an beiden Stellen; Arbeitsziel ist der News-Bereich mit einem Einstiegspunkt aus den Einstellungen.
