@@ -25,13 +25,13 @@ describe('UX-F-190 Höchstens ein schließbarer Einführungshinweis je Bereich, 
   it('blendet ihn nach dem Schließen aus und merkt sich das dauerhaft', async () => {
     const view = renderHint();
     fireEvent.press(await view.findByRole('button', { name: 'Hinweis schließen' }));
-    await waitFor(() => expect(screen.queryByText('Wähle oben deinen Studiengang.')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Wähle oben deinen Studiengang.') === null).toBe(true));
     expect(await readJson('introSeen:schedule', false)).toBe(true);
 
     view.unmount();
     renderHint();
     await waitFor(() =>
-      expect(screen.queryByText('Wähle oben deinen Studiengang.')).toBeNull(),
+      expect(screen.queryByText('Wähle oben deinen Studiengang.') === null).toBe(true),
     );
   });
 });
