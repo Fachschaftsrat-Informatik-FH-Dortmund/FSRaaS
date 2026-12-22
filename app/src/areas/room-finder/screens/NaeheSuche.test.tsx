@@ -12,6 +12,11 @@ import { RoomFinderScreen } from './RoomFinderScreen';
 // ermitteln" mit den Ergänzungen des Changes `naechster-freier-raum`. Gemockt
 // ist nur der HTTP-Client; Abfragen und Berechnung laufen echt.
 
+// Die Sperre selbst prüft `RaumsucheZugang.test.tsx`; hier ist die Person berechtigt.
+jest.mock('@/auth/AuthProvider', () => ({
+  useAuth: () => ({ status: 'signed-in', istFb4Angehoerig: true }),
+}));
+
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, replace: jest.fn(), back: jest.fn() }),
@@ -27,7 +32,7 @@ const mockGet = jest.fn(async (pfad: string) => {
   if (pfad === '/raeume/uebersicht') {
     return ok({ raeume: mockRaeume, standAlter: { abgerufenAm: new Date().toISOString(), quelleErreichbar: true } });
   }
-  if (pfad === '/stammdaten') return ok({ raeume: mockKuratiert });
+  if (pfad === '/raeume') return ok(mockKuratiert);
   if (pfad === '/raeume/laufwege') {
     if (mockLaufwegeFehler) return { response: { ok: false, status: 503 } };
     return ok(mockLaufwege);
@@ -35,9 +40,8 @@ const mockGet = jest.fn(async (pfad: string) => {
   throw new Error(`unerwarteter Abruf: ${pfad}`);
 });
 
-jest.mock('@/net/client', () => ({
-  ...jest.requireActual('@/net/client'),
-  api: { GET: (pfad: string) => mockGet(pfad) },
+jest.mock('@/net/geschuetzt', () => ({
+  geschuetzteApi: { GET: (pfad: string) => mockGet(pfad) },
 }));
 
 const frei = (roomId: string, besetztMeldungen = 0): RaumStatus => ({ roomId, zustand: 'frei', besetztMeldungen });

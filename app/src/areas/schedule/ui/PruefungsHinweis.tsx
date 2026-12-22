@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
+import { useAuth } from '@/auth/AuthProvider';
 import { logError } from '@/errors/AppError';
 import { useTheme } from '@/theme';
 import { AppButton } from '@/ui/primitives';
@@ -23,9 +24,14 @@ import {
 // Plan steht — erst damit wird der Änderungszeitpunkt abgefragt. Der Plan wird
 // ausschließlich auf ausdrückliches „Übernehmen" geändert. Der Stand gilt erst
 // als abgeglichen, wenn nichts betroffen ist oder die Nutzerin den Hinweis mit
-// „Verstanden" erledigt — nie nach einem Abruffehler.
+// „Verstanden" erledigt — nie nach einem Abruffehler. Ohne
+// Berechtigung wird nichts abgefragt und kein Fehler gezeigt (ADR 0022).
 
 export function PruefungsHinweis() {
+  return useAuth().istFb4Angehoerig ? <Abgleich /> : null;
+}
+
+function Abgleich() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const { entries, aktualisieren } = useScheduleEntries();

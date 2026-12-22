@@ -2,7 +2,8 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import type { components } from '@/api/generated/schema';
 import { logError } from '@/errors/AppError';
-import { api, unwrap } from '@/net/client';
+import { unwrap } from '@/net/client';
+import { geschuetzteApi } from '@/net/geschuetzt';
 import { problemToAppError } from '@/net/problem';
 import {
   definiereSchreibvorgang,
@@ -14,8 +15,9 @@ import {
 } from '@/state/schreibwarteschlange';
 import { merkeEigeneMeldung, useEigeneMeldungen, vergissEigeneMeldung, type EigeneMeldung } from './eigeneMeldungen';
 
-// Besetzt-Meldungen der Raumsuche (Change `besetzt-meldungen`): der erste
-// kontofreie Schreibpfad und erste Nutzer der Offline-Schreib-Warteschlange.
+// Besetzt-Meldungen der Raumsuche (Change `besetzt-meldungen`): nur mit
+// Anmeldung, gespeichert ohne Konto (ADR 0022). Erster Nutzer der
+// Offline-Schreib-Warteschlange.
 // Requirements „Raum als besetzt melden" (auch offline: eingereiht statt
 // verworfen), „Besetzt-Meldung zurückziehen", „Gültigkeitsdauer einer
 // Besetzt-Meldung" (der Auslösezeitpunkt reist als `gemeldetAm` mit).
@@ -38,7 +40,7 @@ export const BESETZT_ARTEN = [ART_MELDEN, ART_ZURUECKZIEHEN] as const;
 export const besetztMelden = definiereSchreibvorgang<MeldenDaten, BesetztMeldungQuittung>(ART_MELDEN, {
   ausfuehren: async (auftrag) =>
     unwrap(
-      await api.POST('/raeume/{roomId}/besetzt-meldungen', {
+      await geschuetzteApi.POST('/raeume/{roomId}/besetzt-meldungen', {
         params: {
           path: { roomId: auftrag.nutzdaten.roomId },
           header: { 'Idempotency-Key': auftrag.id },
@@ -65,7 +67,7 @@ export const besetztMelden = definiereSchreibvorgang<MeldenDaten, BesetztMeldung
 export const besetztMeldungZurueckziehen = definiereSchreibvorgang<ZurueckziehenDaten, null>(ART_ZURUECKZIEHEN, {
   ausfuehren: async (auftrag) => {
     const { roomId, meldungId } = auftrag.nutzdaten;
-    const ergebnis = await api.DELETE('/raeume/{roomId}/besetzt-meldungen/{meldungId}', {
+    const ergebnis = await geschuetzteApi.DELETE('/raeume/{roomId}/besetzt-meldungen/{meldungId}', {
       params: { path: { roomId, meldungId } },
     });
     if (!ergebnis.response.ok) throw problemToAppError(ergebnis.response.status, ergebnis.error);

@@ -3,6 +3,7 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
+import { NurFuerBerechtigte } from '@/auth/NurFuerBerechtigte';
 import { PRUEFUNGSABRUF_TAKT } from '@/cache/ttl';
 import { AppError } from '@/errors/AppError';
 import { useTheme } from '@/theme';
@@ -35,6 +36,14 @@ function datumText(iso: string): string {
 }
 
 export function PruefungenScreen() {
+  return (
+    <NurFuerBerechtigte>
+      <Pruefungsauswahl />
+    </NurFuerBerechtigte>
+  );
+}
+
+function Pruefungsauswahl() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const params = useLocalSearchParams<{ suche?: string }>();

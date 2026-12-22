@@ -297,7 +297,7 @@ public class AbleitungDesPruefungsbestandsAusDemRaumplan
             await db.SaveChangesAsync();
         }
 
-        var roh = await factory.CreateClient().GetStringAsync("/v1/stundenplan/pruefungsplan");
+        var roh = await factory.CreateClientBerechtigt().GetStringAsync("/v1/stundenplan/pruefungsplan");
         var antwort = JsonSerializer.Deserialize<Antwort>(roh, JsonSerializerOptions.Web)!;
 
         Assert.Empty(antwort.Pruefungen);
@@ -344,7 +344,7 @@ public class AbrufDesPruefungsbestands
         }
 
         // Ohne Anmeldung.
-        var antwort = await factory.CreateClient().GetFromJsonAsync<Antwort>("/v1/stundenplan/pruefungsplan");
+        var antwort = await factory.CreateClientBerechtigt().GetFromJsonAsync<Antwort>("/v1/stundenplan/pruefungsplan");
 
         Assert.NotNull(antwort);
         Assert.Equal(["Softwaretechnik 2", "Betriebssysteme"], antwort!.Pruefungen.Select(p => p.Bezeichnung));
@@ -361,7 +361,7 @@ public class AbrufDesPruefungsbestands
     {
         using var factory = new TestAppFactory();
 
-        var antwort = await factory.CreateClient().GetAsync("/v1/stundenplan/pruefungsplan");
+        var antwort = await factory.CreateClientBerechtigt().GetAsync("/v1/stundenplan/pruefungsplan");
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, antwort.StatusCode);
         Assert.Equal("application/problem+json", antwort.Content.Headers.ContentType?.MediaType);
@@ -481,7 +481,7 @@ public class AbfrageEndpunktFuerDenPruefungsplanAenderungszeitpunkt
             await db.SaveChangesAsync();
         }
 
-        var antwort = await factory.CreateClient().GetFromJsonAsync<Stand>("/v1/stundenplan/pruefungsplan/stand");
+        var antwort = await factory.CreateClientBerechtigt().GetFromJsonAsync<Stand>("/v1/stundenplan/pruefungsplan/stand");
 
         Assert.Equal(geaendert, antwort!.GeaendertAm);
     }
@@ -491,7 +491,7 @@ public class AbfrageEndpunktFuerDenPruefungsplanAenderungszeitpunkt
     {
         using var factory = new TestAppFactory();
 
-        var antwort = await factory.CreateClient().GetAsync("/v1/stundenplan/pruefungsplan/stand");
+        var antwort = await factory.CreateClientBerechtigt().GetAsync("/v1/stundenplan/pruefungsplan/stand");
 
         Assert.Equal(HttpStatusCode.OK, antwort.StatusCode);
         Assert.Contains("\"geaendertAm\":null", await antwort.Content.ReadAsStringAsync());

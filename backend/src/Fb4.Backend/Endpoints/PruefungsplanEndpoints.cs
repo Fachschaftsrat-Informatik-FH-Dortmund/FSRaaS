@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Fb4.Backend.Endpoints;
 
 /// <summary>
-/// Kontofreie Lese-Endpunkte auf dem aus dem Raumplan abgeleiteten
+/// Lese-Endpunkte für Berechtigte auf dem aus dem Raumplan abgeleiteten
 /// Prüfungsbestand: Requirements „Abruf des Prüfungsbestands" und „Abfrage-Endpunkt
 /// für den Prüfungsplan-Änderungszeitpunkt" (Capability <c>backend-and-api</c>).
 /// Keiner kennt die Auswahl einer Nutzerin (API-F-100).
@@ -58,7 +58,7 @@ public static class PruefungsplanEndpoints
                     QuelleStand = null,
                 },
             });
-        }).KontofreiLesen().WithTags("stundenplan");
+        }).FuerBerechtigteLesen().WithTags("stundenplan");
 
         app.MapGet("/stundenplan/pruefungsplan/stand", async (Fb4DbContext db, CancellationToken ct) =>
         {
@@ -67,7 +67,7 @@ public static class PruefungsplanEndpoints
                 .Select(s => s.GeaendertAm)
                 .FirstOrDefaultAsync(ct);
             return Results.Ok(new { geaendertAm });
-        }).KontofreiLesen().WithTags("stundenplan");
+        }).FuerBerechtigteLesen().WithTags("stundenplan");
 
         return app;
     }

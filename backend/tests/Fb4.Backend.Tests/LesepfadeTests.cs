@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Fb4.Backend.Contract.Generated;
 using Fb4.Backend.Domain;
 using Fb4.Backend.Infrastructure;
+using Fb4.Backend.Infrastructure.Auth;
 using Fb4.Backend.Tests.Infrastruktur;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
@@ -15,7 +16,10 @@ using Xunit;
 
 namespace Fb4.Backend.Tests;
 
-/// <summary>Alle kontofreien Lese-Endpunkte unter /v1. Kommt einer dazu, gehört er hierher.</summary>
+/// <summary>
+/// Alle kontofreien und nur Berechtigten zugänglichen Lese-Endpunkte unter /v1.
+/// Kommt einer dazu, gehört er hierher.
+/// </summary>
 static class Lesepfade
 {
     public static readonly string[] Muster =
@@ -36,14 +40,15 @@ static class Lesepfade
         "/v1/stundenplan/studiengaenge",
     ];
 
-    public static List<RouteEndpoint> Kontofrei(IServiceProvider dienste) => dienste
+    public static List<RouteEndpoint> Begrenzt(IServiceProvider dienste) => dienste
         .GetServices<EndpointDataSource>()
         .SelectMany(q => q.Endpoints)
         .OfType<RouteEndpoint>()
         .Where(e => e.RoutePattern.RawText!.StartsWith("/v1/", StringComparison.Ordinal))
         .Where(e => e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods.Contains("GET") == true)
         .Where(e => e.Metadata.GetMetadata<IAllowAnonymous>() is not null
-                    || e.Metadata.GetMetadata<IAuthorizeData>() is null)
+                    || e.Metadata.GetOrderedMetadata<IAuthorizeData>()
+                        .All(a => a.Policy == AuthSetup.Fb4AngehoerigePolicy))
         .ToList();
 }
 
@@ -75,7 +80,7 @@ public class RatenbegrenzungKontofreierLesepfade
     {
         using var basis = new TestAppFactory();
         var sammler = new Protokollsammler();
-        var client = Mit(basis, 2, sammler).CreateClient();
+        var client = basis.Anmelden(Mit(basis, 2, sammler).CreateClient());
 
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/v1/mensen")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/v1/raeume")).StatusCode);
@@ -98,7 +103,7 @@ public class RatenbegrenzungKontofreierLesepfade
     public async Task Zaehler_getrennt_von_den_Schreibpfaden()
     {
         using var basis = new TestAppFactory();
-        var client = Mit(basis, 1).CreateClient();
+        var client = basis.Anmelden(Mit(basis, 1).CreateClient());
         await client.GetAsync("/v1/mensen");
         Assert.Equal(HttpStatusCode.TooManyRequests, (await client.GetAsync("/v1/mensen")).StatusCode);
 
@@ -121,10 +126,10 @@ public class RatenbegrenzungKontofreierLesepfade
     }
 
     [Fact]
-    public void Jeder_kontofreie_Lese_Endpunkt_ist_begrenzt()
+    public void Jeder_kontofreie_und_geschuetzte_Lese_Endpunkt_ist_begrenzt()
     {
         using var basis = new TestAppFactory();
-        var endpunkte = Lesepfade.Kontofrei(basis.Services);
+        var endpunkte = Lesepfade.Begrenzt(basis.Services);
 
         Assert.Equal(Lesepfade.Muster.Order(StringComparer.Ordinal),
             endpunkte.Select(e => e.RoutePattern.RawText!).Order(StringComparer.Ordinal));
@@ -195,7 +200,7 @@ public class HttpCacheHeaderFuerZwischengespeicherteLeseantworten
     public async Task Fehlerantwort_bleibt_ohne_ETag(string pfad, HttpStatusCode status)
     {
         using var basis = new TestAppFactory();
-        var antwort = await Get(basis.CreateClient(), pfad, "*");
+        var antwort = await Get(basis.CreateClientBerechtigt(), pfad, "*");
 
         Assert.Equal(status, antwort.StatusCode);
         Assert.Null(antwort.Headers.ETag);
@@ -228,7 +233,7 @@ public class HttpCacheHeaderFuerZwischengespeicherteLeseantworten
     {
         // Er entscheidet in der App über den Hinweis „Stand veraltet".
         using var basis = new TestAppFactory();
-        var client = basis.CreateClient();
+        var client = basis.CreateClientBerechtigt();
         void Stand(DateTimeOffset zeit)
         {
             using var scope = basis.NewScope();
@@ -266,7 +271,8 @@ public class ProtokollierungDerClientVersion
     {
         using var basis = new TestAppFactory();
         var sammler = new Protokollsammler();
-        var client = basis.WithWebHostBuilder(b => b.ConfigureLogging(l => l.AddProvider(sammler))).CreateClient();
+        var client = basis.Anmelden(
+            basis.WithWebHostBuilder(b => b.ConfigureLogging(l => l.AddProvider(sammler))).CreateClient());
         var anfrage = new HttpRequestMessage(HttpMethod.Get, pfad);
         foreach (var wert in kopf) anfrage.Headers.TryAddWithoutValidation("X-Client-Version", wert);
         await client.SendAsync(anfrage);

@@ -1,12 +1,14 @@
+using Fb4.Backend.Contract.Generated;
 using Fb4.Backend.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 
 namespace Fb4.Backend.Endpoints;
 
 /// <summary>
-/// Kontofreie Auslieferung der ferngepflegten Stammdaten an die App (API-F-230).
-/// Die App hält das Ergebnis lokal vor und fällt bei Nichterreichbarkeit auf den
-/// im Anwendungspaket mitgelieferten Ausgangsbestand zurück (API-F-235).
+/// Auslieferung der ferngepflegten Stammdaten an die App (API-F-230): kontofrei,
+/// Raumliste, Laufwege und Studiengänge nur für Berechtigte (ADR 0022). Die App
+/// hält das Ergebnis lokal vor und fällt bei Nichterreichbarkeit auf den im
+/// Anwendungspaket mitgelieferten Ausgangsbestand zurück (API-F-235).
 /// </summary>
 public static class PublicEndpoints
 {
@@ -15,7 +17,13 @@ public static class PublicEndpoints
         app.MapGet("/stammdaten", async (StammdatenStore store, CancellationToken ct) =>
         {
             var (daten, _) = await store.LadenAsync(ct);
-            return Results.Ok(daten);
+            return Results.Ok(new OeffentlicheStammdaten
+            {
+                Mensen = daten.Mensen,
+                Links = daten.Links,
+                Semestertermine = daten.Semestertermine,
+                TicketBildausschnitt = daten.TicketBildausschnitt,
+            });
         }).KontofreiLesen().WithTags("stammdaten");
 
         app.MapGet("/mensen", async (Fb4DbContext db, CancellationToken ct) =>
@@ -28,15 +36,15 @@ public static class PublicEndpoints
         {
             var raeume = await db.Raeume.AsNoTracking().OrderBy(r => r.RoomId).ToListAsync(ct);
             return Results.Ok(raeume.Select(r => r.ToDto()).ToList());
-        }).KontofreiLesen().WithTags("raum");
+        }).FuerBerechtigteLesen().WithTags("raum");
 
-        // Requirement „Kontofreie Auslieferung der Laufwege": Grundlage der
+        // Requirement „Auslieferung der Laufwege an Berechtigte": Grundlage der
         // Nähe-Suche in der Raumsuche. Gepflegt werden sie unter /verwaltung.
         app.MapGet("/raeume/laufwege", async (StammdatenStore store, CancellationToken ct) =>
         {
             var (wege, _) = await store.LaufwegeAsync(ct);
             return Results.Ok(wege);
-        }).KontofreiLesen().WithTags("raum");
+        }).FuerBerechtigteLesen().WithTags("raum");
 
         // API-F-240: Rückfallliste der Studiengänge; im Regelfall spricht die App
         // INT-001 unmittelbar an (ARCH-F-020).
@@ -44,7 +52,7 @@ public static class PublicEndpoints
         {
             var liste = await db.StudiengangRueckfall.AsNoTracking().OrderBy(s => s.Kurzname).ToListAsync(ct);
             return Results.Ok(liste.Select(s => s.ToDto()).ToList());
-        }).KontofreiLesen().WithTags("stundenplan");
+        }).FuerBerechtigteLesen().WithTags("stundenplan");
 
         return app;
     }

@@ -22,7 +22,7 @@ describe('MENSA-F-075 / API-F-235 mitgelieferter Stammdaten-Ausgangsbestand', ()
   });
 
   it('trägt die vom Vertrag geforderten Sammlungen, auch wenn leer', () => {
-    expect(ausgangsbestand).toHaveProperty('raeume');
+    expect(ausgangsbestand).not.toHaveProperty('raeume'); // nur für Berechtigte (ADR 0022)
     expect(ausgangsbestand).toHaveProperty('links');
     expect(ausgangsbestand).toHaveProperty('semestertermine');
   });

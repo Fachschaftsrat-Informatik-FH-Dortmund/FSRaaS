@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, renderHook, waitFor } from '@testing-library/react-native';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react-native';
 import { createElement, type ReactNode } from 'react';
 
 import { api, unwrap } from '@/net/client';
+import { geschuetzteApi } from '@/net/geschuetzt';
 import { holeGruppenkennungZuMatrikelnummer, holeStudiengaenge, holeTermine } from './fbwsClient';
 import {
   ermittleGruppenkennung,
@@ -18,6 +19,12 @@ jest.mock('./fbwsClient', () => ({
   holeTermine: jest.fn(),
   holeGruppenkennungZuMatrikelnummer: jest.fn(),
 }));
+
+let mockBerechtigt = true;
+jest.mock('@/auth/AuthProvider', () => ({
+  useAuth: () => ({ status: mockBerechtigt ? 'signed-in' : 'signed-out', istFb4Angehoerig: mockBerechtigt }),
+}));
+jest.mock('@/net/geschuetzt', () => ({ geschuetzteApi: { GET: jest.fn() } }));
 
 jest.mock('@/net/client', () => ({
   api: { GET: jest.fn(), POST: jest.fn() },
@@ -162,23 +169,44 @@ describe('SCHED-F-254 Rückfall auf die Backend-Liste, falls INT-001 nicht errei
 
     expect(result.current.studiengaenge).toEqual([{ name: 'Praktische Informatik', sname: 'INPBPI', grades: ['2'] }]);
     expect(result.current.istRueckfall).toBe(false);
-    expect(api.GET).not.toHaveBeenCalled();
+    expect(geschuetzteApi.GET).not.toHaveBeenCalled();
   });
 
   it('weicht auf GET /stundenplan/studiengaenge aus, wenn INT-001 fehlschlägt', async () => {
     (holeStudiengaenge as jest.Mock).mockRejectedValue(new Error('FBWS nicht erreichbar'));
-    (api.GET as jest.Mock).mockResolvedValue({
+    (geschuetzteApi.GET as jest.Mock).mockResolvedValue({
       data: [{ kurzname: 'INPBPI', name: 'Praktische Informatik', fachsemester: [2, 4] }],
     });
 
     const { result } = renderHook(() => useStudiengaenge(), { wrapper: wrapper() });
     await waitFor(() => expect(result.current.istRueckfall).toBe(true));
 
-    expect(api.GET).toHaveBeenCalledWith('/stundenplan/studiengaenge');
+    expect(geschuetzteApi.GET).toHaveBeenCalledWith('/stundenplan/studiengaenge');
     expect(result.current.studiengaenge).toEqual([
       { name: 'Praktische Informatik', sname: 'INPBPI', grades: ['2', '4'], po: null },
     ]);
     expect(unwrap).toHaveBeenCalled();
+  });
+});
+
+describe('Zugriff auf Stundenplan- und Raumdaten nur für Berechtigte', () => {
+  afterEach(() => {
+    mockBerechtigt = true;
+  });
+
+  it('lässt die Rückfallliste ohne Berechtigung still aus und bleibt nicht im Laden hängen', async () => {
+    mockBerechtigt = false;
+    (holeStudiengaenge as jest.Mock).mockRejectedValue(new Error('FBWS nicht erreichbar'));
+
+    const { result } = renderHook(() => useStudiengaenge(), { wrapper: wrapper() });
+    await waitFor(() => expect(result.current.zustand.isError).toBe(true));
+    act(() => {
+      result.current.zustand.refetch();
+    });
+    await waitFor(() => expect(result.current.zustand.isFetching).toBe(false));
+
+    expect(result.current.zustand.isPending).toBe(false);
+    expect(geschuetzteApi.GET).not.toHaveBeenCalled();
   });
 });
 
@@ -222,7 +250,7 @@ describe('SCHED-F-710 Matrikelnummer geht an kein anderes Ziel als INT-019', () 
     // Nachweis statt Behauptung: der einzige Abruf lief über fbwsClient
     // (INT-019); der Client des eigenen Backends (API-F-100) wurde dabei kein
     // einziges Mal aufgerufen — insbesondere nie mit der Matrikelnummer.
-    expect(api.GET).not.toHaveBeenCalled();
+    expect(geschuetzteApi.GET).not.toHaveBeenCalled();
     expect(api.POST).not.toHaveBeenCalled();
   });
 });
@@ -230,7 +258,7 @@ describe('SCHED-F-710 Matrikelnummer geht an kein anderes Ziel als INT-019', () 
 describe('Rückfallliste bei Studiengangsabruf', () => {
   it('meldet einen Fehler statt einer leeren Liste, wenn INT-001 fehlschlägt und die Rückfallliste leer ist', async () => {
     (holeStudiengaenge as jest.Mock).mockRejectedValue(new Error('FBWS nicht erreichbar'));
-    (api.GET as jest.Mock).mockResolvedValue({ data: [] });
+    (geschuetzteApi.GET as jest.Mock).mockResolvedValue({ data: [] });
 
     const { result } = renderHook(() => useStudiengaenge(), { wrapper: wrapper() });
     await waitFor(() => expect(result.current.zustand.isError).toBe(true));

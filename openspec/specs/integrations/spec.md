@@ -581,7 +581,7 @@ Standardkonform: ID-Token und Access-Token als JWT, Nutzerangaben über den User
 
 **Eigentümer/Betreiber:** FSR FB4 selbst (Authentik-Instanz). Der Upstream-Mandant liegt bei der FH Dortmund.
 
-**Verfügbarkeit:** Eigener Verantwortungsbereich, wie INT-008. Ein Ausfall betrifft alle kontogebundenen Funktionen gleichzeitig; kontofreie Lesefunktionen bleiben unberührt.
+**Verfügbarkeit:** Eigener Verantwortungsbereich, wie INT-008. Ein Ausfall betrifft alle kontogebundenen Funktionen gleichzeitig, auch neue Abrufe von Stundenplan- und Raumdaten (ADR 0022); kontofreie Lesefunktionen bleiben unberührt.
 
 **Risiko:** Gering bis mittel. Verbleibendes Risiko ist der Eigenbetrieb einer weiteren sicherheitskritischen Komponente (Aktualisierung, Sicherung, Verfügbarkeit).
 

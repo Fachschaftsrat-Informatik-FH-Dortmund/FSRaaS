@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Fb4.Backend.Tests;
 
-/// <summary>Requirement „Kontofreie Auslieferung der Laufwege" (Capability `backend-and-api`).</summary>
+/// <summary>Requirement „Auslieferung der Laufwege an Berechtigte" (Capability `backend-and-api`).</summary>
 public class LaufwegeAuslieferungTests(TestAppFactory factory) : IClassFixture<TestAppFactory>
 {
     async Task Pflegen(params Laufweg[] wege)
@@ -20,13 +20,13 @@ public class LaufwegeAuslieferungTests(TestAppFactory factory) : IClassFixture<T
     }
 
     [Fact]
-    public async Task Kontofreie_Auslieferung_der_Laufwege_Abruf_ohne_Anmeldung_liefert_alle_Eintraege()
+    public async Task Auslieferung_der_Laufwege_an_Berechtigte_Abruf_liefert_alle_Eintraege()
     {
         await Pflegen(
             new Laufweg { VonRoomId = "C.E.40", NachRoomId = "TREPPE.C", Gewicht = 1.5m },
             new Laufweg { VonRoomId = "TREPPE.C", NachRoomId = "C.1.30", Gewicht = 2m });
 
-        var response = await factory.CreateClient().GetAsync("/v1/raeume/laufwege");
+        var response = await factory.CreateClientBerechtigt().GetAsync("/v1/raeume/laufwege");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var wege = await response.Content.ReadFromJsonAsync<List<Laufweg>>();
@@ -37,11 +37,11 @@ public class LaufwegeAuslieferungTests(TestAppFactory factory) : IClassFixture<T
     }
 
     [Fact]
-    public async Task Kontofreie_Auslieferung_der_Laufwege_ohne_Pflege_leere_Liste()
+    public async Task Auslieferung_der_Laufwege_an_Berechtigte_ohne_Pflege_leere_Liste()
     {
         await Pflegen();
 
-        var response = await factory.CreateClient().GetAsync("/v1/raeume/laufwege");
+        var response = await factory.CreateClientBerechtigt().GetAsync("/v1/raeume/laufwege");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Empty((await response.Content.ReadFromJsonAsync<List<Laufweg>>())!);

@@ -17,6 +17,12 @@ public static class AuthSetup
     /// <summary>Richtlinie: Rolle Moderation erforderlich.</summary>
     public const string ModerationPolicy = "moderation";
 
+    /// <summary>
+    /// Richtlinie: Berechtigung „FB4-Angehörige" für Stundenplan- und Raumdaten
+    /// (ADR 0022). Die Verwaltungsrollen schließen sie ein.
+    /// </summary>
+    public const string Fb4AngehoerigePolicy = "fb4-angehoerige";
+
     public static IServiceCollection AddFb4Authentication(this IServiceCollection services, IConfiguration config)
     {
         var section = config.GetSection(AuthentikOptions.Section);
@@ -72,7 +78,8 @@ public static class AuthSetup
 
         services.AddAuthorizationBuilder()
             .AddPolicy(RedaktionPolicy, p => p.RequireRole(RedaktionPolicy))
-            .AddPolicy(ModerationPolicy, p => p.RequireRole(ModerationPolicy));
+            .AddPolicy(ModerationPolicy, p => p.RequireRole(ModerationPolicy))
+            .AddPolicy(Fb4AngehoerigePolicy, p => p.RequireRole(Fb4AngehoerigePolicy));
 
         return services;
     }
@@ -92,5 +99,11 @@ public static class AuthSetup
 
         if (groups.Contains(options.ModerationGruppe) && !identity.HasClaim(ClaimTypes.Role, ModerationPolicy))
             identity.AddClaim(new Claim(ClaimTypes.Role, ModerationPolicy));
+
+        if ((groups.Contains(options.StudierendeGruppe)
+                || groups.Contains(options.RedaktionGruppe)
+                || groups.Contains(options.ModerationGruppe))
+            && !identity.HasClaim(ClaimTypes.Role, Fb4AngehoerigePolicy))
+            identity.AddClaim(new Claim(ClaimTypes.Role, Fb4AngehoerigePolicy));
     }
 }

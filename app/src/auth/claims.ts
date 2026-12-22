@@ -55,6 +55,11 @@ export function hasAnyAdminRole(claims: TokenClaims | null): boolean {
   return rolesFromClaims(claims).length > 0;
 }
 
+/** Berechtigung „FB4-Angehörige" (ADR 0022); die Verwaltungsrollen schließen sie ein. */
+export function istFb4AngehoerigAusClaims(claims: TokenClaims | null): boolean {
+  return hasAnyAdminRole(claims) || groupList(claims).includes(config.authStudierendeGruppe);
+}
+
 export function displayNameFromClaims(claims: TokenClaims | null): string | undefined {
   return claims?.name ?? claims?.preferred_username ?? claims?.email ?? undefined;
 }

@@ -710,7 +710,13 @@
     "offlineTitle": "No connection",
     "offlineBody": "Check your internet connection and try again."
   },
+  "zugang": {
+    "anmelden": "Timetable and room data are only available to FB4 members. Sign in with your university account.",
+    "nichtBerechtigt": "Timetable and room data are reserved for FB4 members. Your account is not one of them.",
+    "nichtEingerichtet": "Timetable and room data require signing in. Sign-in is not set up in this app yet."
+  },
   "error": {
+    "anmeldungNoetig": "You need to be signed in for this.",
     "offline": "No internet connection.",
     "timeout": "The request took too long.",
     "server": "The service is currently unavailable.",

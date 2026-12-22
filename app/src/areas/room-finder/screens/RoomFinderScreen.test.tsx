@@ -9,6 +9,11 @@ import type { Raum, RaumStatus } from '../api';
 import { uhrzeit } from '../zeitraum';
 import { RoomFinderScreen } from './RoomFinderScreen';
 
+// Die Sperre selbst prüft `RaumsucheZugang.test.tsx`; hier ist die Person berechtigt.
+jest.mock('@/auth/AuthProvider', () => ({
+  useAuth: () => ({ status: 'signed-in', istFb4Angehoerig: true }),
+}));
+
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, replace: jest.fn(), back: jest.fn() }),

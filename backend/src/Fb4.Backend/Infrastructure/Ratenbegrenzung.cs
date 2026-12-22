@@ -10,7 +10,8 @@ namespace Fb4.Backend.Infrastructure;
 /// <summary>
 /// Ratenbegrenzung kontofreier Schreib- und Lesepfade (Capability <c>backend-and-api</c>,
 /// Requirements „Ratenbegrenzung kontofreier Schreibpfade" und „Ratenbegrenzung
-/// kontofreier Lesepfade"), je mit eigenem Zähler. Quelle ist die
+/// kontofreier Lesepfade"), je mit eigenem Zähler. Sie gilt ebenso für die nur
+/// Berechtigten zugänglichen Stundenplan- und Raumdaten. Quelle ist die
 /// Netzadresse (IPv6: /64-Präfix). Die Zählung lebt ausschließlich im
 /// Arbeitsspeicher dieses Prozesses und verfällt mit ihrem Zeitfenster; keine
 /// Adresse wird gespeichert oder protokolliert.

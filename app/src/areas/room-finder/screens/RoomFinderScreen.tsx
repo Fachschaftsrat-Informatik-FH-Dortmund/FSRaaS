@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
+import { NurFuerBerechtigte } from '@/auth/NurFuerBerechtigte';
 import { useOnlineStatus } from '@/state/useOnlineStatus';
 import { SegmentedControl } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
@@ -23,6 +24,14 @@ export type Sicht = 'frei' | 'uebersicht' | 'laufend';
 const SICHTEN: Sicht[] = ['frei', 'uebersicht', 'laufend'];
 
 export function RoomFinderScreen() {
+  return (
+    <NurFuerBerechtigte>
+      <Raumsuche />
+    </NurFuerBerechtigte>
+  );
+}
+
+function Raumsuche() {
   const { t } = useTranslation();
   const online = useOnlineStatus();
   const [sicht, setSicht] = useState<Sicht>('frei');

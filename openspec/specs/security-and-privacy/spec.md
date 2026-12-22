@@ -164,6 +164,18 @@ Das System muss nutzergenerierten Freitext (z. B. Bewertungskommentare, Meldungs
 - **WHEN** ein nutzergenerierter Freitext Zeichen enthält, die als aktiver Inhalt (z. B. HTML/Skript) interpretiert werden könnten
 - **THEN** zeigt das System den Text codiert an, ohne ihn auszuführen
 
+### Requirement: Kein Festhalten von Abrufen der Stundenplan- und Raumdaten
+
+Das System darf nicht festhalten, welche Person welche Stundenplan- oder Raumdaten abruft. Weder Protokolle noch gespeicherte Besetzt-Meldungen dürfen eine Kennung des Kontos oder des Zugriffstokens enthalten. Herkunft: NEU, Change `fbws-daten-nur-nach-anmeldung`, 2026-12-22 (ADR 0022).
+
+#### Scenario: Abruf der Raumbelegung
+- **WHEN** eine berechtigte Person die Belegung eines Raums abruft
+- **THEN** entsteht kein Protokolleintrag mit Konto, Token oder Netzadresse
+
+#### Scenario: Besetzt-Meldung einer angemeldeten Person
+- **WHEN** eine angemeldete Person einen Raum als besetzt meldet
+- **THEN** enthält der gespeicherte Datensatz keine Kennung ihres Kontos
+
 ## Schutzziele
 
 | Schutzziel | Konkret zu schützen |
@@ -206,17 +218,17 @@ Nutzergenerierte Inhalte und personenbezogene Daten sind gegenüber dem Bestand 
 | Datenart | Zweck | Rechtsgrundlage | Empfänger | Speicherdauer | Betroffene Capability |
 |---|---|---|---|---|---|
 | Helfer-Anmeldung (Name, Kontaktweg) | Koordination von Helferbedarf bei FSR-Events | Einwilligung | Eigenes Backend (INT-008), FSR-Eventorganisation | 30 Tage nach Eventende, danach Löschung (Capability `identity-and-moderation`, IDENT-N-020) | `event-volunteers` |
-| Konto (SSO-Kennung oder E-Mail-Adresse, siehe INT-012) | Anmeldung für das Verfassen von Bewertungen und für die E-Key-Verwaltung | Einwilligung | Eigenes Backend (INT-008), ggf. Hochschul-SSO-Dienst | bis Löschung durch Nutzerin, siehe Capability `identity-and-moderation` (IDENT-F-130) | `identity-and-moderation`, `canteen-ratings`, `e-key` |
+| Konto (SSO-Kennung oder E-Mail-Adresse, siehe INT-012) | Anmeldung für das Verfassen von Bewertungen, für die E-Key-Verwaltung und als Zugang zu Stundenplan- und Raumdaten (ADR 0022) | Einwilligung | Eigenes Backend (INT-008), ggf. Hochschul-SSO-Dienst | bis Löschung durch Nutzerin, siehe Capability `identity-and-moderation` (IDENT-F-130) | `identity-and-moderation`, `canteen-ratings`, `e-key` |
 | Bewertung (Konto-Referenz, angezeigtes Pseudonym, Bewertungsstufe, optionaler Kommentar) | Community-Bewertung von Mensa-Gerichten | Einwilligung | Eigenes Backend (INT-008), andere Nutzerinnen (Anzeige nur des Pseudonyms) | dauerhaft bis Löschung durch Nutzerin, siehe Capability `identity-and-moderation` | `canteen-ratings` |
 | Gerichtsfoto (Bilddatei, Konto-Referenz, Freigabestand) | Nutzergenerierte Bebilderung des Mensaplans | Einwilligung | Eigenes Backend (INT-008), andere Nutzerinnen (öffentliche Anzeige nach Freigabe) | dauerhaft bis Löschung durch die hochladende Person, Moderation oder Kontolöschung (Capability `canteen-photos`, FOTO-F-100/F-160) | `canteen-photos` |
 | Push-Kennung, iOS (Firebase-Geräte-ID) | Zustellung von Push-Benachrichtigungen | Einwilligung (Opt-in) | Google/Firebase als Bridge zu Apple/APNs (INT-005) | bis Abmeldung vom Thema bzw. Firebase-Standardfristen | `news`, `settings` |
 | Push-Endpunkt, Android (UnifiedPush-Endpunkt-URL) | Zustellung von Push-Benachrichtigungen | Einwilligung (Opt-in) | Eigenes Backend (INT-008) sowie der von der Nutzerin gewählte Distributor (INT-005) | bis Abmeldung, danach Löschung des Endpunkts | `news`, `settings` |
 | Push-Kennung bei Helfer-Anmeldung | Benachrichtigung angemeldeter Helfender bei Absage eines Events (HELFER-F-060) | Einwilligung | Eigenes Backend (INT-008), Zustellweg wie oben | mit der zugehörigen Anmeldung, spätestens 30 Tage nach Eventende | `event-volunteers` |
-| Konto- und Rollenverwaltung (Kennung, E-Mail-Adresse, Gruppenzugehörigkeit) | Anmeldung und Rollenprüfung für Bewertungen, E-Key und Verwaltung | Einwilligung | Eigenbetriebene Authentik-Instanz (INT-012); bei aktiver Federation zusätzlich der Microsoft-Mandant der FH Dortmund | bis Löschung durch Nutzerin, siehe IDENT-F-130 | `identity-and-moderation`, `admin` |
+| Konto- und Rollenverwaltung (Kennung, E-Mail-Adresse, Gruppenzugehörigkeit) | Anmeldung und Rollenprüfung für Bewertungen, E-Key, Verwaltung sowie Stundenplan- und Raumdaten | Einwilligung | Eigenbetriebene Authentik-Instanz (INT-012); bei aktiver Federation zusätzlich der Microsoft-Mandant der FH Dortmund | bis Löschung durch Nutzerin, siehe IDENT-F-130 | `identity-and-moderation`, `admin` |
 | Verwaltungsprotokoll (Zeitpunkt, handelndes Konto, betroffener Datensatz) | Nachvollziehbarkeit von Redaktions- und Moderationshandlungen über den Wechsel der FSR-Besetzung hinweg | Berechtigtes Interesse | Eigenes Backend (INT-008), Zugriff auf Rolle FSR-Redaktion beschränkt | 12 Monate (ADMIN-N-020) | `admin` |
 | Zugriff auf den Gerätekalender (Lesen der Kalenderliste und selbst angelegter Einträge, Schreiben) | Übertragen ausgewählter Stundenplan-Termine in einen von der Nutzerin gewählten Kalender, Ersetzen einer früheren Übertragung | Einwilligung | Keine Übermittlung durch die App an das Backend oder Dritte; ein Kalender mit Konto (z. B. Google, iCloud) gleicht die Einträge nach dessen Regeln mit seinem Anbieter ab | nicht zutreffend, kein Datenbestand beim Verantwortlichen | `schedule` |
 | Stundenplan-Exportdatei (.ics: Termine mit Raum, Lehrperson und selbst vergebenen Titeln) | Weitergabe des Stundenplans an ein Programm eigener Wahl über das Teilen-Blatt des Systems | Einwilligung | Die von der Nutzerin im Teilen-Blatt gewählte App; keine Übermittlung an das Backend | Datei im Cache der App bis zum nächsten Export oder zur Bereinigung durch das Betriebssystem; beim Empfänger nach dessen Regeln | `schedule` |
-| Technische Protokolle des Backends (z. B. IP-Adresse, Zeitstempel, aufgerufener Endpunkt) | Betrieb, Fehleranalyse, Missbrauchserkennung | Berechtigtes Interesse | Eigener Backend-Betrieb (INT-008) | 30 Tage (Arbeitsziel, siehe „Offene Fragen") | `backend-and-api` |
+| Technische Protokolle des Backends (z. B. IP-Adresse, Zeitstempel, aufgerufener Endpunkt), ausgenommen Abrufe der Stundenplan- und Raumdaten | Betrieb, Fehleranalyse, Missbrauchserkennung | Berechtigtes Interesse | Eigener Backend-Betrieb (INT-008) | 30 Tage (Arbeitsziel, siehe „Offene Fragen") | `backend-and-api` |
 | E-Key-Verknüpfung, App-seitig (E-Key-Nummer-Referenz, Konto-Referenz, zwischengespeicherter Status/Berechtigungen, Bestätigungs-Zeitstempel) | Anzeige von Status/Berechtigungen in der App | Einwilligung | Eigenes Backend (INT-008) | Bis Löschung durch Nutzerin (Konto-Löschung, IDENT-F-130) | `e-key` |
 | E-Key-Stammdaten (E-Key-Nummer, Matrikelnummer, Berechtigungen) | Verwaltung des vom FSR verliehenen physischen Zugangsschlüssels | Einwilligung | Bestehendes E-Key-Verwaltungstool des FSR (INT-014, außerhalb der Datenhoheit dieser App) | Verwaltet durch das bestehende Tool/FSR-Mitglieder, nicht durch diese App | `e-key` |
 | E-Key-Verifizierung (eingegebene Matrikelnummer und E-Key-Nummer, nur zum Abgleich) | Prüfung einer eingegebenen Kombination gegen das bestehende E-Key-Verwaltungstool (Capability `identity-and-moderation`, IDENT-F-035) | Einwilligung | Eigenes Backend (INT-008, verarbeitet, aber nicht gespeichert), bestehendes E-Key-Verwaltungstool (INT-014) | Nicht gespeichert — ausschließlich transiente Verarbeitung während des Abgleichs | `e-key` |

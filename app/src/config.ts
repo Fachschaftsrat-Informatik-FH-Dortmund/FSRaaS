@@ -11,6 +11,7 @@ type Extra = {
   authClientId?: string;
   authRedaktionGruppe?: string;
   authModerationGruppe?: string;
+  authStudierendeGruppe?: string;
 };
 
 const extra = (Constants.expoConfig?.extra ?? {}) as Extra;
@@ -39,6 +40,9 @@ export const config = {
   /** Authentik-Gruppennamen der Verwaltungsrollen (Claim-Auswertung, IDENT-F-045). */
   authRedaktionGruppe: extra.authRedaktionGruppe ?? 'FSR-Redaktion',
   authModerationGruppe: extra.authModerationGruppe ?? 'Moderation',
+
+  /** Authentik-Gruppe der Berechtigung „FB4-Angehörige" (ADR 0022). */
+  authStudierendeGruppe: extra.authStudierendeGruppe ?? 'FB4-Studierende',
 } as const;
 
 if (!/^https:\/\//.test(config.apiBaseUrl)) {

@@ -3,7 +3,8 @@ import type { TFunction } from 'i18next';
 
 import type { components } from '@/api/generated/schema';
 import { gcTime, staleTime } from '@/cache/ttl';
-import { api, unwrap } from '@/net/client';
+import { unwrap } from '@/net/client';
+import { geschuetzteApi } from '@/net/geschuetzt';
 import { farbeFuerVeranstaltung } from './farbe';
 import type { PlanEntry, PruefungPlanEntry } from './typen';
 import { isoDatumVon } from './wochenansicht';
@@ -31,7 +32,7 @@ export interface Pruefungsbestand {
 export const CODE_KEIN_BESTAND = 'pruefungsbestand_nicht_verfuegbar';
 
 async function holeBestand(): Promise<Pruefungsbestand> {
-  return unwrap(await api.GET('/stundenplan/pruefungsplan'));
+  return unwrap(await geschuetzteApi.GET('/stundenplan/pruefungsplan'));
 }
 
 export function usePruefungsbestand() {
@@ -50,7 +51,7 @@ export function usePruefungsplanStand() {
     staleTime: staleTime('pruefungsplanStand'),
     gcTime: gcTime('pruefungsplanStand'),
     refetchInterval: staleTime('pruefungsplanStand'),
-    queryFn: async () => unwrap(await api.GET('/stundenplan/pruefungsplan/stand')).geaendertAm,
+    queryFn: async () => unwrap(await geschuetzteApi.GET('/stundenplan/pruefungsplan/stand')).geaendertAm,
   });
 }
 

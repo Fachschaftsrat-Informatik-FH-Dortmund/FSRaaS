@@ -16,9 +16,12 @@ let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockParams }));
 
 const mockGet = jest.fn();
-jest.mock('@/net/client', () => ({
-  ...jest.requireActual('@/net/client'),
-  api: { GET: (pfad: string) => mockGet(pfad) },
+jest.mock('@/net/geschuetzt', () => ({
+  geschuetzteApi: { GET: (pfad: string) => mockGet(pfad) },
+}));
+// Die Sperre selbst prüft `PruefungenZugang.test.tsx`; hier ist die Person berechtigt.
+jest.mock('@/auth/AuthProvider', () => ({
+  useAuth: () => ({ status: 'signed-in', istFb4Angehoerig: true }),
 }));
 
 const iso = (tag: number, stunde: number) => new Date(2099, 1, tag, stunde).toISOString();
