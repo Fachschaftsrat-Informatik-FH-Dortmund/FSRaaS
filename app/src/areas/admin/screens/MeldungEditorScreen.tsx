@@ -11,6 +11,7 @@ import { ConfirmDialog } from '@/ui/ConfirmDialog';
 import { AppButton, MessageView } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 import { AdminGate } from '../ui/AdminGate';
+import { Meldung } from '../ui/Meldung';
 import { useMeldungsentwurf, type Meldungsentwurf } from '../api';
 
 // Editor und Vorschau einer Meldung (Requirements „Meldungsredaktion für
@@ -277,19 +278,6 @@ function Editor({ id }: { id: string | null }) {
   );
 }
 
-function Meldung({ text, fehler = false }: { text: string; fehler?: boolean }) {
-  const { colors } = useTheme();
-  return (
-    <Text
-      style={[styles.meldung, { color: fehler ? colors.danger : colors.text }]}
-      accessibilityLiveRegion="polite"
-    >
-      {fehler ? '⚠ ' : ''}
-      {text}
-    </Text>
-  );
-}
-
 function Feld({
   label,
   value,
@@ -328,7 +316,6 @@ const styles = StyleSheet.create({
   zustand: { fontSize: 14 },
   box: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 8 },
   boxText: { fontSize: 14 },
-  meldung: { fontSize: 14 },
   formular: { gap: 12 },
   feld: { gap: 4 },
   feldLabel: { fontSize: 13 },

@@ -1,8 +1,9 @@
-import { readdirSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import pkg from '../package.json';
 import { navAreas, tabAreas } from './navigation/navMap';
+import { quelldateienUnter } from './testing/quelldateien';
 import { createQueryClient, queryPersister, persistMaxAge } from './state/queryClient';
 
 // Architektur-Constraints, die sich nicht sinnvoll als Verhaltenstest prüfen
@@ -55,5 +56,18 @@ describe('ARCH-F-140 Quellcode nach fachlichen Bereichen geschnitten', () => {
     for (const area of areas) {
       expect(existsSync(join(areasDir, area.name, 'screens'))).toBe(true);
     }
+  });
+});
+
+// `Alert.alert` ist in `react-native-web` leer: Die Rückmeldung fehlte in der
+// Web-Verwaltung ersatzlos. Stattdessen `ui/ConfirmDialog` oder Text im Bildschirm.
+describe('Gleicher Funktionsumfang in App und Weboberfläche', () => {
+  it('niemand importiert `Alert` aus react-native', () => {
+    const verstoesse = quelldateienUnter(__dirname, /\.tsx?$/).filter((pfad) =>
+      /import\s*\{[^}]*\bAlert\b[^}]*\}\s*from\s*'react-native'|\bAlert\.alert\(/.test(
+        readFileSync(pfad, 'utf8'),
+      ),
+    );
+    expect(verstoesse.filter((pfad) => pfad !== __filename)).toEqual([]);
   });
 });

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Alert, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppError } from '@/errors/AppError';
@@ -8,6 +8,8 @@ import { AppButton, SegmentedControl } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 import { AsyncStates } from '@/ui/state/AsyncStates';
 import { AdminGate } from '../ui/AdminGate';
+import { Meldung } from '../ui/Meldung';
+import { useEntfernenRueckfrage } from '../ui/useEntfernenRueckfrage';
 import { useAdminApi, type Stammdaten } from '../api';
 
 // ADMIN-F-180 / ADMIN-F-190: Mensa-, Raum- und Links-Liste sowie Semestertermine
@@ -51,27 +53,35 @@ function Editor({
   const { t } = useTranslation();
   const { colors } = useTheme();
   const [entwurf, setEntwurf] = useState<Stammdaten>(daten);
+  const [meldung, setMeldung] = useState<{ schluessel: string; fehler: boolean } | null>(null);
+  const { frage, dialog } = useEntfernenRueckfrage();
 
   useEffect(() => {
     setEntwurf(daten);
   }, [daten]);
 
+  /** Jede Änderung am Entwurf macht die Rückmeldung zum letzten Speichern gegenstandslos. */
+  const aendern = (wie: (d: Stammdaten) => Stammdaten) => {
+    setMeldung(null);
+    setEntwurf(wie);
+  };
+
   const setMensa = (i: number, patch: Partial<Mensa>) =>
-    setEntwurf((d) => ({ ...d, mensen: d.mensen.map((m, k) => (k === i ? { ...m, ...patch } : m)) }));
+    aendern((d) => ({ ...d, mensen: d.mensen.map((m, k) => (k === i ? { ...m, ...patch } : m)) }));
   const setRaum = (i: number, patch: Partial<Raum>) =>
-    setEntwurf((d) => ({ ...d, raeume: d.raeume.map((r, k) => (k === i ? { ...r, ...patch } : r)) }));
+    aendern((d) => ({ ...d, raeume: d.raeume.map((r, k) => (k === i ? { ...r, ...patch } : r)) }));
   const setLink = (i: number, patch: Partial<Link>) =>
-    setEntwurf((d) => ({ ...d, links: d.links.map((l, k) => (k === i ? { ...l, ...patch } : l)) }));
+    aendern((d) => ({ ...d, links: d.links.map((l, k) => (k === i ? { ...l, ...patch } : l)) }));
   const setTermin = (patch: Partial<Stammdaten['semestertermine']>) =>
-    setEntwurf((d) => ({ ...d, semestertermine: { ...d.semestertermine, ...patch } }));
+    aendern((d) => ({ ...d, semestertermine: { ...d.semestertermine, ...patch } }));
   const setAusschnitt = (patch: Partial<NonNullable<Stammdaten['ticketBildausschnitt']>>) =>
-    setEntwurf((d) => ({
+    aendern((d) => ({
       ...d,
       ticketBildausschnitt: { links: 0, oben: 0, rechts: 0, unten: 0, ...d.ticketBildausschnitt, ...patch },
     }));
 
   const setStandardMensa = (i: number) =>
-    setEntwurf((d) => ({
+    aendern((d) => ({
       ...d,
       mensen: d.mensen.map((m, k) => ({ ...m, standardAuswahl: k === i ? !m.standardAuswahl : false })),
     }));
@@ -86,15 +96,16 @@ function Editor({
         termine.naechsterSommerSemesterBeginn,
       ].every(istDatumOderLeer)
     ) {
-      Alert.alert(t('admin.stammdaten.dateError'));
+      setMeldung({ schluessel: 'admin.stammdaten.dateError', fehler: true });
       return;
     }
+    setMeldung(null);
     try {
       await speichern.mutateAsync({ daten: entwurf, etag });
-      Alert.alert(t('admin.saved'));
+      setMeldung({ schluessel: 'admin.saved', fehler: false });
     } catch (error) {
       const err = AppError.from(error);
-      Alert.alert(t(err.status === 412 ? 'admin.staleReloaded' : 'admin.saveError'));
+      setMeldung({ schluessel: err.status === 412 ? 'admin.staleReloaded' : 'admin.saveError', fehler: true });
     }
   }
 
@@ -124,9 +135,11 @@ function Editor({
               onChange={() => setStandardMensa(i)}
             />
             <AppButton
-              label={t('admin.stammdaten.remove')}
+              label={t('admin.remove')}
               variant="destructive"
-              onPress={() => setEntwurf((d) => ({ ...d, mensen: d.mensen.filter((_, k) => k !== i) }))}
+              onPress={() =>
+                frage(m.name || m.id || m.quelleId || '', () => aendern((d) => ({ ...d, mensen: d.mensen.filter((_, k) => k !== i) })))
+              }
             />
           </View>
         ))}
@@ -171,9 +184,11 @@ function Editor({
               onChange={(v) => setRaum(i, { schliesszeit: v || null })}
             />
             <AppButton
-              label={t('admin.stammdaten.remove')}
+              label={t('admin.remove')}
               variant="destructive"
-              onPress={() => setEntwurf((d) => ({ ...d, raeume: d.raeume.filter((_, k) => k !== i) }))}
+              onPress={() =>
+                frage(r.roomId || r.schliesszeit || '', () => aendern((d) => ({ ...d, raeume: d.raeume.filter((_, k) => k !== i) })))
+              }
             />
           </View>
         ))}
@@ -200,9 +215,11 @@ function Editor({
               onChange={(v) => setLink(i, { gruppe: v || undefined })}
             />
             <AppButton
-              label={t('admin.stammdaten.remove')}
+              label={t('admin.remove')}
               variant="destructive"
-              onPress={() => setEntwurf((d) => ({ ...d, links: d.links.filter((_, k) => k !== i) }))}
+              onPress={() =>
+                frage(l.bezeichnung || l.url || l.gruppe || '', () => aendern((d) => ({ ...d, links: d.links.filter((_, k) => k !== i) })))
+              }
             />
           </View>
         ))}
@@ -270,7 +287,9 @@ function Editor({
         />
       </Abschnitt>
 
+      {meldung ? <Meldung text={t(meldung.schluessel)} fehler={meldung.fehler} /> : null}
       <AppButton label={t('admin.save')} onPress={speichernJetzt} disabled={speichern.isPending} />
+      {dialog}
     </View>
   );
 }

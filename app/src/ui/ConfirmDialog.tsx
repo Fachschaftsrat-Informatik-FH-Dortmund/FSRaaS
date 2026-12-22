@@ -77,6 +77,7 @@ export function ConfirmDialog({
       />
       <View style={styles.mitte} pointerEvents="box-none">
         <GlassSurface
+          testID="confirm-dialog"
           bordered
           accessibilityViewIsModal
           style={[styles.karte, Platform.OS === 'ios' && styles.karteIos]}

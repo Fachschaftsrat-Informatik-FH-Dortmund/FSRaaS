@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppError } from '@/errors/AppError';
@@ -8,6 +8,8 @@ import { AppButton } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 import { AsyncStates } from '@/ui/state/AsyncStates';
 import { AdminGate } from '../ui/AdminGate';
+import { Meldung } from '../ui/Meldung';
+import { useEntfernenRueckfrage } from '../ui/useEntfernenRueckfrage';
 import { useAdminApi, type Laufweg } from '../api';
 
 // ADMIN-F-090 / ADMIN-F-100: Laufwege zwischen Raumkennungen pflegen. Eine
@@ -50,32 +52,42 @@ function Editor({
   const { colors } = useTheme();
   const [zeilen, setZeilen] = useState<Laufweg[]>(initial);
   const [unbekannt, setUnbekannt] = useState<string[]>([]);
+  const [meldung, setMeldung] = useState<{ schluessel: string; fehler: boolean } | null>(null);
+  const { frage, dialog } = useEntfernenRueckfrage();
 
   useEffect(() => {
     setZeilen(initial);
   }, [initial]);
 
+  /** Jede Änderung macht die Rückmeldung zum letzten Speichern gegenstandslos. */
+  const aendern = (wie: (prev: Laufweg[]) => Laufweg[]) => {
+    setMeldung(null);
+    setZeilen(wie);
+  };
   const setZeile = (i: number, patch: Partial<Laufweg>) =>
-    setZeilen((prev) => prev.map((z, k) => (k === i ? { ...z, ...patch } : z)));
+    aendern((prev) => prev.map((z, k) => (k === i ? { ...z, ...patch } : z)));
 
   async function absenden() {
+    setMeldung(null);
     try {
       const ergebnis = await speichern.mutateAsync({
         wege: zeilen.filter((z) => z.vonRoomId && z.nachRoomId),
         etag,
       });
       setUnbekannt(ergebnis.unbekannteRaeume);
+      // Bei unbekannten Kennungen sagt deren Hinweis schon „Gespeichert".
+      if (ergebnis.unbekannteRaeume.length === 0) setMeldung({ schluessel: 'admin.saved', fehler: false });
     } catch (error) {
       const err = AppError.from(error);
-      Alert.alert(
-        t(
+      setMeldung({
+        schluessel:
           err.code === 'laufweg_selbstbezug'
             ? 'admin.laufwege.selfRef'
             : err.status === 412
               ? 'admin.staleReloaded'
               : 'admin.saveError',
-        ),
-      );
+        fehler: true,
+      });
     }
   }
 
@@ -100,9 +112,13 @@ function Editor({
             onChange={(v) => setZeile(i, { gewicht: Number(v.replace(',', '.')) || 0 })}
           />
           <AppButton
-            label={t('admin.laufwege.remove')}
+            label={t('admin.remove')}
             variant="destructive"
-            onPress={() => setZeilen((prev) => prev.filter((_, k) => k !== i))}
+            onPress={() =>
+              frage(z.vonRoomId || z.nachRoomId ? `${z.vonRoomId} → ${z.nachRoomId}` : '', () =>
+                aendern((prev) => prev.filter((_, k) => k !== i)),
+              )
+            }
           />
         </View>
       ))}
@@ -110,7 +126,7 @@ function Editor({
       <AppButton
         label={t('admin.laufwege.add')}
         variant="secondary"
-        onPress={() => setZeilen((prev) => [...prev, leererWeg()])}
+        onPress={() => aendern((prev) => [...prev, leererWeg()])}
       />
 
       {unbekannt.length > 0 ? (
@@ -119,7 +135,9 @@ function Editor({
         </Text>
       ) : null}
 
+      {meldung ? <Meldung text={t(meldung.schluessel)} fehler={meldung.fehler} /> : null}
       <AppButton label={t('admin.save')} onPress={absenden} disabled={speichern.isPending} />
+      {dialog}
     </View>
   );
 }
