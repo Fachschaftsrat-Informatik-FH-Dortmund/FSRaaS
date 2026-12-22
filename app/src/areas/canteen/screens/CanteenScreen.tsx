@@ -58,6 +58,7 @@ import {
   schliessungFuer,
 } from '../oeffnungszeiten';
 import { isoHeute, naechsterTag } from '../tageswahl';
+import { useHeute } from '../useHeute';
 
 // MENSA: Tages-Speiseplan als eine über die gewählten Mensen zusammengefasste
 // Gerichtsliste (MENSA-F-012 ff.). Abschnitte und Gerichte-Reihenfolge folgen
@@ -76,7 +77,13 @@ export function CanteenScreen() {
   const router = useRouter();
   const { ids, loaded } = useCanteenSelection();
   const { mensen } = useMensen();
-  const [datum, setDatum] = useState(isoHeute);
+  // Requirement „Aktueller Tag als Ausgangspunkt der Tagesauswahl": Gemerkt wird
+  // nur ein abweichend gewählter Tag (`null` = der Ansicht folgt „heute"), damit
+  // sie über Nacht mitgeht; ein vergangener Tag fällt auf heute zurück.
+  const heute = useHeute();
+  const [gewaehlt, setGewaehlt] = useState<string | null>(null);
+  const datum = gewaehlt !== null && gewaehlt > heute ? gewaehlt : heute;
+  const setDatum = (tag: string) => setGewaehlt(tag === isoHeute() ? null : tag);
 
   useEffect(() => {
     void nachholenBeimAppStart();
@@ -143,7 +150,7 @@ export function CanteenScreen() {
     );
   }
 
-  const amAnfang = datum <= isoHeute();
+  const amAnfang = datum <= heute;
 
   return (
     <Screen tight>
@@ -169,7 +176,7 @@ export function CanteenScreen() {
           accessibilityLabel={amAnfang ? formatDatum(datum, t) : t('mensa.zuHeuteHinweis')}
           accessibilityState={{ disabled: amAnfang }}
           disabled={amAnfang}
-          onPress={() => setDatum(isoHeute())}
+          onPress={() => setGewaehlt(null)}
           style={styles.datumFeld}
         >
           <Text style={[styles.datum, { color: colors.text }]}>{formatDatum(datum, t)}</Text>
@@ -225,6 +232,8 @@ function MensaListe({
     gerichte: ergebnisse[i]?.data?.gerichte ?? [],
     naechsteOeffnung: ergebnisse[i]?.data?.naechsteOeffnung ?? null,
     geoeffnet: istGeoeffnet(oeffnungVon.get(id), datum),
+    // Ein gescheiterter Abruf ohne Zwischenstand ist kein fehlender Speiseplan.
+    ladefehler: Boolean(ergebnisse[i]?.isError) && ergebnisse[i]?.data === undefined,
   }));
 
   const irgendwasGeladen = ergebnisse.some((r) => r.data !== undefined);
@@ -298,6 +307,7 @@ function GerichtListe({
     gerichte: Gericht[];
     naechsteOeffnung: string | null;
     geoeffnet: boolean | undefined;
+    ladefehler: boolean;
   }[];
   datum: string;
   mensen: Mensa[];
@@ -326,6 +336,10 @@ function GerichtListe({
   const konsolidierung = useMemo(() => konsolidiere(proMensa), [proMensa]);
   const geschlossene = konsolidierung.geschlossene;
   const ohneSpeiseplan = konsolidierung.ohneSpeiseplan;
+  // Requirement „Sichtbare Fehlermeldung beim Ladefehler": Wo sonst „kein
+  // Speiseplan" stünde, steht bei gescheitertem Abruf der Fehler.
+  const fehlerhaft = new Set(proMensa.filter((p) => p.ladefehler).map((p) => p.mensaId));
+  const ladefehlerSichtbar = ohneSpeiseplan.some((id) => fehlerhaft.has(id));
   const ids = proMensa.map((p) => p.mensaId);
   const nurEineMensa = ids.length === 1;
   // Wiedereröffnungshinweis (Requirement „Wiedereröffnungshinweis an der
@@ -406,13 +420,19 @@ function GerichtListe({
           deaktiviert: !sichtbareIds.has(a.id),
         }));
 
+  // Der PanResponder entsteht einmal; er ruft deshalb über das Ref das Callback
+  // des aktuellen Tages auf.
+  const blaetternRef = useRef(onBlaettern);
+  useEffect(() => {
+    blaetternRef.current = onBlaettern;
+  });
   const swipe = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponder: (_e, g) =>
         Math.abs(g.dx) > 24 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
       onPanResponderRelease: (_e, g) => {
         const richtung = wischRichtung(g.dx);
-        if (richtung !== 0) onBlaettern(richtung);
+        if (richtung !== 0) blaetternRef.current(richtung);
       },
     }),
   ).current;
@@ -474,7 +494,7 @@ function GerichtListe({
   const oeffnungszeilen = mensaAbschnitteAktiv
     ? []
     : proMensa
-        .filter((p) => !geschlossene.includes(p.mensaId))
+        .filter((p) => !geschlossene.includes(p.mensaId) && !p.ladefehler)
         .map((p) => oeffnungZeile(p.mensaId))
         .filter((z): z is string => z !== null);
 
@@ -500,10 +520,15 @@ function GerichtListe({
       {!mensaAbschnitteAktiv
         ? ohneSpeiseplan.map((id) => (
             <Text key={id} style={[styles.fussZeile, { color: colors.textMuted }]}>
-              {t('mensa.keinSpeiseplanMensa', { mensa: nameVon(id) })}
+              {t(fehlerhaft.has(id) ? 'mensa.ladefehlerMensa' : 'mensa.keinSpeiseplanMensa', {
+                mensa: nameVon(id),
+              })}
             </Text>
           ))
         : null}
+      {ladefehlerSichtbar ? (
+        <AppButton variant="secondary" label={t('common.retry')} onPress={onAktualisieren} />
+      ) : null}
       <View style={styles.fussAktion}>
         <AlleMensenKnopf datum={datum} />
       </View>
@@ -545,11 +570,15 @@ function GerichtListe({
         refreshControl={refreshControl}
         {...swipe.panHandlers}
       >
-        <MessageView
-          symbol="—"
-          title={t('mensa.keinAngebotTitel')}
-          body={t('mensa.keinAngebotHinweis')}
-        />
+        {ladefehlerSichtbar ? (
+          <MessageView symbol="⚠" title={t('states.errorTitle')} />
+        ) : (
+          <MessageView
+            symbol="—"
+            title={t('mensa.keinAngebotTitel')}
+            body={t('mensa.keinAngebotHinweis')}
+          />
+        )}
         {fuss}
       </ScrollView>
     );
@@ -599,7 +628,7 @@ function GerichtListe({
           // Mensa-Abschnittsüberschrift"). Die Abschnitts-Kennung ist bei
           // Mensa-Gruppierung die Mensa-Kennung.
           const zeit =
-            mensaGruppierung && abschnitt.art !== 'geschlossen'
+            mensaGruppierung && abschnitt.art !== 'geschlossen' && !fehlerhaft.has(abschnitt.id)
               ? oeffnungszeitFuer(oeffnungVon.get(abschnitt.id), datum)
               : null;
           // Ausgabezeit nur, wo die Quelle eine von der Öffnungszeit abweichende
@@ -648,7 +677,7 @@ function GerichtListe({
                 ) : null}
                 {abschnitt.art === 'ohneSpeiseplan' ? (
                   <Text style={[styles.hinweisZeile, { color: colors.textMuted }]}>
-                    {t('mensa.keinSpeiseplan')}
+                    {t(fehlerhaft.has(abschnitt.id) ? 'mensa.ladefehler' : 'mensa.keinSpeiseplan')}
                   </Text>
                 ) : null}
                 {abschnitt.art === 'gefiltert' ? (

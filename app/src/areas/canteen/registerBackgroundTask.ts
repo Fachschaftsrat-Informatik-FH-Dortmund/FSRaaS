@@ -14,6 +14,7 @@ import {
 import { readFavorites } from './favorites';
 import { benachrichtigungErlaubt, zeigeLieblingsgerichtHinweis } from './notifications';
 import { readSelection } from './selection';
+import { isoHeute } from './tageswahl';
 
 // MENSA-F-100 / MENSA-N-010: betriebssystemeigener Weckruf (WorkManager /
 // BGTaskScheduler über expo-background-fetch — kein Firebase). Der Task lädt den
@@ -24,10 +25,6 @@ import { readSelection } from './selection';
 const TASK = 'mensa-lieblingsgericht-abgleich';
 const LEDGER_KEY = 'mensaNotified';
 const LETZTER_ABGLEICH_KEY = 'mensaLetzterAbgleich';
-
-function isoDatum(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
 
 /**
  * Kernabgleich. Zeigt bei neuen Treffern eine lokale Benachrichtigung und
@@ -42,7 +39,7 @@ export async function fuehreLieblingsgerichtAbgleichAus(jetzt: Date = new Date()
   const favoriten = new Set(favoritenListe.map((f) => f.schluessel));
   if (favoriten.size === 0 || auswahl.length === 0) return 0;
 
-  const datum = isoDatum(jetzt);
+  const datum = isoHeute(jetzt);
   const namen = await namensKarteAsync(auswahl);
   const plaene: TagesplanEingang[] = [];
 
@@ -82,7 +79,7 @@ async function namensKarteAsync(auswahl: string[]): Promise<Map<string, string>>
 export async function nachholenBeimAppStart(jetzt: Date = new Date()): Promise<void> {
   if (!istVormittag(jetzt)) return;
   const letzter = await readJson<string>(LETZTER_ABGLEICH_KEY, '');
-  if (letzter === isoDatum(jetzt)) return;
+  if (letzter === isoHeute(jetzt)) return;
   await fuehreLieblingsgerichtAbgleichAus(jetzt).catch((error) => logError('mensa.nachholen', error));
 }
 
