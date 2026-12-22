@@ -647,7 +647,7 @@
       "dateiTitel": "Als Datei für ein anderes Programm",
       "kalender": {
         "titel": "In einen Kalender auf diesem Gerät",
-        "warum": "Dafür braucht die App Zugriff auf deinen Kalender. Sie liest die Namen deiner Kalender, legt die Termine an und findet nur diese später wieder. Deine übrigen Termine wertet sie nicht aus.",
+        "warum": "Dafür braucht die App Zugriff auf deinen Kalender. Gelesen werden nur die Namen deiner Kalender und die Termine, die sie selbst angelegt hat. Deine übrigen Termine wertet die App nicht aus.",
         "waehlen": "Kalender auswählen",
         "verweigert": "Die App hat keinen Zugriff auf deinen Kalender. Erlaube ihn in den Systemeinstellungen oder nutze die Kalenderdatei unten.",
         "einstellungen": "Systemeinstellungen öffnen",

@@ -647,7 +647,7 @@
       "dateiTitel": "As a file for another program",
       "kalender": {
         "titel": "To a calendar on this device",
-        "warum": "This needs access to your calendar. The app reads the names of your calendars, adds the entries and later finds only those again. It does not evaluate your other events.",
+        "warum": "This needs access to your calendar. The app reads only the names of your calendars and the entries it added itself. It does not evaluate your other events.",
         "waehlen": "Choose calendar",
         "verweigert": "The app has no access to your calendar. Allow it in the system settings or use the calendar file below.",
         "einstellungen": "Open system settings",
