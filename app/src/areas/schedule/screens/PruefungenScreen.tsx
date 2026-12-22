@@ -7,6 +7,7 @@ import { PRUEFUNGSABRUF_TAKT } from '@/cache/ttl';
 import { AppError } from '@/errors/AppError';
 import { useTheme } from '@/theme';
 import { AppButton, MessageView } from '@/ui/primitives';
+import { useAktualisieren } from '@/ui/aktualisieren';
 import { Screen } from '@/ui/Screen';
 import { AsyncStates } from '@/ui/state/AsyncStates';
 import { useScheduleEntries } from '../planStore';
@@ -41,6 +42,8 @@ export function PruefungenScreen() {
   const query = usePruefungsbestand();
   const { entries, loaded, hinzufuegen, entfernen } = useScheduleEntries();
 
+  const { refreshControl, knopf } = useAktualisieren(query.refetch);
+
   const keinBestand =
     query.isError && query.data === undefined && AppError.from(query.error).code === CODE_KEIN_BESTAND;
   // Wie in der Raumsuche: veraltet ist, was beim Abruf älter als der Takt war.
@@ -59,7 +62,7 @@ export function PruefungenScreen() {
   }
 
   return (
-    <Screen scroll tight>
+    <Screen scroll tight refreshControl={refreshControl}>
       <TextInput
         value={suche}
         onChangeText={setSuche}
@@ -120,6 +123,7 @@ export function PruefungenScreen() {
                     </View>
                   );
                 })}
+                {knopf}
               </View>
             );
           }}

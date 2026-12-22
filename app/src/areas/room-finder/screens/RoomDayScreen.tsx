@@ -6,6 +6,7 @@ import { AppError } from '@/errors/AppError';
 import { useOnlineStatus } from '@/state/useOnlineStatus';
 import { useTheme } from '@/theme';
 import { MessageView } from '@/ui/primitives';
+import { useAktualisieren } from '@/ui/aktualisieren';
 import { Screen } from '@/ui/Screen';
 import { AsyncStates } from '@/ui/state/AsyncStates';
 import { useRaumbelegung, useRaumuebersicht } from '../api';
@@ -34,6 +35,9 @@ export function RoomDayScreen() {
   // Anzahl gültiger Besetzt-Meldungen aus der minütlich aktualisierten Übersicht.
   const uebersicht = useRaumuebersicht();
   const anzahl = uebersicht.data?.raeume.find((r) => r.roomId === roomId)?.besetztMeldungen;
+  const { refreshControl, knopf } = useAktualisieren(() =>
+    Promise.all([query.refetch(), uebersicht.refetch()]),
+  );
 
   if (!online) {
     return (
@@ -73,10 +77,11 @@ export function RoomDayScreen() {
           isEmpty={(d) => d.termine.length === 0}
           emptyTitle={t('raum.tag.leerTitel')}
           emptyNextStep={t('raum.tag.leerHinweis')}
+          emptyAction={knopf}
           quelleStand={raumplanQuelleStand(query.data?.standAlter, query.dataUpdatedAt)}
         >
           {(d) => (
-            <ScrollView contentContainerStyle={styles.liste}>
+            <ScrollView contentContainerStyle={styles.liste} refreshControl={refreshControl}>
               {d.termine.map((termin) => {
                 const beginn = new Date(termin.beginn);
                 const ende = new Date(termin.ende);
@@ -93,6 +98,7 @@ export function RoomDayScreen() {
                   </Karte>
                 );
               })}
+              {knopf}
             </ScrollView>
           )}
         </AsyncStates>

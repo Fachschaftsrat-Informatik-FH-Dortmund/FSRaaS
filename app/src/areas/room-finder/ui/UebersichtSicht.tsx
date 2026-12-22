@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@/theme';
 import { AppButton, MessageView, SegmentedControl } from '@/ui/primitives';
+import { useAktualisieren } from '@/ui/aktualisieren';
 import { AsyncStates } from '@/ui/state/AsyncStates';
 import { useKuratierteRaeume, useRaumuebersicht, type Raum, type RaumStatus } from '../api';
 import { freiBisFuer } from '../freieRaeume';
@@ -35,6 +36,10 @@ export function UebersichtSicht() {
   // bleibt die Übersicht nutzbar, dann zählt allein der nächste Termin.
   const kuratiert = useKuratierteRaeume();
   const schliesszeiten = new Map((kuratiert.data ?? []).map((r: Raum) => [r.roomId, r.schliesszeit]));
+
+  const { refreshControl, knopf } = useAktualisieren(() =>
+    Promise.all([query.refetch(), kuratiert.refetch()]),
+  );
 
   const oeffne = (roomId: string) =>
     router.push({ pathname: '/rooms/raum/[roomId]', params: { roomId } });
@@ -83,7 +88,7 @@ export function UebersichtSicht() {
         isEmpty={(d) => d.raeume.length === 0}
         emptyTitle={t('raum.uebersichtSicht.leerTitel')}
         emptyNextStep={t('raum.uebersichtSicht.leerHinweis')}
-        emptyAction={<AppButton label={t('common.retry')} onPress={() => query.refetch()} />}
+        emptyAction={knopf}
         quelleStand={raumplanQuelleStand(query.data?.standAlter, query.dataUpdatedAt)}
       >
         {(d) => {
@@ -100,7 +105,7 @@ export function UebersichtSicht() {
           }
           const jetzt = new Date();
           return (
-            <ScrollView contentContainerStyle={styles.liste}>
+            <ScrollView contentContainerStyle={styles.liste} refreshControl={refreshControl}>
               {raeume.map((r) => (
                 <RaumZeile
                   key={r.roomId}
@@ -110,6 +115,7 @@ export function UebersichtSicht() {
                   onPress={() => oeffne(r.roomId)}
                 />
               ))}
+              {knopf}
             </ScrollView>
           );
         }}

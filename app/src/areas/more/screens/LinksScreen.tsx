@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { logDatenhinweis, logError } from '@/errors/AppError';
 import { useTheme } from '@/theme';
-import { AppButton } from '@/ui/primitives';
+import { useAktualisieren } from '@/ui/aktualisieren';
 import { Screen } from '@/ui/Screen';
 import { AsyncStates } from '@/ui/state/AsyncStates';
 import { useLinks, type Link } from '../api';
@@ -16,6 +16,8 @@ export function LinksScreen() {
   const { colors } = useTheme();
   const { query, istAusgangsbestand, rueckfall } = useLinks();
   const [fehlgeschlagen, setFehlgeschlagen] = useState<string | null>(null);
+
+  const { refreshControl, knopf } = useAktualisieren(query.refetch);
 
   const daten = istAusgangsbestand ? rueckfall : query.data;
   const unsicher = daten?.filter((l) => !istSicher(l.url)).length ?? 0;
@@ -32,7 +34,7 @@ export function LinksScreen() {
   };
 
   return (
-    <Screen scroll tight>
+    <Screen scroll tight refreshControl={refreshControl}>
       {istAusgangsbestand ? (
         <Text style={[styles.hinweis, { color: colors.textMuted }]}>{t('links.ausgangsbestand')}</Text>
       ) : null}
@@ -48,7 +50,7 @@ export function LinksScreen() {
         isEmpty={(links) => links.length === 0}
         emptyTitle={t('links.leerTitel')}
         emptyNextStep={t('links.leerHinweis')}
-        emptyAction={<AppButton label={t('common.refresh')} onPress={() => void query.refetch()} />}
+        emptyAction={knopf}
       >
         {(links) => (
           <View style={styles.liste}>
@@ -83,6 +85,7 @@ export function LinksScreen() {
                 })}
               </View>
             ))}
+            {knopf}
           </View>
         )}
       </AsyncStates>

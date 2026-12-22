@@ -1,3 +1,4 @@
+import { RefreshControl } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native';
@@ -256,5 +257,16 @@ describe('Anzahl der Besetzt-Meldungen anzeigen', () => {
   it('ohne gültige Meldung ein ausdrücklicher Hinweis', () => {
     renderScreen();
     expect(screen.getByText('Keine Besetzt-Meldung in den letzten 90 Minuten')).toBeTruthy();
+  });
+});
+
+describe('Manuelle Aktualisierungsgeste für abrufbare entfernte Daten', () => {
+  it('lädt die Tagesbelegung durch Ziehen und über die Aktion neu', () => {
+    renderScreen();
+
+    fireEvent(screen.UNSAFE_getByType(RefreshControl), 'refresh');
+    fireEvent.press(screen.getByRole('button', { name: 'Aktualisieren' }));
+
+    expect(mockQuery.refetch).toHaveBeenCalledTimes(2);
   });
 });

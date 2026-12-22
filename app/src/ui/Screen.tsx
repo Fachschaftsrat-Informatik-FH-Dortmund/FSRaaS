@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View, type ScrollViewProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/theme';
@@ -15,6 +15,7 @@ export function Screen({
   center = false,
   tight = false,
   hideScrollbar = false,
+  refreshControl,
 }: {
   children: ReactNode;
   scroll?: boolean;
@@ -27,6 +28,8 @@ export function Screen({
    * sonst entsteht ein Leerband unter dem Titel — und weniger Abstand nach oben.
    */
   tight?: boolean;
+  /** Ziehen zum Aktualisieren; wirkt nur mit `scroll`. */
+  refreshControl?: ScrollViewProps['refreshControl'];
 }) {
   const { colors } = useTheme();
   const content = [styles.content, tight && styles.tight, center && styles.center];
@@ -39,6 +42,7 @@ export function Screen({
       {scroll ? (
         <ScrollView
           style={styles.flex}
+          refreshControl={refreshControl}
           contentContainerStyle={content}
           contentInsetAdjustmentBehavior="automatic"
           showsVerticalScrollIndicator={!hideScrollbar}
