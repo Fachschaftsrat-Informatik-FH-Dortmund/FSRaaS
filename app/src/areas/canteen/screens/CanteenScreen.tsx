@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   PanResponder,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -10,22 +11,25 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 
+import { quelleMaxAlter } from '@/cache/ttl';
 import { useConsent } from '@/consent/ConsentProvider';
 import { useTheme } from '@/theme';
+import { BlaetterSymbol } from '@/ui/BlaetterSymbol';
+import { ConfirmDialog } from '@/ui/ConfirmDialog';
+import { GlassSurface } from '@/ui/GlassSurface';
 import { AppButton, MessageView } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 import { AsyncStates, type QueryLike } from '@/ui/state/AsyncStates';
 import {
-  apiSprache,
-  speiseplanQueryOptions,
   useMensen,
+  useOeffnungsangaben,
   useSpeisepläne,
   type Gericht,
   type Mensa,
+  type Oeffnungsangaben,
 } from '../api';
 import { konsolidiere, type KonsolidiertesGericht } from '../consolidate';
 import { useFavorites } from '../favorites';
@@ -46,8 +50,13 @@ import {
 import { useCanteenSelection } from '../selection';
 import { AnkerListe } from '@/ui/AnkerListe';
 import { wischRichtung } from '../gesten';
-import { oeffnungszeitFuer } from '../oeffnungszeiten';
-import { isoHeute, naechsterTag, verschiebe } from '../tageswahl';
+import {
+  ausgabezeitFuer,
+  istGeoeffnet,
+  oeffnungszeitFuer,
+  schliessungFuer,
+} from '../oeffnungszeiten';
+import { isoHeute, naechsterTag } from '../tageswahl';
 
 // MENSA: Tages-Speiseplan als eine über die gewählten Mensen zusammengefasste
 // Gerichtsliste (MENSA-F-012 ff.). Abschnitte und Gerichte-Reihenfolge folgen
@@ -55,16 +64,15 @@ import { isoHeute, naechsterTag, verschiebe } from '../tageswahl';
 // Requirements „Wahl der Gruppierung" ff.); die maßgebliche Mensa bleibt an die
 // Auswahlreihenfolge gebunden. Blättern über die Datumsauswahl (MENSA-F-045) und
 // Wischen (MENSA-F-046), begrenzt auf heute und Folgetage (MENSA-F-042),
-// Wochenenden ohne Angebot übersprungen (MENSA-F-044). Herunterziehen lädt neu
-// (MENSA-F-240). Der Stern-Merker (MENSA-F-080, in der Spec entfallen) bleibt
-// bewusst bis Roadmap-Schritt 9 im Code — siehe canteen/spec.md „Umsetzungsstand".
+// geschlossene Wochenendtage übersprungen (Requirement „Überspringen
+// geschlossener Wochenendtage"). Herunterziehen lädt neu (MENSA-F-240). Der
+// Stern-Merker (MENSA-F-080, in der Spec entfallen) bleibt bewusst bis
+// Roadmap-Schritt 9 im Code — siehe canteen/spec.md „Umsetzungsstand".
 
 export function CanteenScreen() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { colors } = useTheme();
   const router = useRouter();
-  const queryClient = useQueryClient();
-  const sprache = apiSprache(i18n.language);
   const { ids, loaded } = useCanteenSelection();
   const { mensen } = useMensen();
   const [datum, setDatum] = useState(isoHeute);
@@ -73,35 +81,31 @@ export function CanteenScreen() {
     void nachholenBeimAppStart();
   }, []);
 
-  // Nachbartage vorab laden, damit das Überspringen leerer Wochenenden
-  // (MENSA-F-044) gegen echten Bestand entscheidet statt „unbekannt".
-  useEffect(() => {
-    if (ids.length === 0) return;
-    for (const tag of [verschiebe(datum, 1), verschiebe(datum, 2)]) {
-      for (const id of ids) {
-        void queryClient.prefetchQuery(speiseplanQueryOptions(id, tag, sprache));
-      }
-    }
-  }, [datum, ids, sprache, queryClient]);
+  // Öffnungsangaben je gewählter Mensa (Requirement „Öffnungszeiten je Mensa und
+  // Wochentag"): ein Abruf je Mensa, unabhängig vom angezeigten Tag — die Antwort
+  // trägt Wochenplan, Vorausschau und Schließtage in einem. Sie steht hier oben,
+  // weil das Überspringen geschlossener Wochenendtage sie braucht, und wird an die
+  // Liste weitergegeben, statt dort ein zweites Mal abgerufen zu werden.
+  const oeffnungsQueries = useOeffnungsangaben(ids);
+  const oeffnungVon = new Map(ids.map((id, i) => [id, oeffnungsQueries[i]?.data]));
 
-  const hatAngebot = (tag: string): boolean | undefined => {
+  // Maßgeblich für das Überspringen eines Wochenendtages ist die Öffnungsangabe,
+  // nicht das Vorliegen eines Speiseplans: der Speiseplan führt grundsätzlich
+  // keine Wochenendtage. Weil die Öffnungsangaben Wochenplan und Vorausschau in
+  // einem tragen, ist dafür kein Vorabruf benachbarter Tage nötig.
+  const eineGeoeffnet = (tag: string): boolean | undefined => {
     let bekannt = false;
     for (const id of ids) {
-      const daten = queryClient.getQueryData<{ gerichte: Gericht[] }>([
-        'speiseplan',
-        id,
-        tag,
-        sprache,
-      ]);
-      if (daten === undefined) continue;
+      const offen = istGeoeffnet(oeffnungVon.get(id), tag);
+      if (offen === undefined) continue;
       bekannt = true;
-      if (daten.gerichte.length > 0) return true;
+      if (offen) return true;
     }
     return bekannt ? false : undefined;
   };
 
   const blaettern = (richtung: -1 | 1) => {
-    const ziel = naechsterTag(datum, richtung, hatAngebot);
+    const ziel = naechsterTag(datum, richtung, eineGeoeffnet);
     if (ziel) setDatum(ziel);
   };
 
@@ -144,7 +148,11 @@ export function CanteenScreen() {
     <Screen tight>
       {/* MENSA-F-280: Datumsauswahl mittig; der Filterzugang sitzt in der
           Kopfzeile (app/(tabs)/canteen/_layout.tsx), nicht hier. */}
-      <View style={styles.kopf}>
+      <GlassSurface
+        interactive
+        fallbackBackground="transparent"
+        style={[styles.kopf, Platform.OS === 'ios' && styles.kopfIos]}
+      >
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('mensa.tagZurueck')}
@@ -153,7 +161,7 @@ export function CanteenScreen() {
           onPress={() => blaettern(-1)}
           style={styles.pfeil}
         >
-          <Text style={[styles.pfeilGlyph, { color: amAnfang ? colors.border : colors.text }]}>◀</Text>
+          <BlaetterSymbol richtung="zurueck" aus={amAnfang} />
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -174,36 +182,67 @@ export function CanteenScreen() {
           onPress={() => blaettern(1)}
           style={styles.pfeil}
         >
-          <Text style={[styles.pfeilGlyph, { color: colors.text }]}>▶</Text>
+          <BlaetterSymbol richtung="vor" />
         </Pressable>
-      </View>
+      </GlassSurface>
 
-      <MensaListe ids={ids} datum={datum} mensen={mensen} onBlaettern={blaettern} />
+      <MensaListe
+        ids={ids}
+        datum={datum}
+        mensen={mensen}
+        oeffnungVon={oeffnungVon}
+        onBlaettern={blaettern}
+      />
     </Screen>
   );
 }
+
+/** Öffnungsangaben je Mensa-Kennung; `undefined` = noch nicht geladen. */
+type OeffnungKarte = Map<string, Oeffnungsangaben | undefined>;
 
 function MensaListe({
   ids,
   datum,
   mensen,
+  oeffnungVon,
   onBlaettern,
 }: {
   ids: string[];
   datum: string;
   mensen: Mensa[];
+  oeffnungVon: OeffnungKarte;
   onBlaettern: (richtung: -1 | 1) => void;
 }) {
   const { t } = useTranslation();
   const ergebnisse = useSpeisepläne(ids, datum);
 
+  // `geoeffnet` entscheidet über den Zustand einer Mensa ohne Gericht — geschlossen
+  // oder geöffnet ohne Speiseplan (Requirements „Geschlossen-Hinweis für
+  // geschlossene Mensa" / „Hinweis für geöffnete Mensa ohne Speiseplan").
   const proMensa = ids.map((id, i) => ({
     mensaId: id,
     gerichte: ergebnisse[i]?.data?.gerichte ?? [],
     naechsteOeffnung: ergebnisse[i]?.data?.naechsteOeffnung ?? null,
+    geoeffnet: istGeoeffnet(oeffnungVon.get(id), datum),
   }));
 
   const irgendwasGeladen = ergebnisse.some((r) => r.data !== undefined);
+
+  // Von der Quelle selbst gemeldeter Stand (INT-020 `updated`, vom Backend als
+  // `standAlter.quelleStand` durchgereicht). Maßgeblich ist der älteste über die
+  // gewählten Mensen: der Hinweis soll den schlechtesten angezeigten Stand
+  // nennen, nicht den besten (Requirement „Altershinweis bei veralteten Daten
+  // der Mensa-Schnittstelle").
+  // Nicht als Zeitpunkt lesbare Angaben fallen vorab heraus: ein `NaN` gewänne
+  // je nach Reihenfolge den Vergleich und unterdrückte den Hinweis, obwohl eine
+  // andere Mensa einen gültigen, überalterten Stand meldet.
+  const quelleStaendeMs = ergebnisse
+    .map((r) => r.data?.standAlter?.quelleStand)
+    .map((x) => (typeof x === 'string' ? Date.parse(x) : Number.NaN))
+    .filter((ms) => !Number.isNaN(ms));
+  const aeltesterQuelleStand =
+    quelleStaendeMs.length > 0 ? new Date(Math.min(...quelleStaendeMs)).toISOString() : null;
+
   const aktualisierteMs = ergebnisse
     .filter((r) => r.data !== undefined && r.dataUpdatedAt > 0)
     .map((r) => r.dataUpdatedAt);
@@ -224,12 +263,17 @@ function MensaListe({
       query={aggregat}
       isEmpty={() => false}
       emptyNextStep={t('mensa.keinAngebotHinweis')}
+      quelleStand={{
+        zeitpunkt: aeltesterQuelleStand,
+        maxAlterMs: quelleMaxAlter('speiseplan'),
+      }}
     >
       {(data) => (
         <GerichtListe
           proMensa={data.proMensa}
           datum={datum}
           mensen={mensen}
+          oeffnungVon={oeffnungVon}
           onBlaettern={onBlaettern}
           onAktualisieren={() => void aggregat.refetch()}
           aktualisiertGerade={aggregat.isFetching}
@@ -243,13 +287,20 @@ function GerichtListe({
   proMensa,
   datum,
   mensen,
+  oeffnungVon,
   onBlaettern,
   onAktualisieren,
   aktualisiertGerade,
 }: {
-  proMensa: { mensaId: string; gerichte: Gericht[]; naechsteOeffnung: string | null }[];
+  proMensa: {
+    mensaId: string;
+    gerichte: Gericht[];
+    naechsteOeffnung: string | null;
+    geoeffnet: boolean | undefined;
+  }[];
   datum: string;
   mensen: Mensa[];
+  oeffnungVon: OeffnungKarte;
   onBlaettern: (richtung: -1 | 1) => void;
   onAktualisieren: () => void;
   aktualisiertGerade: boolean;
@@ -258,6 +309,9 @@ function GerichtListe({
   const { colors } = useTheme();
   const favorites = useFavorites();
   const consent = useConsent();
+  // Requirement „Bestätigungsdialoge als Pop-up": Rückfrage bei fehlender
+  // Zustimmung als ConfirmDialog statt `Alert.alert` (im Web-Export wirkungslos).
+  const [zustimmungFehlt, setZustimmungFehlt] = useState(false);
   const { group } = usePriceGroup();
   const { betroffen } = useGerichtFilter();
   const { aktiv: preset } = useSortierGruppierung();
@@ -269,11 +323,14 @@ function GerichtListe({
 
   const konsolidierung = useMemo(() => konsolidiere(proMensa), [proMensa]);
   const geschlossene = konsolidierung.geschlossene;
+  const ohneSpeiseplan = konsolidierung.ohneSpeiseplan;
   const ids = proMensa.map((p) => p.mensaId);
   const nurEineMensa = ids.length === 1;
   // Wiedereröffnungshinweis (Requirement „Wiedereröffnungshinweis an der
-  // geschlossenen Mensa"): das Backend liefert `naechsteOeffnung` je Mensa
-  // bereits mit dem Tages-Speiseplan (api.ts, SpeiseplanStore.TagAsync).
+  // geschlossenen Mensa"): das Backend ermittelt `naechsteOeffnung` je Mensa aus
+  // Öffnungsvorschau und Schließtagen und liefert sie mit dem Tages-Speiseplan
+  // (api.ts, MensaQuelle.NaechsteOeffnung) — nicht mehr aus einem
+  // Speiseplan-Bestand, dessen Horizont je Mensa schwankte.
   const naechsteOeffnungVon = useMemo(
     () => new Map(proMensa.map((p) => [p.mensaId, p.naechsteOeffnung])),
     [proMensa],
@@ -288,6 +345,9 @@ function GerichtListe({
     mensaReihenfolge: ids,
     mensaName: nameVon,
     sprache: i18n.language,
+    // Überschrift eines CO₂-Klassen-Abschnitts — derselbe Klartext wie am
+    // Gericht, damit Abschnitt und Abzeichen dieselbe Sprache sprechen.
+    co2Name: (klasse) => t('mensa.co2Klasse', { klasse }),
     bewertung: () => undefined,
   };
   const struktur = wendeAn(preset, konsolidierung, kontext);
@@ -303,12 +363,12 @@ function GerichtListe({
   const angezeigte: {
     id: string;
     titel: string | null;
-    art: 'gerichte' | 'geschlossen' | 'gefiltert';
+    art: 'gerichte' | 'geschlossen' | 'ohneSpeiseplan' | 'gefiltert';
     gerichte: KonsolidiertesGericht[];
   }[] = [];
   for (const a of struktur.abschnitte) {
-    if (a.zustand === 'geschlossen') {
-      angezeigte.push({ id: a.id, titel: a.titel, art: 'geschlossen', gerichte: [] });
+    if (a.zustand === 'geschlossen' || a.zustand === 'ohneSpeiseplan') {
+      angezeigte.push({ id: a.id, titel: a.titel, art: a.zustand, gerichte: [] });
       continue;
     }
     const sichtbar = a.gerichte.filter((e) => !betroffen(e.massgeblich));
@@ -325,10 +385,11 @@ function GerichtListe({
   // Chip-Leiste (Requirement „Chip-Leiste zeigt Gruppen der aktiven Gruppierung"):
   // die Gruppen der aktiven Gruppierung in Gruppenreihenfolge; ohne Gruppierung
   // keine Chips. Bei Mensa-Gruppierung führt jede gewählte Mensa einen Abschnitt
-  // — mit Angebot, Geschlossen- oder Filter-Hinweis —, ihr Chip ist damit stets
-  // auswählbar; nicht auswählbar bleibt nur eine Gruppe ohne eigenen Abschnitt,
-  // was künftig allein die Kategorie-Gruppierung betrifft (Requirement „Nicht
-  // auswählbare Chips ohne sichtbaren Abschnitt").
+  // — mit Angebot, mit Geschlossen-Hinweis, mit dem Hinweis auf den fehlenden
+  // Speiseplan oder mit Filter-Hinweis —, ihr Chip ist damit stets auswählbar;
+  // nicht auswählbar bleibt nur eine Gruppe ohne eigenen Abschnitt, was allein
+  // die Kategorie-Gruppierung betrifft (Requirement „Nicht auswählbare Chips
+  // ohne sichtbaren Abschnitt").
   const chips = !struktur.gruppierungAktiv
     ? []
     : mensaGruppierung
@@ -354,27 +415,65 @@ function GerichtListe({
     }),
   ).current;
 
-  // Öffnungszeit-Zeilen und Geschlossen-Zeilen erscheinen im Fußbereich nur noch,
-  // wenn die Gruppierung nicht „nach Mensa" ist — bei Mensa-Gruppierung tragen
-  // die Abschnittsüberschriften die Öffnungszeit und die geschlossenen Abschnitte
-  // den Geschlossen-Hinweis (design.md D5, Requirements „Öffnungszeit an der
-  // Mensa-Abschnittsüberschrift" / „Geschlossen-Hinweis für Mensa ohne Angebot").
-  // Führt am Tag keine gewählte Mensa ein Angebot, entstehen gar keine
-  // Abschnitte (design.md D4, Leerzustand „Heute kein Angebot") — dann trägt der
-  // Fußbereich den vollen Kontext, unabhängig von der Gruppierung.
-  // Für eine Mensa ohne Angebot am Tag ohnehin keine Öffnungszeit (MENSA-F-290).
+  /**
+   * Öffnungszeit-Zeile einer Mensa für den Fußbereich, mit der Ausgabezeit, wo die
+   * Quelle eine abweichende führt (Requirement „Ausweis der Ausgabezeit bei
+   * abweichender Öffnungszeit"). `null`, wenn die Mensa am Tag geschlossen ist
+   * oder die Quelle keine Zeit führt.
+   */
+  const oeffnungZeile = (id: string): string | null => {
+    const zeit = oeffnungszeitFuer(oeffnungVon.get(id), datum);
+    if (!zeit) return null;
+    const ausgabe = ausgabezeitFuer(oeffnungVon.get(id), datum);
+    const mensa = nameVon(id);
+    return ausgabe
+      ? t('mensa.oeffnungszeitMensaMitAusgabe', { mensa, zeit, ausgabe })
+      : t('mensa.oeffnungszeitMensa', { mensa, zeit });
+  };
+
+  /**
+   * Geschlossen-Hinweis samt Grund, Zeitraum und Wiedereröffnungstag — wortgleich,
+   * ob er im Abschnitt der Mensa steht (Gruppierung „nach Mensa") oder am
+   * Listenende (Requirements „Geschlossen-Hinweis für geschlossene Mensa",
+   * „Grund und Zeitraum einer Schließung", „Wiedereröffnungshinweis an der
+   * geschlossenen Mensa").
+   */
+  const geschlossenText = (id: string): string => {
+    const teile = [t('mensa.geschlossenHeute', { mensa: nameVon(id) })];
+    const schliessung = schliessungFuer(oeffnungVon.get(id), datum);
+    if (schliessung) {
+      const { grund, bis } = schliessung;
+      const datumKurz = bis != null ? kurzdatum(bis) : null;
+      if (grund != null && datumKurz != null) {
+        teile.push(t('mensa.schliessungGrundBis', { grund, datum: datumKurz }));
+      } else if (grund != null) {
+        teile.push(t('mensa.schliessungGrund', { grund }));
+      } else if (datumKurz != null) {
+        teile.push(t('mensa.schliessungBis', { datum: datumKurz }));
+      }
+    }
+    const wieder = naechsteOeffnungVon.get(id) ?? null;
+    if (wieder != null) teile.push(formatWiedereroeffnung(wieder, datum, t));
+    return teile.join(' ');
+  };
+
+  // Öffnungszeit-, Geschlossen- und „kein Speiseplan"-Zeilen erscheinen im
+  // Fußbereich nur, wenn die Gruppierung nicht „nach Mensa" ist — bei
+  // Mensa-Gruppierung tragen die Abschnittsüberschriften die Öffnungszeit und die
+  // Abschnitte selbst die Hinweise (design.md D5, Requirements „Öffnungszeit an
+  // der Mensa-Abschnittsüberschrift" / „Geschlossen-Hinweis für geschlossene
+  // Mensa" / „Hinweis für geöffnete Mensa ohne Speiseplan"). Führt am Tag keine
+  // gewählte Mensa ein Angebot, entstehen gar keine Abschnitte (design.md D4,
+  // Leerzustand „Heute kein Angebot") — dann trägt der Fußbereich den vollen
+  // Kontext, unabhängig von der Gruppierung. Für eine geschlossene Mensa
+  // erscheint keine Öffnungszeit (Requirement „Keine Öffnungszeit für
+  // geschlossene Mensa"); für eine geöffnete ohne Speiseplan erscheint sie.
   const mensaAbschnitteAktiv = mensaGruppierung && hatGerichte;
   const oeffnungszeilen = mensaAbschnitteAktiv
     ? []
     : proMensa
         .filter((p) => !geschlossene.includes(p.mensaId))
-        .map((p) => {
-          const zeit = oeffnungszeitFuer(
-            mensen.find((m) => m.id === p.mensaId),
-            datum,
-          );
-          return zeit ? t('mensa.oeffnungszeitMensa', { mensa: nameVon(p.mensaId), zeit }) : null;
-        })
+        .map((p) => oeffnungZeile(p.mensaId))
         .filter((z): z is string => z !== null);
 
   const fuss = (
@@ -392,7 +491,14 @@ function GerichtListe({
       {!mensaAbschnitteAktiv
         ? geschlossene.map((id) => (
             <Text key={id} style={[styles.fussZeile, { color: colors.textMuted }]}>
-              {t('mensa.geschlossenHeute', { mensa: nameVon(id) })}
+              {geschlossenText(id)}
+            </Text>
+          ))
+        : null}
+      {!mensaAbschnitteAktiv
+        ? ohneSpeiseplan.map((id) => (
+            <Text key={id} style={[styles.fussZeile, { color: colors.textMuted }]}>
+              {t('mensa.keinSpeiseplanMensa', { mensa: nameVon(id) })}
             </Text>
           ))
         : null}
@@ -449,10 +555,7 @@ function GerichtListe({
 
   async function markiere(gericht: KonsolidiertesGericht) {
     if (!consent.personalDataAllowed) {
-      Alert.alert(t('consent.requiredTitle'), t('consent.requiredBody'), [
-        { text: t('common.cancel'), style: 'cancel' },
-        { text: t('consent.reviewNow'), onPress: () => void consent.accept() },
-      ]);
+      setZustimmungFehlt(true);
       return;
     }
 
@@ -475,82 +578,116 @@ function GerichtListe({
   }
 
   return (
-    <AnkerListe
-      chips={chips}
-      contentContainerStyle={styles.liste}
-      scrollProps={{
-        refreshControl,
-        showsVerticalScrollIndicator: false,
-        ...swipe.panHandlers,
-      }}
-      fuss={fuss}
-      abschnitte={angezeigte.map((abschnitt) => {
-        // Öffnungszeit an der Überschrift nur bei Mensa-Gruppierung und nur für
-        // eine Mensa mit Angebot bzw. vollständig gefilterte Mensa — nie für eine
-        // geschlossene (design.md D5, Requirement „Keine Öffnungszeit für Mensa
-        // ohne Angebot"). Die Abschnitts-Kennung ist bei Mensa-Gruppierung die
-        // Mensa-Kennung.
-        const zeit =
-          mensaGruppierung && abschnitt.art !== 'geschlossen'
-            ? oeffnungszeitFuer(
-                mensen.find((m) => m.id === abschnitt.id),
-                datum,
-              )
-            : null;
-        // Überschrift: bei Mensa-Gruppierung immer (auch bei nur einem Abschnitt,
-        // D6); sonst wie bisher nur bei mehreren Abschnitten mit Titel.
-        const zeigeKopf = mensaGruppierung
-          ? true
-          : struktur.gruppierungAktiv && mehrereAbschnitte && abschnitt.titel != null;
-        const kopfName = mensaGruppierung ? nameVon(abschnitt.id) : abschnitt.titel;
-        const wieder =
-          abschnitt.art === 'geschlossen' ? (naechsteOeffnungVon.get(abschnitt.id) ?? null) : null;
-        return {
-          id: abschnitt.id,
-          inhalt: (
-            <View style={styles.sektion}>
-              {zeigeKopf && kopfName != null ? (
-                <View style={styles.sektionKopf}>
-                  <Text style={[styles.sektionTitel, { color: colors.text }]}>{kopfName}</Text>
-                  {zeit ? (
-                    <Text
-                      style={[
-                        styles.oeffnungPille,
-                        { color: colors.text, backgroundColor: colors.surface },
-                      ]}
-                    >
-                      {t('mensa.oeffnungszeit', { zeit })}
-                    </Text>
-                  ) : null}
-                </View>
-              ) : null}
-              {abschnitt.art === 'geschlossen' ? (
-                <Text style={[styles.hinweisZeile, { color: colors.textMuted }]}>
-                  {t('mensa.geschlossenHeute', { mensa: nameVon(abschnitt.id) })}
-                  {wieder != null ? ` ${formatWiedereroeffnung(wieder, datum, t)}` : ''}
-                </Text>
-              ) : null}
-              {abschnitt.art === 'gefiltert' ? (
-                <Text style={[styles.hinweisZeile, { color: colors.textMuted }]}>
-                  {t('mensa.mensaGefiltert')}
-                </Text>
-              ) : null}
-              {abschnitt.gerichte.map((g) => (
-                <GerichtKarte
-                  key={g.schluessel}
-                  eintrag={g}
-                  zeigeAnbieter={mensaGruppierung ? g.anbieter.length > 1 : !nurEineMensa}
-                  nameVon={nameVon}
-                  group={group}
-                  favorit={favorites.has(g.schluessel)}
-                  onStern={() => void markiere(g)}
-                />
-              ))}
-            </View>
-          ),
-        };
-      })}
-    />
+    <>
+      <AnkerListe
+        chips={chips}
+        contentContainerStyle={styles.liste}
+        scrollProps={{
+          refreshControl,
+          showsVerticalScrollIndicator: false,
+          ...swipe.panHandlers,
+        }}
+        fuss={fuss}
+        abschnitte={angezeigte.map((abschnitt) => {
+          // Öffnungszeit an der Überschrift nur bei Mensa-Gruppierung und nur für
+          // eine Mensa, die die Schnittstelle nicht als geschlossen führt — also
+          // auch für eine geöffnete ohne Speiseplan und für eine vollständig
+          // gefilterte, nie für eine geschlossene (design.md D5, Requirements
+          // „Keine Öffnungszeit für geschlossene Mensa" / „Öffnungszeit an der
+          // Mensa-Abschnittsüberschrift"). Die Abschnitts-Kennung ist bei
+          // Mensa-Gruppierung die Mensa-Kennung.
+          const zeit =
+            mensaGruppierung && abschnitt.art !== 'geschlossen'
+              ? oeffnungszeitFuer(oeffnungVon.get(abschnitt.id), datum)
+              : null;
+          // Ausgabezeit nur, wo die Quelle eine von der Öffnungszeit abweichende
+          // führt (Requirement „Ausweis der Ausgabezeit bei abweichender
+          // Öffnungszeit").
+          const ausgabe = zeit ? ausgabezeitFuer(oeffnungVon.get(abschnitt.id), datum) : null;
+          // Überschrift: bei Mensa-Gruppierung immer (auch bei nur einem Abschnitt,
+          // D6); sonst wie bisher nur bei mehreren Abschnitten mit Titel.
+          const zeigeKopf = mensaGruppierung
+            ? true
+            : struktur.gruppierungAktiv && mehrereAbschnitte && abschnitt.titel != null;
+          const kopfName = mensaGruppierung ? nameVon(abschnitt.id) : abschnitt.titel;
+          return {
+            id: abschnitt.id,
+            inhalt: (
+              <View style={styles.sektion}>
+                {zeigeKopf && kopfName != null ? (
+                  <View style={styles.sektionKopf}>
+                    <Text style={[styles.sektionTitel, { color: colors.text }]}>{kopfName}</Text>
+                    {zeit ? (
+                      <Text
+                        style={[
+                          styles.oeffnungPille,
+                          { color: colors.text, backgroundColor: colors.surface },
+                        ]}
+                      >
+                        {t('mensa.oeffnungszeit', { zeit })}
+                      </Text>
+                    ) : null}
+                    {ausgabe ? (
+                      <Text
+                        style={[
+                          styles.oeffnungPille,
+                          { color: colors.text, backgroundColor: colors.surface },
+                        ]}
+                      >
+                        {t('mensa.ausgabezeit', { zeit: ausgabe })}
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : null}
+                {abschnitt.art === 'geschlossen' ? (
+                  <Text style={[styles.hinweisZeile, { color: colors.textMuted }]}>
+                    {geschlossenText(abschnitt.id)}
+                  </Text>
+                ) : null}
+                {abschnitt.art === 'ohneSpeiseplan' ? (
+                  <Text style={[styles.hinweisZeile, { color: colors.textMuted }]}>
+                    {t('mensa.keinSpeiseplan')}
+                  </Text>
+                ) : null}
+                {abschnitt.art === 'gefiltert' ? (
+                  <Text style={[styles.hinweisZeile, { color: colors.textMuted }]}>
+                    {t('mensa.mensaGefiltert')}
+                  </Text>
+                ) : null}
+                {abschnitt.gerichte.map((g) => (
+                  <GerichtKarte
+                    key={g.schluessel}
+                    eintrag={g}
+                    zeigeAnbieter={mensaGruppierung ? g.anbieter.length > 1 : !nurEineMensa}
+                    nameVon={nameVon}
+                    group={group}
+                    favorit={favorites.has(g.schluessel)}
+                    onStern={() => void markiere(g)}
+                  />
+                ))}
+              </View>
+            ),
+          };
+        })}
+      />
+      <ConfirmDialog
+        visible={zustimmungFehlt}
+        title={t('consent.requiredTitle')}
+        message={t('consent.requiredBody')}
+        actions={[
+          {
+            label: t('consent.reviewNow'),
+            variant: 'primary',
+            onPress: () => {
+              setZustimmungFehlt(false);
+              void consent.accept();
+            },
+          },
+          { label: t('common.cancel'), onPress: () => setZustimmungFehlt(false) },
+        ]}
+        onDismiss={() => setZustimmungFehlt(false)}
+      />
+    </>
   );
 }
 
@@ -573,6 +710,26 @@ function GerichtKarte({
   const { colors } = useTheme();
   const g = eintrag.massgeblich;
 
+  // Gerichtsbezeichnung nach Komponenten gegliedert (Requirement
+  // „Gerichtsbezeichnung nach Komponenten gegliedert"): die erste Komponente ist
+  // der Name, die weiteren sind Beiwerk. `komponenten` fehlt bei älteren Ständen
+  // nicht — die Quelle liefert sie immer —, ein Fallback auf `bezeichnung` hält
+  // die Anzeige aber auch dann aufrecht, wenn sie doch einmal ausbleibt.
+  const komponenten = g.komponenten && g.komponenten.length > 0 ? g.komponenten : [g.bezeichnung];
+  const [name, ...beiwerk] = komponenten;
+
+  // Allergene und Zusatzstoffe unterscheidbar ausweisen (Requirement
+  // „Gerichtsangaben — Kategorie, Bezeichnung, Preise, Zusatzstoffe"):
+  // `zusatzstoffe` behält seine bisherige, umfassende Bedeutung (ADR 0016), also
+  // werden die Allergene für die eigene Zeile herausgerechnet, statt sie doppelt
+  // zu zeigen.
+  const allergene = g.allergene ?? [];
+  const nurZusatzstoffe = (g.zusatzstoffe ?? []).filter((z) => !allergene.includes(z));
+
+  // CO₂-Klasse und Klimateller-Abzeichen (Requirement „Anzeige der CO₂-Klasse am
+  // Gericht"): allein die Klasse `A` gilt als Klimateller (design.md, api-contract).
+  const KLIMATELLER_KLASSE = 'A';
+
   return (
     <View
       style={[
@@ -582,7 +739,12 @@ function GerichtKarte({
       ]}
     >
       <View style={styles.kartekopf}>
-        <Text style={[styles.bezeichnung, { color: colors.text }]}>{g.bezeichnung}</Text>
+        <View style={styles.bezeichnungSpalte}>
+          <Text style={[styles.bezeichnung, { color: colors.text }]}>{name}</Text>
+          {beiwerk.length > 0 ? (
+            <Text style={[styles.beiwerk, { color: colors.textMuted }]}>{beiwerk.join(', ')}</Text>
+          ) : null}
+        </View>
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ selected: favorit }}
@@ -608,6 +770,21 @@ function GerichtKarte({
         </Text>
       ) : null}
 
+      {g.co2Klasse ? (
+        <View style={styles.co2Zeile}>
+          <Text style={[styles.co2, { color: colors.textMuted }]}>
+            {t('mensa.co2Klasse', { klasse: g.co2Klasse })}
+          </Text>
+          {g.co2Klasse === KLIMATELLER_KLASSE ? (
+            <Text
+              style={[styles.klimateller, { color: colors.text, backgroundColor: colors.surface }]}
+            >
+              {t('mensa.klimateller')}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+
       <Text style={[styles.preise, { color: colors.text }]}>
         {t('mensa.preisEinzeln', {
           gruppe: t(`priceGroup.${group}`),
@@ -615,9 +792,15 @@ function GerichtKarte({
         })}
       </Text>
 
-      {g.zusatzstoffe && g.zusatzstoffe.length > 0 ? (
+      {allergene.length > 0 ? (
+        <Text style={[styles.allergene, { color: colors.textMuted }]}>
+          {t('mensa.allergene', { liste: allergene.join(', ') })}
+        </Text>
+      ) : null}
+
+      {nurZusatzstoffe.length > 0 ? (
         <Text style={[styles.zusatzstoffe, { color: colors.textMuted }]}>
-          {t('mensa.zusatzstoffe', { liste: g.zusatzstoffe.join(', ') })}
+          {t('mensa.zusatzstoffe', { liste: nurZusatzstoffe.join(', ') })}
         </Text>
       ) : null}
     </View>
@@ -656,8 +839,13 @@ function formatWiedereroeffnung(naechsteOeffnung: string, datum: string, t: TFun
   const wd = new Date(y!, m! - 1, d!).getDay();
   const basis = t('mensa.wiederGeoeffnet', { tag: t(`mensa.weekday.${wd}`) });
   if (tageDifferenz(datum, naechsteOeffnung) <= 6) return basis;
-  const kurzdatum = `${String(d).padStart(2, '0')}.${String(m).padStart(2, '0')}.`;
-  return `${basis} ${t('mensa.wiederGeoeffnetDatum', { datum: kurzdatum })}`;
+  return `${basis} ${t('mensa.wiederGeoeffnetDatum', { datum: kurzdatum(naechsteOeffnung) })}`;
+}
+
+/** ISO-Datum als Tag und Monat (`04.10.`) — das Jahr trägt keine Auskunft hinzu. */
+function kurzdatum(isoDatum: string): string {
+  const [, m, d] = isoDatum.split('-');
+  return `${d}.${m}.`;
 }
 
 /** Anzahl ganzer Tage zwischen zwei ISO-Datumsangaben (`bis` − `von`). */
@@ -671,8 +859,8 @@ function tageDifferenz(von: string, bis: string): number {
 
 const styles = StyleSheet.create({
   kopf: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  kopfIos: { borderRadius: 22, paddingHorizontal: 6, paddingVertical: 2 },
   pfeil: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  pfeilGlyph: { fontSize: 18 },
   datumFeld: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   datum: { fontSize: 16, fontWeight: '600', textAlign: 'center' },
   zuHeute: { fontSize: 12, fontWeight: '600', marginTop: 1 },
@@ -700,11 +888,24 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  bezeichnung: { fontSize: 15, fontWeight: '600', flex: 1 },
+  bezeichnungSpalte: { flex: 1, gap: 2 },
+  bezeichnung: { fontSize: 15, fontWeight: '600' },
+  beiwerk: { fontSize: 13 },
   stern: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   anbieter: { fontSize: 13 },
   kennzeichnungen: { fontSize: 13 },
+  co2Zeile: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  co2: { fontSize: 12 },
+  klimateller: {
+    fontSize: 11,
+    fontWeight: '600',
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    overflow: 'hidden',
+  },
   preise: { fontSize: 14 },
+  allergene: { fontSize: 12 },
   zusatzstoffe: { fontSize: 12 },
   fuss: { gap: 6, paddingTop: 4 },
   fussZeile: { fontSize: 13 },

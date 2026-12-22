@@ -5,8 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { AppError } from '@/errors/AppError';
 import { useOnlineStatus } from '@/state/useOnlineStatus';
 import { useTheme } from '@/theme';
+import { GlassSurface, useLiquidGlassActive } from '@/ui/GlassSurface';
 import { AppButton, MessageView } from '@/ui/primitives';
-import { describeAge, shouldShowAge } from './dataAge';
+import { describeAge, quelleVeraltet, shouldShowAge } from './dataAge';
 
 // EINZIGE Grundstruktur für Lade-, Leer-, Fehler- und Offline-Zustand
 // (ARCH-F-130, ARCH-N-020, UX-F-100). Jede datenabhängige Ansicht rendert ihre
@@ -47,6 +48,23 @@ export interface AsyncStatesProps<T> {
    * (z. B. ein Filter-Schalter direkt darüber) und keinen eigenen Knopf braucht.
    */
   emptyAction?: ReactNode;
+  /**
+   * Von der Quelle selbst gemeldeter Stand der angezeigten Daten, sofern die
+   * Datenart einen führt. Ist er älter als sein Höchstalter, zeigt die
+   * Grundstruktur den Altershinweis **auch bei bestehender Netzverbindung**
+   * (Capability `data-and-storage`, Requirement „Altershinweis bei veralteten
+   * Daten der Mensa-Schnittstelle"). Der Offline-Fall (DATA-F-090) bleibt
+   * unverändert und hat Vorrang, weil er die umfassendere Aussage trägt.
+   */
+  quelleStand?: {
+    zeitpunkt: string | null | undefined;
+    maxAlterMs: number;
+    /**
+     * i18n-Schlüssel des Hinweistexts. Ohne Angabe der bisherige Text zur
+     * Mensa-Schnittstelle; der Raum-Bereich nennt seinen Raumplan-Stand.
+     */
+    hinweis?: string;
+  };
 }
 
 export function AsyncStates<T>({
@@ -56,6 +74,7 @@ export function AsyncStates<T>({
   emptyNextStep,
   emptyTitle,
   emptyAction,
+  quelleStand,
 }: AsyncStatesProps<T>) {
   const { t } = useTranslation();
   const online = useOnlineStatus();
@@ -92,9 +111,29 @@ export function AsyncStates<T>({
 
   const data = query.data as T;
 
+  // Altershinweis: bei veraltetem Offline-Stand (DATA-F-090) und, unabhängig
+  // davon, wenn die Quelle selbst einen überalterten Stand meldet (Requirements
+  // „Altershinweis bei veralteten Daten der Mensa-Schnittstelle" und „Alter
+  // eines veralteten Raumplan-Stands anzeigen"). Der Offline-Hinweis geht vor:
+  // er nennt zugleich den Grund, aus dem gerade nicht nachgeladen werden kann.
+  // Er gilt auch für den Leerzustand: „Gerade läuft nichts" aus einem Wochen
+  // alten Stand wäre ohne ihn nicht von der Wahrheit zu unterscheiden.
+  const showAge = shouldShowAge({ isOffline: !online, isStale: query.isStale, hasData });
+  const quelleAlt =
+    !showAge &&
+    quelleVeraltet({
+      quelleStand: quelleStand?.zeitpunkt,
+      maxAlterMs: quelleStand?.maxAlterMs ?? 0,
+    });
+  const altersHinweis = showAge ? (
+    <DataAgeBanner updatedAt={query.dataUpdatedAt} grund="offline" />
+  ) : quelleAlt ? (
+    <DataAgeBanner updatedAt={Date.parse(quelleStand!.zeitpunkt!)} grund="quelle" hinweis={quelleStand!.hinweis} />
+  ) : null;
+
   // 3. Leer — mit Handlungsweg (UX-F-110).
   if (isEmpty?.(data)) {
-    return (
+    const leer = (
       <MessageView
         symbol="—"
         title={emptyTitle ?? t('states.emptyTitle')}
@@ -102,37 +141,56 @@ export function AsyncStates<T>({
         action={emptyAction}
       />
     );
+    if (!altersHinweis) return leer;
+    return (
+      <View style={styles.fill}>
+        {altersHinweis}
+        {leer}
+      </View>
+    );
   }
 
-  // 4. Daten — bei veraltetem Offline-Stand mit sichtbarem Altershinweis (DATA-F-090).
-  const showAge = shouldShowAge({ isOffline: !online, isStale: query.isStale, hasData });
+  // 4. Daten.
   return (
     <View style={styles.fill}>
-      {showAge ? <DataAgeBanner updatedAt={query.dataUpdatedAt} /> : null}
+      {altersHinweis}
       {children(data)}
     </View>
   );
 }
 
-function DataAgeBanner({ updatedAt }: { updatedAt: number }) {
+function DataAgeBanner({
+  updatedAt,
+  grund,
+  hinweis,
+}: {
+  updatedAt: number;
+  /** `offline` = kein Netzzugriff, `quelle` = die Quelle meldet einen alten Stand. */
+  grund: 'offline' | 'quelle';
+  hinweis?: string;
+}) {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const glass = useLiquidGlassActive();
   const age = describeAge(updatedAt);
   return (
-    <View
-      style={[styles.ageBanner, { backgroundColor: colors.banner }]}
+    <GlassSurface
+      fallbackBackground={colors.banner}
+      style={[styles.ageBanner, glass && styles.ageBannerIos]}
       accessibilityRole="text"
     >
-      <Text style={[styles.ageText, { color: colors.onBanner }]}>
+      <Text style={[styles.ageText, { color: glass ? colors.text : colors.onBanner }]}>
         {'⊘ '}
-        {t('dataAge.offlineHint')} · {t('dataAge.prefix')} {t(age.key, { count: age.count })}
+        {grund === 'offline' ? t('dataAge.offlineHint') : t(hinweis ?? 'dataAge.quelleHinweis')} ·{' '}
+        {t('dataAge.prefix')} {t(age.key, { count: age.count })}
       </Text>
-    </View>
+    </GlassSurface>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   ageBanner: { paddingVertical: 6, paddingHorizontal: 12 },
+  ageBannerIos: { borderRadius: 14, marginHorizontal: 16, marginBottom: 8 },
   ageText: { fontSize: 13, textAlign: 'center' },
 });

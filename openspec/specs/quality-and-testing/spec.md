@@ -171,7 +171,7 @@ Ausnahmen von der zwingenden Testpflicht: Gestaltung/Barrierefreiheit (Prüfprot
 | Alle Verweise zeigen auf existierende Ziele | `tools/spec-check` prüft referenzierte Capabilities und ADRs gegen den tatsächlichen Bestand |
 | Struktur von Proposal, Spec-Delta, Design, Tasks | `openspec validate` |
 
-Kontrolle: automatisierte CI-Pipeline, nicht eine benannte Kontrollperson (Entscheidung FSR FB4, 2026-08-25) — überlebt den jährlichen Wechsel der FSR-Besetzung zuverlässiger als eine an eine Person gebundene Prüfpflicht. Die Pipeline läuft bei jedem Pull Request; ein Verstoß blockiert den Merge.
+Kontrolle: automatisierte CI-Pipeline, nicht eine benannte Kontrollperson (entschieden 2026-08-25) — überlebt den jährlichen Wechsel der FSR-Besetzung zuverlässiger als eine an eine Person gebundene Prüfpflicht. Die Pipeline läuft bei jedem Pull Request; ein Verstoß blockiert den Merge.
 
 ## Dependency- und Security-Scanning
 
@@ -187,7 +187,7 @@ Reines Ausführungsdetail der oben beschlossenen Philosophie, keine neue Archite
 | GitHub Secret Scanning + Push Protection | Verhindert versehentlich eingecheckte Geheimnisse | blockiert den Push bzw. meldet den Fund |
 | GitHub Dependency Graph (SPDX-Export) | Softwarestückliste (SBOM) je veröffentlichtem Stand | Release-Artefakt |
 
-Zur Allowlist des npm-Audit-Gates: Eine frische Expo-Installation (ADR 0009) bringt rund ein Dutzend Advisories ab Schweregrad hoch in reiner Build-Werkzeugkette mit (`metro`, `@expo/cli`, `tar`, `postcss`, `image-size`, `@xmldom/xmldom`), die nicht ins App-Paket gelangen und deren Behebung jeweils einen Expo-SDK-Wechsel erzwingt. Der Bestand dieser bekannten, triagierten Advisories steht — je Eintrag mit GHSA-Kennung, Begründung und Datum — in `app/audit-ci.jsonc`; jede darüber hinausgehende Schwachstelle ab hoch bricht die CI.
+Zur Allowlist des npm-Audit-Gates: Aufgenommen werden nur Advisories, die sich ohne Wechsel des Expo-SDK (ADR 0009) nicht beheben lassen. Seit der Durchsicht vom 2026-12-22 (SDK 57) sind das vier: drei in reiner Bau- bzw. Testwerkzeugkette (`plist`, `parse5`, `zod`) und eine, die ins App-Paket gelangt (`decode-uri-component` über `expo-router`, vorübergehendes Blockieren durch einen präparierten Deep Link, behoben mit `expo-router` 58). Der Bestand steht — je Eintrag mit GHSA-Kennung und Begründung — in `app/audit-ci.jsonc`; jede darüber hinausgehende Schwachstelle ab hoch bricht die CI.
 
 ## Offene Fragen
 

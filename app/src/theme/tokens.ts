@@ -15,6 +15,8 @@ export interface ThemeColors {
   danger: string;
   banner: string;
   onBanner: string;
+  /** Abdunklung hinter einem Pop-up (Requirement „Bestätigungsdialoge als Pop-up"). */
+  scrim: string;
 }
 
 const ACCENT = '#FF6600';
@@ -30,6 +32,7 @@ export const lightColors: ThemeColors = {
   danger: '#B3261E',
   banner: '#3A3A3C',
   onBanner: '#FFFFFF',
+  scrim: 'rgba(0,0,0,0.4)',
 };
 
 export const darkColors: ThemeColors = {
@@ -43,11 +46,20 @@ export const darkColors: ThemeColors = {
   danger: '#F2B8B5',
   banner: '#48484A',
   onBanner: '#FFFFFF',
+  scrim: 'rgba(0,0,0,0.6)',
 };
 
 export function colorsFor(scheme: Scheme): ThemeColors {
   return scheme === 'dark' ? darkColors : lightColors;
 }
+
+/**
+ * Capability `semester-ticket`: Untergrund des angezeigten Tickets. Bewusst
+ * theme-unabhängig weiß wie Papier — ein Aztec- oder QR-Code auf dunklem Grund
+ * scannen Kontrollgeräte schlecht, und transparente Bereiche einer PNG-Datei
+ * erschienen im Dunkelmodus sonst schwarz.
+ */
+export const TICKET_PAPIER = '#FFFFFF';
 
 /**
  * SCHED-F-660: feste Farbpalette für die selbsttätige Veranstaltungsfarbvergabe

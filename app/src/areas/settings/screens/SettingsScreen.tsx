@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
@@ -10,13 +10,15 @@ import {
   readStartView, writeStartView, startViewOptions, type StartView,
 } from '@/navigation/startView';
 import { usePriceGroup, priceGroups, type PriceGroup } from '@/areas/canteen/priceGroup';
+import { useHelligkeitEinstellung } from '@/areas/semester-ticket/helligkeitEinstellung';
 import { useAppearanceMode, useTheme, appearanceModes, type AppearanceMode } from '@/theme';
 import { RadioList, SegmentedControl } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 
 // Einstellungen — Teilumfang von Roadmap-Schritt 2: Erscheinungsbild (SET-F-020),
-// Oberflächensprache (SET-F-100/110) und Startansicht (SET-F-160). Alle wirken
-// sofort, ohne separaten Speichern-Schritt.
+// Oberflächensprache (SET-F-100/110) und Startansicht (SET-F-160); mit Schritt 8
+// die Ticket-Helligkeit (SET-F-050). Alle wirken sofort, ohne separaten
+// Speichern-Schritt.
 export function SettingsScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -24,6 +26,13 @@ export function SettingsScreen() {
   const { mode, setMode } = useAppearanceMode();
   const { preference, setPreference } = useLanguage();
   const { group, setGroup } = usePriceGroup();
+  const { erhoehen: ticketHell, setErhoehen: setTicketHell } = useHelligkeitEinstellung();
+  const ios = Platform.OS === 'ios';
+  const labelStyle = [styles.label, { color: ios ? colors.textMuted : colors.text }, ios && styles.labelIos];
+  const rowStyle = [
+    styles.row,
+    ios ? [styles.rowIos, { backgroundColor: colors.surface }] : { borderColor: colors.border },
+  ];
 
   const [startView, setStartView] = useState<StartView>('schedule');
   useEffect(() => {
@@ -40,7 +49,7 @@ export function SettingsScreen() {
   return (
     <Screen scroll>
       <View style={styles.group}>
-        <Text style={[styles.label, { color: colors.text }]}>{t('settings.appearanceLabel')}</Text>
+        <Text style={labelStyle}>{t('settings.appearanceLabel')}</Text>
         <SegmentedControl<AppearanceMode>
           label={t('settings.appearanceLabel')}
           value={mode}
@@ -50,7 +59,7 @@ export function SettingsScreen() {
       </View>
 
       <View style={styles.group}>
-        <Text style={[styles.label, { color: colors.text }]}>{t('settings.languageLabel')}</Text>
+        <Text style={labelStyle}>{t('settings.languageLabel')}</Text>
         <SegmentedControl<LanguagePreference>
           label={t('settings.languageLabel')}
           value={preference}
@@ -60,17 +69,19 @@ export function SettingsScreen() {
       </View>
 
       <View style={styles.group}>
-        <Text style={[styles.label, { color: colors.text }]}>{t('settings.startViewLabel')}</Text>
-        <RadioList<StartView>
-          label={t('settings.startViewLabel')}
-          value={startView}
-          onChange={changeStartView}
-          options={startViewOptions.map((v) => ({ value: v, label: startViewLabel(v) }))}
-        />
+        <Text style={labelStyle}>{t('settings.startViewLabel')}</Text>
+        <View style={ios ? [styles.card, { backgroundColor: colors.surface }] : undefined}>
+          <RadioList<StartView>
+            label={t('settings.startViewLabel')}
+            value={startView}
+            onChange={changeStartView}
+            options={startViewOptions.map((v) => ({ value: v, label: startViewLabel(v) }))}
+          />
+        </View>
       </View>
 
       <View style={styles.group}>
-        <Text style={[styles.label, { color: colors.text }]}>{t('settings.priceGroupLabel')}</Text>
+        <Text style={labelStyle}>{t('settings.priceGroupLabel')}</Text>
         <SegmentedControl<PriceGroup>
           label={t('settings.priceGroupLabel')}
           value={group}
@@ -80,16 +91,28 @@ export function SettingsScreen() {
       </View>
 
       <View style={styles.group}>
-        <Text style={[styles.label, { color: colors.text }]}>{t('nav.canteen')}</Text>
+        <Text style={labelStyle}>{t('nav.canteen')}</Text>
         <Pressable
           accessibilityRole="link"
           accessibilityLabel={t('settings.canteenSelection')}
           onPress={() => router.push('/canteen/auswahl')}
-          style={[styles.row, { borderColor: colors.border }]}
+          style={rowStyle}
         >
           <Text style={[styles.rowText, { color: colors.text }]}>{t('settings.canteenSelection')}</Text>
           <Text style={[styles.rowText, { color: colors.textMuted }]}>›</Text>
         </Pressable>
+      </View>
+
+      <View style={styles.group}>
+        <Text style={labelStyle}>{t('settings.ticketLabel')}</Text>
+        <View style={rowStyle}>
+          <Text style={[styles.rowText, styles.rowLabel, { color: colors.text }]}>{t('settings.ticketBrightness')}</Text>
+          <Switch
+            value={ticketHell}
+            onValueChange={setTicketHell}
+            accessibilityLabel={t('settings.ticketBrightness')}
+          />
+        </View>
       </View>
 
       <Text style={[styles.hint, { color: colors.textMuted }]}>{t('settings.moreSoon')}</Text>
@@ -100,6 +123,8 @@ export function SettingsScreen() {
 const styles = StyleSheet.create({
   group: { gap: 8 },
   label: { fontSize: 13, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
+  labelIos: { paddingLeft: 4 },
+  card: { borderRadius: 16, paddingHorizontal: 14, overflow: 'hidden' },
   hint: { fontSize: 13 },
   row: {
     flexDirection: 'row',
@@ -110,5 +135,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingHorizontal: 12,
   },
+  rowIos: { borderWidth: 0, borderRadius: 14, paddingHorizontal: 14 },
   rowText: { fontSize: 16 },
+  rowLabel: { flex: 1, paddingVertical: 10 },
 });
