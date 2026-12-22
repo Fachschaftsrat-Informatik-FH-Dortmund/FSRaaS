@@ -1,0 +1,94 @@
+# Berechtigung und Hochschulanmeldung für die FB4-App (ADR 0010, ADR 0022).
+# Keine Secrets. Wird automatisch angewendet (gemountet nach /blueprints/custom).
+#
+# Wer sich über die Hochschule anmeldet, durchläuft beim ersten Mal den Ablauf
+# fsr-fh-enrollment und erhält dabei die Gruppe FB4-Studierende. Eigene Konten
+# durchlaufen ihn nicht und erhalten die Gruppe nur von Hand.
+version: 1
+metadata:
+  name: FSR - FH-Anmeldung
+  labels:
+    blueprints.goauthentik.io/description: "Gruppe FB4-Studierende und Anmeldung über die FH (Entra ID)"
+entries:
+  - model: authentik_core.group
+    id: group-studierende
+    identifiers: { name: FB4-Studierende }
+    attrs: { name: FB4-Studierende }
+
+  # --- Ablauf bei der ersten Anmeldung über die Hochschule ---
+  - model: authentik_flows.flow
+    id: flow-enrollment
+    identifiers: { slug: fsr-fh-enrollment }
+    attrs:
+      name: FH-Anmeldung
+      title: Willkommen
+      designation: enrollment
+      authentication: none
+
+  # Nur nach einer Anmeldung bei einer externen Quelle, nie direkt aufrufbar.
+  - model: authentik_policies_expression.expressionpolicy
+    id: policy-if-sso
+    identifiers: { name: fsr-fh-enrollment-if-sso }
+    attrs:
+      expression: return ak_is_sso_flow
+  - model: authentik_policies.policybinding
+    identifiers:
+      order: 0
+      policy: !KeyOf policy-if-sso
+      target: !KeyOf flow-enrollment
+
+  - model: authentik_stages_user_write.userwritestage
+    id: stage-write
+    identifiers: { name: fsr-fh-enrollment-write }
+    attrs:
+      user_creation_mode: always_create
+      create_users_group: !KeyOf group-studierende
+      user_type: external
+  - model: authentik_stages_user_login.userloginstage
+    id: stage-login
+    identifiers: { name: fsr-fh-enrollment-login }
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      order: 10
+      stage: !KeyOf stage-write
+      target: !KeyOf flow-enrollment
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      order: 20
+      stage: !KeyOf stage-login
+      target: !KeyOf flow-enrollment
+
+  # --- Quelle ---
+  # state: created legt sie nur einmal an. Client ID und Secret werden danach in der
+  # Oberfläche eingetragen und die Quelle dort aktiviert; spätere Läufe dieses
+  # Blueprints überschreiben das nicht.
+  # Der Slug bestimmt die Redirect-Adresse .../source/oauth/callback/microsoft/
+  # und muss zur App-Registrierung passen.
+  - model: authentik_sources_oauth.oauthsource
+    id: source-microsoft
+    state: created
+    identifiers: { slug: microsoft }
+    attrs:
+      name: FH Dortmund
+      slug: microsoft
+      enabled: false
+      provider_type: entraid
+      consumer_key: in-der-oberflaeche-eintragen
+      consumer_secret: in-der-oberflaeche-eintragen
+      authorization_url: https://login.microsoftonline.com/fh-dortmund.de/oauth2/v2.0/authorize
+      access_token_url: https://login.microsoftonline.com/fh-dortmund.de/oauth2/v2.0/token
+      profile_url: https://graph.microsoft.com/v1.0/me
+      oidc_jwks_url: https://login.microsoftonline.com/fh-dortmund.de/discovery/v2.0/keys
+      pkce: S256
+      # Bestehende Konten nie über die E-Mail-Adresse verknüpfen.
+      user_matching_mode: identifier
+      authentication_flow: !Find [authentik_flows.flow, [slug, default-source-authentication]]
+      enrollment_flow: !KeyOf flow-enrollment
+
+  # Knopf „FH Dortmund" auf der Anmeldeseite.
+  - model: authentik_stages_identification.identificationstage
+    identifiers: { name: default-authentication-identification }
+    attrs:
+      user_fields: [email, username]
+      sources: [!KeyOf source-microsoft]
+      show_source_labels: true

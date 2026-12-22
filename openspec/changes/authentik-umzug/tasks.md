@@ -1,0 +1,14 @@
+## 1. Einrichtung
+
+- [x] 1.1 Blueprints für Anwendung, Gruppen und Anmeldung über die Hochschule
+- [x] 1.2 Anmeldung über die Hochschule: Konto angelegt, Gruppe zugewiesen
+
+## 2. Umstellung
+
+- [x] 2.1 `authIssuer`, Vorlage der Umgebungsdatei, Runbook
+- [ ] 2.2 Backend auf `auth.fsrfb4.de` umstellen, Dienstkonto eintragen
+
+## 3. Prüfungen
+
+- [x] 3.1 `spec-check`, `openspec validate`, Jest, `tsc`, ESLint
+- [ ] 3.2 Durchgängige Prüfung in App und Verwaltung (401, 403, 200) mit Prüfprotokoll

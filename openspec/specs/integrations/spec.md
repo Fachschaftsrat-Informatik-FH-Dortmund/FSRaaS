@@ -976,7 +976,7 @@ Quelle: `resources/pplan.xlsx`, `resources/pplan(1).xlsx` bis `resources/pplan(4
 | INT-009 | FBWS Raumplan (Wildcard `Room/*/AllEvents`) | ausgefallen seit 2026-11-27, Zugang offen | mittel | room-finder |
 | INT-010 | Fachbereichs-Aktuelles (aktuelles-ni) | geklärt: HTML-Auswertung | mittel | news |
 | INT-011 | FSR-Event-Kalender (ICS) | Dienst geklärt (Google Calendar) | gering bis mittel | events |
-| INT-012 | Authentik (Identitätsanbieter) | Anbieter entschieden, FH-Federation ausstehend | gering bis mittel | canteen-ratings, e-key, admin |
+| INT-012 | Authentik (Identitätsanbieter) | in Betrieb, FH-Federation eingerichtet | gering bis mittel | canteen-ratings, e-key, admin |
 | ~~INT-013~~ | ~~Prüfungsplan (Intranet-Excel)~~ | entfallen 2026-09-06, ersetzt durch INT-009 | – | – |
 | INT-014 | E-Key-Verwaltungstool (Postgres) | zu definieren | mittel bis hoch | e-key |
 | INT-015 | Mensa-API des ITMC (TU Dortmund) | **abgelöst durch INT-020** (2026-09-22) | – | – |
