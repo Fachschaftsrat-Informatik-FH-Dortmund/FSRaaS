@@ -69,7 +69,10 @@ const suchen = (text: string) => fireEvent.changeText(screen.getByLabelText('Mel
 const erweitern = () =>
   fireEvent(screen.getByLabelText('Erweiterte Suche (reguläre Ausdrücke)'), 'valueChange', true);
 const ausdruck = (text: string) => fireEvent.changeText(screen.getByLabelText('Regulärer Ausdruck'), text);
-const fertig = () => waitFor(() => expect(screen.queryByText('Suche läuft …')).toBeNull());
+// Verglichen wird ein Wahrheitswert, kein Element: Schlägt `toBeNull()` fehl,
+// formatiert Jest den ganzen Komponentenbaum. Das dauert je Versuch über eine
+// Sekunde und verbraucht die Wartezeit.
+const fertig = () => waitFor(() => expect(screen.queryByText('Suche läuft …') === null).toBe(true));
 
 // Der erste Durchlauf im Testprozess kann unter Last länger als die Vorgabe
 // von 1 s dauern — das gilt für jede Wartestelle dieser Datei.

@@ -159,7 +159,7 @@ describe('Anpinnen und Ablösen einzelner Meldungen', () => {
     expect(titel.indexOf('Titel alt')).toBeLessThan(titel.indexOf('Titel neu'));
 
     fireEvent.press(screen.getByLabelText('Angepinnte Meldung „Titel alt“ lösen'));
-    await waitFor(() => expect(screen.queryByText('Angepinnt')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Angepinnt') === null).toBe(true));
   });
 });
 
