@@ -44,6 +44,7 @@ import {
 } from '../planungsstand';
 import { useScheduleEntries } from '../planStore';
 import type { OfficialPlanEntry, OfficialTermin, PlanEntry, Weekday } from '../typen';
+import { SCHLUSS_SYMBOL, SchlussZeile } from '../ui/SchlussZeile';
 import { WochentagsLeiste } from '../ui/WochentagsLeiste';
 
 // Requirements „Planungsmodus mit Wochentagsgliederung" bis „Zweckbestimmung
@@ -1094,27 +1095,27 @@ function TerminZeile({
           </View>
           {/* Requirement „Unterscheidung abgeleiteter Angaben von Quelldaten":
            * die Schlüsse der App in einer eigenen, abgesetzten Zeile. */}
-          <View style={styles.standZeile}>
+          <SchlussZeile>
             <Ionicons name={STAND_SYMBOL[zStand.art]} size={14} color={standFarbe} />
             <Text style={{ color: standFarbe, fontSize: 12 }}>{standText(zStand)}</Text>
             {konflikt ? (
               <Text
                 style={{ color: einstellungen.hervorhebungKonflikte ? colors.danger : colors.textMuted, fontSize: 12 }}
               >
-                {`· ⚠ ${t('schedule.planungZeileKonflikt')}`}
+                {`· ${SCHLUSS_SYMBOL.konflikt} ${t('schedule.planungZeileKonflikt')}`}
               </Text>
             ) : null}
             {/* Requirement „Automatischer Planungsvorschlag": umgelegte und neu
              * gesetzte Termine weist das System aus. */}
             {ausserhalbZeitfenster ? (
               <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-                {`· ◷ ${t('schedule.planungZeileAusserhalbZeitfenster')}`}
+                {`· ${SCHLUSS_SYMBOL.ausserhalbZeitfenster} ${t('schedule.planungZeileAusserhalbZeitfenster')}`}
               </Text>
             ) : null}
             {gewaehlt && vomVorschlag ? (
               <Text style={{ color: colors.textMuted, fontSize: 12 }}>{`· ${t('schedule.planungVomVorschlag')}`}</Text>
             ) : null}
-          </View>
+          </SchlussZeile>
         </View>
       </Pressable>
       {/* Requirement „Anpinnen eines Termins": nur an gewählten Zeilen; die
@@ -1301,7 +1302,7 @@ function PlanungsKachel({
           {zustand.gewaehlt ? '☑' : '☐'}
         </Text>
         <Text style={{ color: colors.text, fontSize: 12, fontWeight: '600', flexShrink: 1 }}>{zeitraum}</Text>
-        {konflikt ? <Text style={{ color: colors.danger, fontSize: 12 }}>⚠</Text> : null}
+        {konflikt ? <Text style={{ color: colors.danger, fontSize: 12 }}>{SCHLUSS_SYMBOL.konflikt}</Text> : null}
         {zustand.angepinnt ? <Ionicons name="pin" size={12} color={colors.accent} /> : null}
       </View>
       <Text numberOfLines={2} style={{ color: colors.text, fontSize: 12 }}>
@@ -1402,7 +1403,6 @@ const styles = StyleSheet.create({
   kennungen: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   kennung: { fontSize: 12, borderWidth: StyleSheet.hairlineWidth, borderRadius: 4, paddingHorizontal: 4 },
   kennungEigene: { fontWeight: '700', borderWidth: 1.5 },
-  standZeile: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   schalterZeile: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, paddingVertical: 6 },
   schalter: {
     minHeight: 32,
