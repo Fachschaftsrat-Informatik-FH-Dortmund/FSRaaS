@@ -51,6 +51,41 @@
     "aktuell": "Aktuell",
     "zurueckgezogen": "Zurückgezogen",
     "zurueckgezogenHinweis": "Diese Meldung wurde vom FSR zurückgezogen.",
+    "suche": {
+      "platzhalter": "Meldungen durchsuchen",
+      "ausdruck": "Regulärer Ausdruck",
+      "erweitert": "Erweiterte Suche (reguläre Ausdrücke)",
+      "grossKlein": "Groß-/Kleinschreibung beachten",
+      "syntaxfehler": "Ungültiger Ausdruck: {{grund}}",
+      "nichtUnterstuetzt": "Rückverweise und Vor-/Rückschau werden nicht unterstützt.",
+      "zuAufwendig": "Dieser Ausdruck ist zu aufwendig. Verwende kleinere Wiederholungszahlen.",
+      "laeuft": "Suche läuft …",
+      "abgebrochen": "Suche nach 1 Sekunde abgebrochen. Das Ergebnis ist unvollständig.",
+      "fehlgeschlagen": "Die Suche ist fehlgeschlagen. Die Liste zeigt nicht ihr Ergebnis.",
+      "keineTreffer": "Keine Treffer",
+      "keineTrefferAbbruch": "Keine Treffer bis zum Abbruch",
+      "keineTrefferHinweis": "Ändere Suche oder Filter, oder hebe die Einschränkungen auf.",
+      "keineTrefferNachladen": "Ändere Suche oder Filter, oder lade unten ältere Meldungen nach."
+    },
+    "filter": {
+      "knopf": "Filter",
+      "knopfAktiv": "Filter ({{anzahl}} aktiv)",
+      "klassifizierung": "Art",
+      "verteiler": "Verteiler",
+      "zeitraum": "Zeitraum",
+      "zeitraumWert": {
+        "alle": "Alle",
+        "7": "7 Tage",
+        "30": "30 Tage",
+        "90": "90 Tage"
+      }
+    },
+    "einschraenkung": {
+      "aktiv": "Suche oder Filter aktiv",
+      "nurGeladen": "Berücksichtigt nur die bereits geladenen Meldungen.",
+      "aufheben": "Alle aufheben",
+      "zuruecksetzen": "Einschränkungen aufheben"
+    },
     "quelle": "Quelle: {{quelle}}",
     "aeltereLaden": "Ältere Meldungen laden",
     "laedtAeltere": "Ältere Meldungen werden geladen",
