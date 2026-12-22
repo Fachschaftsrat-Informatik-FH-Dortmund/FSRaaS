@@ -29,7 +29,7 @@ public static class MensaEndpoints
 
             var (gerichte, stand, naechsteOeffnung) = await quelle.TagAsync(mensaId, tag, Sprache(sprache), ct);
             return Results.Ok(new { gerichte, standAlter = stand, naechsteOeffnung });
-        }).AllowAnonymous().WithTags("mensa");
+        }).KontofreiLesen(standIstAnfragezeit: true).WithTags("mensa");
 
         app.MapGet("/mensen/{mensaId}/oeffnungszeiten", async (
             string mensaId, MensaQuelle quelle, CancellationToken ct) =>
@@ -38,14 +38,14 @@ public static class MensaEndpoints
                 throw ApiException.NotFound("mensa_unbekannt", $"Keine Mensa mit der Kennung „{mensaId}“.");
 
             return Results.Ok(await quelle.OeffnungsangabenAsync(mensaId, ct));
-        }).AllowAnonymous().WithTags("mensa");
+        }).KontofreiLesen(standIstAnfragezeit: true).WithTags("mensa");
 
         app.MapGet("/mensen/verzeichnisse", async (
             [FromHeader(Name = "Accept-Language")] string? sprache,
             MensaQuelle quelle, CancellationToken ct) =>
         {
             return Results.Ok(await quelle.VerzeichnisseAsync(Sprache(sprache), ct));
-        }).AllowAnonymous().WithTags("mensa");
+        }).KontofreiLesen().WithTags("mensa");
 
         return app;
     }

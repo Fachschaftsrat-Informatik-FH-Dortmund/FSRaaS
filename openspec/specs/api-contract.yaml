@@ -18,7 +18,7 @@ info:
   # unabhängig vom Wire-Versionssegment /v1 in der Server-URL unten. Ein Anstieg hier
   # begleitet jede inhaltliche Änderung dieses Vertrags; /v1 ändert sich nur bei einer
   # brechenden Schnittstellenänderung. Siehe decisions/0016-api-versionierung-und-deprecation.md.
-  version: 0.12.0
+  version: 0.13.0
   description: |
     Schreibpfade, Zwischenspeicher und Stammdaten der FB4-App.
     Aufgabenschnitt und Prinzipien: specs/platform/backend-and-api.md.
@@ -55,6 +55,8 @@ security:
 paths:
   # ---------------------------------------------------------------- Stammdaten
   /stammdaten:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
     get:
       tags: [stammdaten]
       summary: Alle ferngepflegten Stammdaten in einem Aufruf
@@ -63,16 +65,25 @@ paths:
         fällt bei Nichterreichbarkeit auf den im Anwendungspaket mitgelieferten
         Ausgangsbestand zurück (API-F-235).
       security: []
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
+          headers:
+            ETag: { $ref: "#/components/headers/LeseETag" }
+            Cache-Control: { $ref: "#/components/headers/ImmerNachfragen" }
           description: Stammdatenbestand
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Stammdaten" }
+        "304": { $ref: "#/components/responses/NichtGeaendert" }
+        "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
         default: { $ref: "#/components/responses/Fehler" }
 
   # --------------------------------------------------------------------- Mensa
   /mensen:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
     get:
       tags: [mensa]
       summary: Auswählbare Mensen
@@ -81,17 +92,26 @@ paths:
         sondern unter `/mensen/{mensaId}/oeffnungszeiten` — sie werden seit der
         Ablösung von INT-015 nicht mehr gepflegt, sondern aus INT-020 bezogen.
       security: []
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
+          headers:
+            ETag: { $ref: "#/components/headers/LeseETag" }
+            Cache-Control: { $ref: "#/components/headers/ImmerNachfragen" }
           description: Liste der Mensen
           content:
             application/json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/Mensa" }
+        "304": { $ref: "#/components/responses/NichtGeaendert" }
+        "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
         default: { $ref: "#/components/responses/Fehler" }
 
   /mensen/{mensaId}/speiseplan/{datum}:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
     get:
       tags: [mensa]
       summary: Speiseplan einer Mensa für einen Tag
@@ -104,8 +124,12 @@ paths:
         - $ref: "#/components/parameters/MensaId"
         - $ref: "#/components/parameters/Datum"
         - $ref: "#/components/parameters/Sprache"
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
+          headers:
+            ETag: { $ref: "#/components/headers/LeseETag" }
+            Cache-Control: { $ref: "#/components/headers/ImmerNachfragen" }
           description: Gerichte des Tages; leere Liste bedeutet „kein Angebot", nicht „Fehler"
           content:
             application/json:
@@ -126,14 +150,18 @@ paths:
                       diese Mensa als geöffnet führen (Öffnungsvorschau und Schließtage
                       gemeinsam). Nur gesetzt, wenn `gerichte` leer ist; `null`, wenn der
                       Vorausblick der Quelle keinen solchen Tag hergibt.
+        "304": { $ref: "#/components/responses/NichtGeaendert" }
         "404":
           description: Unbekannte Mensa-Kennung
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Fehler" }
+        "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
         default: { $ref: "#/components/responses/Fehler" }
 
   /mensen/verzeichnisse:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
     get:
       tags: [mensa]
       summary: Gerichtskategorien und Zusatzstoffverzeichnis
@@ -143,15 +171,23 @@ paths:
       security: []
       parameters:
         - $ref: "#/components/parameters/Sprache"
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
+          headers:
+            ETag: { $ref: "#/components/headers/LeseETag" }
+            Cache-Control: { $ref: "#/components/headers/ImmerNachfragen" }
           description: Schlüsselverzeichnisse
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Verzeichnisse" }
+        "304": { $ref: "#/components/responses/NichtGeaendert" }
+        "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
         default: { $ref: "#/components/responses/Fehler" }
 
   /mensen/{mensaId}/oeffnungszeiten:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
     get:
       tags: [mensa]
       summary: Öffnungs- und Schließangaben einer Mensa
@@ -164,37 +200,54 @@ paths:
       parameters:
         - $ref: "#/components/parameters/MensaId"
         - $ref: "#/components/parameters/Sprache"
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
+          headers:
+            ETag: { $ref: "#/components/headers/LeseETag" }
+            Cache-Control: { $ref: "#/components/headers/ImmerNachfragen" }
           description: Öffnungsangaben der Mensa
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Oeffnungsangaben" }
+        "304": { $ref: "#/components/responses/NichtGeaendert" }
         "404":
           description: Unbekannte Mensa-Kennung
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Fehler" }
+        "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
         default: { $ref: "#/components/responses/Fehler" }
 
   # ---------------------------------------------------------------------- Raum
   /raeume:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
     get:
       tags: [raum]
       summary: Vom FSR gepflegte Raumliste
       description: Erfüllt RAUM-F-100, RAUM-F-110 und RAUM-F-120.
       security: []
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
+          headers:
+            ETag: { $ref: "#/components/headers/LeseETag" }
+            Cache-Control: { $ref: "#/components/headers/ImmerNachfragen" }
           description: Räume mit Größenklasse und E-Key-Zugänglichkeit
           content:
             application/json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/Raum" }
+        "304": { $ref: "#/components/responses/NichtGeaendert" }
+        "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
         default: { $ref: "#/components/responses/Fehler" }
 
   /raeume/laufwege:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
     get:
       tags: [raum]
       summary: Laufwege für die Nähe-Suche
@@ -204,17 +257,26 @@ paths:
         Einträge; jeder gilt in beide Richtungen. Gepflegt werden sie über
         `/verwaltung/laufwege`.
       security: []
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
+          headers:
+            ETag: { $ref: "#/components/headers/LeseETag" }
+            Cache-Control: { $ref: "#/components/headers/ImmerNachfragen" }
           description: Laufwege; leere Liste, solange keine gepflegt sind
           content:
             application/json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/Laufweg" }
+        "304": { $ref: "#/components/responses/NichtGeaendert" }
+        "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
         default: { $ref: "#/components/responses/Fehler" }
 
   /raeume/frei:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
     get:
       tags: [raum]
       summary: Zu einem Zeitraum freie Räume
@@ -257,6 +319,8 @@ paths:
         default: { $ref: "#/components/responses/Fehler" }
 
   /raeume/{roomId}/belegung:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
     get:
       tags: [raum]
       summary: Belegung eines einzelnen Raums
@@ -277,8 +341,12 @@ paths:
           in: query
           required: false
           schema: { type: string, format: date }
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
+          headers:
+            ETag: { $ref: "#/components/headers/LeseETag" }
+            Cache-Control: { $ref: "#/components/headers/ImmerNachfragen" }
           description: Termine des Raums am gewählten Tag
           content:
             application/json:
@@ -290,6 +358,7 @@ paths:
                     type: array
                     items: { $ref: "#/components/schemas/Raumtermin" }
                   standAlter: { $ref: "#/components/schemas/StandAlter" }
+        "304": { $ref: "#/components/responses/NichtGeaendert" }
         "404":
           description: >-
             Raum weder im Raumplan-Zwischenspeicher noch in der gepflegten Liste
@@ -297,9 +366,12 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Fehler" }
+        "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
         default: { $ref: "#/components/responses/Fehler" }
 
   /raeume/{roomId}/besetzt-meldungen:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
     post:
       tags: [raum]
       summary: Raum als besetzt melden
@@ -362,6 +434,8 @@ paths:
         default: { $ref: "#/components/responses/Fehler" }
 
   /raeume/{roomId}/besetzt-meldungen/{meldungId}:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
     delete:
       tags: [raum]
       summary: Eigene Besetzt-Meldung zurückziehen
@@ -388,6 +462,8 @@ paths:
         default: { $ref: "#/components/responses/Fehler" }
 
   /raeume/uebersicht:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
     get:
       tags: [raum]
       summary: Alle Räume mit aktueller Belegung
@@ -404,8 +480,12 @@ paths:
           required: false
           description: Bezugszeitpunkt der Belegung; ohne Angabe „jetzt".
           schema: { type: string, format: date-time }
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
+          headers:
+            ETag: { $ref: "#/components/headers/LeseETag" }
+            Cache-Control: { $ref: "#/components/headers/ImmerNachfragen" }
           description: Räume mit Belegungszustand und Stand-Alter
           content:
             application/json:
@@ -417,9 +497,13 @@ paths:
                     type: array
                     items: { $ref: "#/components/schemas/RaumStatus" }
                   standAlter: { $ref: "#/components/schemas/StandAlter" }
+        "304": { $ref: "#/components/responses/NichtGeaendert" }
+        "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
         default: { $ref: "#/components/responses/Fehler" }
 
   /raumplan/termine:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
     get:
       tags: [raum]
       summary: Zwischengespeicherte Raumplan-Termine für den Stundenplan-Abgleich
@@ -435,8 +519,12 @@ paths:
           required: false
           description: Optionaler Filter auf einen Studiengang-Kurznamen (INT-001).
           schema: { type: string }
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
+          headers:
+            ETag: { $ref: "#/components/headers/LeseETag" }
+            Cache-Control: { $ref: "#/components/headers/ImmerNachfragen" }
           description: Raumplan-Termine mit Stand-Alter
           content:
             application/json:
@@ -448,10 +536,14 @@ paths:
                     type: array
                     items: { $ref: "#/components/schemas/RaumplanTermin" }
                   standAlter: { $ref: "#/components/schemas/StandAlter" }
+        "304": { $ref: "#/components/responses/NichtGeaendert" }
+        "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
         default: { $ref: "#/components/responses/Fehler" }
 
   # ---------------------------------------------------------------------- News
   /meldungen:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
     get:
       tags: [news]
       summary: Veröffentlichte Meldungen, absteigend nach Veröffentlichungszeitpunkt
@@ -473,12 +565,17 @@ paths:
           schema: { $ref: "#/components/schemas/Klassifizierung" }
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
+          headers:
+            ETag: { $ref: "#/components/headers/LeseETag" }
+            Cache-Control: { $ref: "#/components/headers/ImmerNachfragen" }
           description: Seite von Meldungen
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Meldungsseite" }
+        "304": { $ref: "#/components/responses/NichtGeaendert" }
         "400":
           description: |
             Unlesbarer Cursor (`cursor_ungueltig`) oder Seitengröße außerhalb 1–100
@@ -486,9 +583,12 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Fehler" }
+        "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
         default: { $ref: "#/components/responses/Fehler" }
 
   /meldungen/entwuerfe:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
     get:
       tags: [news]
       summary: Alle Meldungen der Redaktion in jedem Zustand
@@ -531,6 +631,8 @@ paths:
         default: { $ref: "#/components/responses/Fehler" }
 
   /meldungen/entwuerfe/{entwurfId}:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
     get:
       tags: [news]
       summary: Eine Meldung der Redaktion
@@ -581,6 +683,8 @@ paths:
         default: { $ref: "#/components/responses/Fehler" }
 
   /meldungen/entwuerfe/{entwurfId}/veroeffentlichung:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
     put:
       tags: [news]
       summary: Meldung veröffentlichen
@@ -629,6 +733,8 @@ paths:
 
   # -------------------------------------------------------------- Stundenplan
   /stundenplan/studiengaenge:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
     get:
       tags: [stundenplan]
       summary: Rückfallliste der Studiengänge
@@ -636,17 +742,26 @@ paths:
         Erfüllt API-F-240 und SCHED-F-254. Wird nur verwendet, wenn INT-001 nicht
         erreichbar ist; im Regelfall spricht die App INT-001 unmittelbar an (ARCH-F-020).
       security: []
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
+          headers:
+            ETag: { $ref: "#/components/headers/LeseETag" }
+            Cache-Control: { $ref: "#/components/headers/ImmerNachfragen" }
           description: Studiengänge mit Fachsemestern
           content:
             application/json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/Studiengang" }
+        "304": { $ref: "#/components/responses/NichtGeaendert" }
+        "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
         default: { $ref: "#/components/responses/Fehler" }
 
   /stundenplan/pruefungsplan:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
     get:
       tags: [stundenplan]
       summary: Abgeleiteter Prüfungsbestand
@@ -662,8 +777,13 @@ paths:
         erfolgreichen Abruf antwortet der Endpunkt mit 503 und dem Code
         `pruefungsbestand_nicht_verfuegbar` statt mit einer leeren Liste.
       security: []
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
+          headers:
+            ETag: { $ref: "#/components/headers/LeseETag" }
+            Cache-Control: { $ref: "#/components/headers/ImmerNachfragen" }
           description: Prüfungstermine mit Vollständigkeitshinweis und Stand-Alter des Prüfungsabrufs
           content:
             application/json:
@@ -676,9 +796,13 @@ paths:
                     items: { $ref: "#/components/schemas/Pruefungstermin" }
                   vollstaendigkeit: { $ref: "#/components/schemas/Pruefungsbestandsvollstaendigkeit" }
                   standAlter: { $ref: "#/components/schemas/StandAlter" }
+        "304": { $ref: "#/components/responses/NichtGeaendert" }
+        "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
         default: { $ref: "#/components/responses/Fehler" }
 
   /stundenplan/pruefungsplan/stand:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
     get:
       tags: [stundenplan]
       summary: Zeitpunkt der letzten Prüfungsplan-Änderung
@@ -689,8 +813,13 @@ paths:
         Prüfungsbestand abgeleitet wurde. Eine Prüfung, die nur wegfällt, weil
         ihr Termin vorüber ist, schreibt den Zeitpunkt nicht fort.
       security: []
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
+          headers:
+            ETag: { $ref: "#/components/headers/LeseETag" }
+            Cache-Control: { $ref: "#/components/headers/ImmerNachfragen" }
           description: Änderungszeitpunkt
           content:
             application/json:
@@ -701,10 +830,14 @@ paths:
                   geaendertAm:
                     type: [string, "null"]
                     format: date-time
+        "304": { $ref: "#/components/responses/NichtGeaendert" }
+        "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
         default: { $ref: "#/components/responses/Fehler" }
 
   # ----------------------------------------------------------------- Bewertung
   /gerichte/{gerichtSchluessel}/bewertungen:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
     get:
       tags: [bewertung]
       summary: Bewertungen eines Gerichts
@@ -760,6 +893,8 @@ paths:
         default: { $ref: "#/components/responses/Fehler" }
 
   /bewertungen/{bewertungId}:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
     delete:
       tags: [bewertung]
       summary: Eigene Bewertung löschen
@@ -777,6 +912,8 @@ paths:
 
   # ---------------------------------------------------------------- Verwaltung
   /verwaltung/rollen:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
     get:
       tags: [verwaltung]
       summary: Konten mit Verwaltungsrollen
@@ -828,6 +965,8 @@ paths:
         default: { $ref: "#/components/responses/Fehler" }
 
   /verwaltung/laufwege:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
     get:
       tags: [verwaltung]
       summary: Laufwege zwischen Räumen
@@ -902,6 +1041,8 @@ paths:
         default: { $ref: "#/components/responses/Fehler" }
 
   /verwaltung/stammdaten:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
     get:
       tags: [verwaltung]
       summary: Ferngepflegte Stammdaten zur Bearbeitung
@@ -972,7 +1113,38 @@ components:
         Rollen kommen als Gruppen-Claim; das Backend wertet sie aus (API-F-250).
         Siehe decisions/0010-authentik-als-identitaetsanbieter.md.
 
+  headers:
+    LeseETag:
+      description: |
+        Aus dem Hash des gesendeten Körpers. Trägt die Antwort als
+        `standAlter.abgerufenAm` nur den Zeitpunkt der Anfrage (Mensa-Speiseplan,
+        Öffnungsangaben, Meldungen), ist der ETag schwach und lässt diese Angabe
+        außer Betracht.
+      schema: { type: string }
+    ImmerNachfragen:
+      description: >-
+        `no-cache`: Die Antwort darf gespeichert, muss aber vor jeder Verwendung
+        beim Backend bestätigt werden.
+      schema: { type: string, const: no-cache }
+
   parameters:
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      description: >-
+        `ETag` der gespeicherten Antwort (auch Liste, `*` oder mit `W/`); bei
+        unverändertem Inhalt antwortet das Backend mit 304.
+      schema: { type: string }
+    ClientVersion:
+      name: X-Client-Version
+      in: header
+      required: false
+      description: |
+        Plattform, Anzeigeversion und Build der App, z. B. `android/2.0.0+17`
+        oder `web/2.0.0`, höchstens 40 Zeichen. Das Backend protokolliert sie;
+        ohne Kopf gilt `unbekannt`, bei anderem Format `ungültig`.
+      schema: { type: string, maxLength: 40 }
     MensaId:
       name: mensaId
       in: path
@@ -1027,6 +1199,11 @@ components:
       schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
 
   responses:
+    NichtGeaendert:
+      description: Unverändert gegenüber `If-None-Match`; ohne Körper
+      headers:
+        ETag: { $ref: "#/components/headers/LeseETag" }
+        Cache-Control: { $ref: "#/components/headers/ImmerNachfragen" }
     Fehler:
       description: Fehler in einheitlichem Format (API-N-040)
       content:
@@ -1043,7 +1220,7 @@ components:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Fehler" }
     ZuVieleAnfragen:
-      description: Ratenbegrenzung greift (API-N-010, API-N-015)
+      description: Ratenbegrenzung greift (API-N-010, API-N-015, API-N-017)
       headers:
         Retry-After:
           schema: { type: integer }

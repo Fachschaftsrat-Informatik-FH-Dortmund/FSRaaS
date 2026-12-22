@@ -76,7 +76,7 @@ public static class RaumplanEndpoints
             }).ToList();
 
             return Results.Ok(new { raeume = status, standAlter });
-        }).AllowAnonymous().WithTags("raum");
+        }).KontofreiLesen().WithTags("raum");
 
         app.MapGet("/raeume/{roomId}/belegung", async (
             string roomId, string? datum, Fb4DbContext db, TimeProvider zeit, CancellationToken ct) =>
@@ -100,7 +100,7 @@ public static class RaumplanEndpoints
                 .ToList();
 
             return Results.Ok(new { termine, standAlter });
-        }).AllowAnonymous().WithTags("raum");
+        }).KontofreiLesen().WithTags("raum");
 
         app.MapGet("/raumplan/termine", async (
             string? studiengang, Fb4DbContext db, CancellationToken ct) =>
@@ -131,7 +131,7 @@ public static class RaumplanEndpoints
                 .ToList();
 
             return Results.Ok(new { termine, standAlter });
-        }).AllowAnonymous().WithTags("raum");
+        }).KontofreiLesen().WithTags("raum");
 
         return app;
     }
