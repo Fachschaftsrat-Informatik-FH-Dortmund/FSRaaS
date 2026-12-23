@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@/theme';
+import { Eingabefeld } from '@/ui/Bedienelemente';
 import { AppButton } from '@/ui/primitives';
 import { normalisiereKennung } from '../uebersicht';
 
@@ -42,7 +43,7 @@ export function ReferenzraumEingabe({
 
   return (
     <View style={styles.reihe}>
-      <TextInput
+      <Eingabefeld
         value={eingabe}
         onChangeText={setEingabe}
         onSubmitEditing={absenden}
@@ -50,9 +51,8 @@ export function ReferenzraumEingabe({
         autoCorrect={false}
         returnKeyType="search"
         placeholder={t('raum.naehe.platzhalter')}
-        placeholderTextColor={colors.textMuted}
         accessibilityLabel={t('raum.naehe.eingabeLabel')}
-        style={[styles.eingabe, { color: colors.text, borderColor: colors.border }]}
+        style={styles.eingabe}
       />
       <AppButton variant="secondary" label={t('raum.naehe.suchen')} disabled={!kennung} onPress={absenden} />
     </View>
@@ -60,7 +60,8 @@ export function ReferenzraumEingabe({
 }
 
 const styles = StyleSheet.create({
-  reihe: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  eingabe: { flex: 1, minHeight: 44, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
+  // Auf schmalen Geräten bricht der Knopf unter das Feld um.
+  reihe: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  eingabe: { flexGrow: 1, flexShrink: 1, flexBasis: 180, minWidth: 0 },
   aktiv: { flex: 1, fontSize: 15, fontWeight: '600' },
 });

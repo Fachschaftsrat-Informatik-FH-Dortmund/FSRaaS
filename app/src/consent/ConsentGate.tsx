@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { logError } from '@/errors/AppError';
 import { AppButton, MessageView } from '@/ui/primitives';
+import { Screen } from '@/ui/Screen';
 import { useConsent } from './ConsentProvider';
 import { merkeNeuanlageHinweis, NeuanlageHinweis } from './NeuanlageHinweis';
 import { privacyPolicy } from './privacyPolicy';
@@ -33,20 +34,20 @@ export function ConsentGate({ children }: { children: ReactNode }) {
 
   if (status === 'undecided') {
     return (
-      <View style={styles.fill}>
+      // Rollbar nur für den Fall großer Schrift auf kleinen Geräten.
+      <Screen scroll>
         <MessageView
-          symbol="🔒"
           title={t('consent.title')}
           body={t('consent.intro')}
           action={
             <View style={styles.actions}>
-              <AppButton label={t('consent.openPolicy')} variant="secondary" onPress={openPolicy} />
               <AppButton label={t('consent.accept')} onPress={() => void entscheiden(accept)} />
+              <AppButton label={t('consent.openPolicy')} variant="secondary" onPress={openPolicy} />
               <AppButton label={t('consent.defer')} variant="secondary" onPress={() => void entscheiden(defer)} />
             </View>
           }
         />
-      </View>
+      </Screen>
     );
   }
 
@@ -59,6 +60,5 @@ export function ConsentGate({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
   actions: { gap: 10, alignSelf: 'stretch' },
 });

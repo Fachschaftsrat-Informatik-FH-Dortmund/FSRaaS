@@ -17,7 +17,7 @@ export function AdminGate({ children }: { children: ReactNode }) {
 
   if (status === 'loading') {
     return (
-      <Screen center>
+      <Screen>
         <MessageView busy title={t('states.loading')} />
       </Screen>
     );

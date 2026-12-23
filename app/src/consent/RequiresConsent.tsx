@@ -28,13 +28,13 @@ export function RequiresConsent({ children }: { children: ReactNode }) {
   return (
     <View style={styles.fill}>
       <MessageView
-        symbol="🔒"
+        symbol="gesperrt"
         title={t('consent.requiredTitle')}
         body={status === 'outdated' ? t('consent.changedIntro') : t('consent.requiredBody')}
         action={
           <View style={styles.actions}>
-            <AppButton label={t('consent.openPolicy')} variant="secondary" onPress={openPolicy} />
             <AppButton label={t('consent.reviewNow')} onPress={() => void accept()} />
+            <AppButton label={t('consent.openPolicy')} variant="secondary" onPress={openPolicy} />
           </View>
         }
       />

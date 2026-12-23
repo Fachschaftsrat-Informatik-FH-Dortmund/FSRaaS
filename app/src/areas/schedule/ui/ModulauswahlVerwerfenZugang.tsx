@@ -30,7 +30,7 @@ export function ModulauswahlVerwerfenZugang() {
       style={styles.zugang}
       hitSlop={8}
     >
-      <Ionicons name="refresh" size={22} color={colors.text} />
+      <Ionicons name="refresh-sharp" size={22} color={colors.text} />
     </Pressable>
   );
 }

@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { configure, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { configure, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import { ThemeProvider } from '@/theme';
 import { _zuruecksetzenFuerTests } from '../angepinnt';
@@ -64,7 +64,9 @@ const zeigen = () =>
     </ThemeProvider>,
   );
 
-const titel = () => screen.queryAllByRole('header').map((h) => h.props.children);
+// Nur die Überschriften der Liste: die Filterabschnitte darüber sind ebenfalls Überschriften.
+const titel = () =>
+  within(screen.getByTestId('meldungsliste')).queryAllByRole('header').map((h) => h.props.children);
 const suchen = (text: string) => fireEvent.changeText(screen.getByLabelText('Meldungen durchsuchen'), text);
 const erweitern = () =>
   fireEvent(screen.getByLabelText('Erweiterte Suche (reguläre Ausdrücke)'), 'valueChange', true);

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   PanResponder,
-  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -16,8 +15,10 @@ import type { TFunction } from 'i18next';
 import { quelleMaxAlter } from '@/cache/ttl';
 import { logError } from '@/errors/AppError';
 import { useTheme } from '@/theme';
+import { SymbolText } from '@/ui/AppSymbol';
+import { Abschnittstitel } from '@/ui/Bedienelemente';
 import { BlaetterSymbol } from '@/ui/BlaetterSymbol';
-import { GlassSurface } from '@/ui/GlassSurface';
+import { GlassSurface, useLiquidGlassActive } from '@/ui/GlassSurface';
 import { AppButton, MessageView } from '@/ui/primitives';
 import { SchreibwarteschlangeStatus } from '@/ui/SchreibwarteschlangeStatus';
 import { Screen } from '@/ui/Screen';
@@ -45,7 +46,7 @@ import { wendeAn, type SortierKontext } from '../sortierung';
 import { formatDatum } from '../datum';
 import { preisFuer, preisText } from '../preise';
 import { BewertungAnzeige } from '../ui/BewertungAnzeige';
-import { AllergeneZusatzstoffe, Co2Angabe, GerichtName } from '../ui/GerichtAngaben';
+import { AllergeneZusatzstoffe, Co2Angabe, GerichtName, Kennzeichnungen } from '../ui/GerichtAngaben';
 import { usePriceGroup, type PriceGroup } from '../priceGroup';
 import { nachholenBeimAppStart, richteAbgleichFuerBestandEin } from '../registerBackgroundTask';
 import { useCanteenSelection } from '../selection';
@@ -75,6 +76,7 @@ export function CanteenScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const router = useRouter();
+  const glas = useLiquidGlassActive();
   const { ids, loaded } = useCanteenSelection();
   const { mensen } = useMensen();
   // Requirement „Aktueller Tag als Ausgangspunkt der Tagesauswahl": Gemerkt wird
@@ -137,7 +139,6 @@ export function CanteenScreen() {
     return (
       <Screen center>
         <MessageView
-          symbol="—"
           title={t('mensa.keineMensaTitel')}
           body={t('mensa.keineMensaHinweis')}
           action={
@@ -167,7 +168,7 @@ export function CanteenScreen() {
       <GlassSurface
         interactive
         fallbackBackground="transparent"
-        style={[styles.kopf, Platform.OS === 'ios' && styles.kopfIos]}
+        style={[styles.kopf, glas && styles.kopfGlas, glas && styles.kopfIos]}
       >
         <Pressable
           accessibilityRole="button"
@@ -189,7 +190,7 @@ export function CanteenScreen() {
         >
           <Text style={[styles.datum, { color: colors.text }]}>{formatDatum(datum, t)}</Text>
           {!amAnfang ? (
-            <Text style={[styles.zuHeute, { color: colors.accent }]}>{t('mensa.zuHeute')}</Text>
+            <Text style={[styles.zuHeute, { color: colors.accentText }]}>{t('mensa.zuHeute')}</Text>
           ) : null}
         </Pressable>
         <Pressable
@@ -217,6 +218,7 @@ export function CanteenScreen() {
         mensen={mensen}
         oeffnungVon={oeffnungVon}
         onBlaettern={blaettern}
+        onTagWaehlen={setDatum}
       />
     </Screen>
   );
@@ -231,12 +233,14 @@ function MensaListe({
   mensen,
   oeffnungVon,
   onBlaettern,
+  onTagWaehlen,
 }: {
   ids: string[];
   datum: string;
   mensen: Mensa[];
   oeffnungVon: OeffnungKarte;
   onBlaettern: (richtung: -1 | 1) => void;
+  onTagWaehlen: (tag: string) => void;
 }) {
   const { t } = useTranslation();
   const ergebnisse = useSpeisepläne(ids, datum);
@@ -302,6 +306,7 @@ function MensaListe({
           mensen={mensen}
           oeffnungVon={oeffnungVon}
           onBlaettern={onBlaettern}
+          onTagWaehlen={onTagWaehlen}
           onAktualisieren={() => void aggregat.refetch()}
           aktualisiertGerade={aggregat.isFetching}
         />
@@ -316,6 +321,7 @@ function GerichtListe({
   mensen,
   oeffnungVon,
   onBlaettern,
+  onTagWaehlen,
   onAktualisieren: speiseplanNeuLaden,
   aktualisiertGerade,
 }: {
@@ -330,6 +336,7 @@ function GerichtListe({
   mensen: Mensa[];
   oeffnungVon: OeffnungKarte;
   onBlaettern: (richtung: -1 | 1) => void;
+  onTagWaehlen: (tag: string) => void;
   onAktualisieren: () => void;
   aktualisiertGerade: boolean;
 }) {
@@ -574,11 +581,51 @@ function GerichtListe({
         {...swipe.panHandlers}
       >
         <MessageView
-          symbol="⚗"
+          symbol="zusatzstoffe"
           title={t('mensa.alleAusgeblendetTitel')}
           body={t('mensa.alleAusgeblendetHinweis')}
         />
         {fuss}
+      </ScrollView>
+    );
+  }
+
+  // Requirement „Schließtag aller gewählten Mensen": Die Schließung ist die
+  // Hauptaussage, ohne zusätzlichen Hinweis auf den fehlenden Speiseplan.
+  if (!hatGerichte && geschlossene.length === ids.length) {
+    const wieder = geschlossene
+      .map((id) => naechsteOeffnungVon.get(id))
+      .filter((tag): tag is string => !!tag)
+      .sort()[0];
+    const titel =
+      wieder && tageDifferenz(datum, wieder) > 1
+        ? t('mensa.geschlossenBisTitel', { datum: langDatum(vortag(wieder), i18n.language) })
+        : t('mensa.geschlossenTitel', { count: ids.length });
+    return (
+      <ScrollView
+        contentContainerStyle={styles.liste}
+        refreshControl={refreshControl}
+        {...swipe.panHandlers}
+      >
+        <MessageView
+          title={titel}
+          action={
+            <View style={styles.leerAktionen}>
+              {geschlossene.map((id) => (
+                <Text key={id} style={[styles.geschlossenGrund, { color: colors.text }]}>
+                  {geschlossenText(id)}
+                </Text>
+              ))}
+              {wieder ? (
+                <AppButton
+                  label={t('mensa.zumTag', { datum: langDatum(wieder, i18n.language) })}
+                  onPress={() => onTagWaehlen(wieder)}
+                />
+              ) : null}
+              <AlleMensenKnopf datum={datum} />
+            </View>
+          }
+        />
       </ScrollView>
     );
   }
@@ -594,11 +641,10 @@ function GerichtListe({
         {...swipe.panHandlers}
       >
         {ladefehlerSichtbar ? (
-          <MessageView symbol="⚠" title={t('states.errorTitle')} />
+          <MessageView symbol="warnung" title={t('states.errorTitle')} />
         ) : (
           <MessageView
-            symbol="—"
-            title={t('mensa.keinAngebotTitel')}
+            title={t(datum === isoHeute() ? 'mensa.keinAngebotTitel' : 'mensa.keinAngebotAndererTagTitel')}
             body={t('mensa.keinAngebotHinweis')}
           />
         )}
@@ -645,27 +691,19 @@ function GerichtListe({
             inhalt: (
               <View style={styles.sektion}>
                 {zeigeKopf && kopfName != null ? (
-                  <View style={styles.sektionKopf}>
-                    <Text style={[styles.sektionTitel, { color: colors.text }]}>{kopfName}</Text>
+                  <View>
+                    <Abschnittstitel>{kopfName}</Abschnittstitel>
                     {zeit ? (
-                      <Text
-                        style={[
-                          styles.oeffnungPille,
-                          { color: colors.text, backgroundColor: colors.surface },
-                        ]}
-                      >
-                        {t('mensa.oeffnungszeit', { zeit })}
-                      </Text>
-                    ) : null}
-                    {ausgabe ? (
-                      <Text
-                        style={[
-                          styles.oeffnungPille,
-                          { color: colors.text, backgroundColor: colors.surface },
-                        ]}
-                      >
-                        {t('mensa.ausgabezeit', { zeit: ausgabe })}
-                      </Text>
+                      <View style={styles.sektionZeiten}>
+                        <Text style={[styles.sektionZeit, { color: colors.textMuted }]}>
+                          {t('mensa.oeffnungszeit', { zeit })}
+                        </Text>
+                        {ausgabe ? (
+                          <Text style={[styles.sektionZeit, { color: colors.textMuted }]}>
+                            {t('mensa.ausgabezeit', { zeit: ausgabe })}
+                          </Text>
+                        ) : null}
+                      </View>
                     ) : null}
                   </View>
                 ) : null}
@@ -733,15 +771,19 @@ function GerichtKarte({
       accessibilityRole="button"
       accessibilityHint={t('bewertung.oeffnenHinweis')}
       onPress={onOeffnen}
-      style={[
-        styles.karte,
-        { borderColor: colors.border },
-        favorit && { backgroundColor: colors.surface },
-      ]}
+      style={[styles.zeile, { borderBottomColor: colors.border }]}
     >
-      <GerichtName gericht={g} />
+      <View style={styles.zeileKopf}>
+        <GerichtName gericht={g} style={styles.zeileName} />
+        <View style={styles.preisSpalte}>
+          <Text style={[styles.preis, { color: colors.text }]}>{preisText(preisFuer(g, group))}</Text>
+          <Text style={[styles.preisGruppe, { color: colors.textMuted }]}>{t(`priceGroup.${group}`)}</Text>
+        </View>
+      </View>
       {favorit ? (
-        <Text style={[styles.liebling, { color: colors.text }]}>{t('mensa.lieblingsgericht')}</Text>
+        <SymbolText symbol="lieblingsgericht" textStyle={styles.liebling}>
+          {t('mensa.lieblingsgericht')}
+        </SymbolText>
       ) : null}
       {uebersicht ? <BewertungAnzeige mittel={uebersicht.gesamt} /> : null}
 
@@ -751,20 +793,9 @@ function GerichtKarte({
         </Text>
       ) : null}
 
-      {g.kennzeichnungen && g.kennzeichnungen.length > 0 ? (
-        <Text style={[styles.kennzeichnungen, { color: colors.textMuted }]}>
-          {g.kennzeichnungen.join(' · ')}
-        </Text>
-      ) : null}
+      <Kennzeichnungen gericht={g} />
 
       <Co2Angabe klasse={g.co2Klasse} />
-
-      <Text style={[styles.preise, { color: colors.text }]}>
-        {t('mensa.preisEinzeln', {
-          gruppe: t(`priceGroup.${group}`),
-          preis: preisText(preisFuer(g, group)),
-        })}
-      </Text>
 
       <AllergeneZusatzstoffe gericht={g} />
     </Pressable>
@@ -795,9 +826,20 @@ function AlleMensenKnopf({ datum }: { datum: string }) {
 function formatWiedereroeffnung(naechsteOeffnung: string, datum: string, t: TFunction): string {
   const [y, m, d] = naechsteOeffnung.split('-').map(Number);
   const wd = new Date(y!, m! - 1, d!).getDay();
-  const basis = t('mensa.wiederGeoeffnet', { tag: t(`mensa.weekday.${wd}`) });
-  if (tageDifferenz(datum, naechsteOeffnung) <= 6) return basis;
-  return `${basis} ${t('mensa.wiederGeoeffnetDatum', { datum: kurzdatum(naechsteOeffnung) })}`;
+  const tag = t(`mensa.weekday.${wd}`);
+  if (tageDifferenz(datum, naechsteOeffnung) <= 6) return t('mensa.wiederGeoeffnet', { tag });
+  return t('mensa.wiederGeoeffnetDatum', { tag, datum: kurzdatum(naechsteOeffnung) });
+}
+
+/** „4. Januar" in der Oberflächensprache. */
+function langDatum(isoDatum: string, sprache: string): string {
+  const [y, m, d] = isoDatum.split('-').map(Number);
+  return new Date(y!, m! - 1, d!).toLocaleDateString(sprache, { day: 'numeric', month: 'long' });
+}
+
+function vortag(isoDatum: string): string {
+  const [y, m, d] = isoDatum.split('-').map(Number);
+  return new Date(Date.UTC(y!, m! - 1, d! - 1)).toISOString().slice(0, 10);
 }
 
 /** ISO-Datum als Tag und Monat (`04.10.`) — das Jahr trägt keine Auskunft hinzu. */
@@ -817,33 +859,27 @@ function tageDifferenz(von: string, bis: string): number {
 
 const styles = StyleSheet.create({
   kopf: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  kopfIos: { borderRadius: 22, paddingHorizontal: 6, paddingVertical: 2 },
+  kopfGlas: { paddingHorizontal: 6, paddingVertical: 2 },
+  kopfIos: { borderRadius: 999 },
   pfeil: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   datumFeld: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   datum: { fontSize: 16, fontWeight: '600', textAlign: 'center' },
   zuHeute: { fontSize: 12, fontWeight: '600', marginTop: 1 },
-  leerAktionen: { gap: 8 },
+  leerAktionen: { gap: 8, alignSelf: 'stretch' },
+  geschlossenGrund: { fontSize: 16, lineHeight: 23 },
   liste: { gap: 16, paddingBottom: 24 },
-  sektion: { gap: 10 },
-  // Kopfzeile je Abschnitt: Name und Öffnungszeit-Angabe in einer Zeile, die auf
-  // schmalen Geräten umbricht, statt den Namen abzuschneiden (design.md D5).
-  sektionKopf: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-  sektionTitel: { fontSize: 17, fontWeight: '700' },
-  // Zurückgenommen über Schriftgröße und Pille, nicht über blassen Text:
-  // `colors.text` auf `colors.surface` hält den Mindestkontrast 4,5:1 (D5).
-  oeffnungPille: {
-    fontSize: 12,
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    overflow: 'hidden',
-  },
+  sektion: { gap: 4 },
+  sektionZeiten: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, paddingTop: 4 },
+  sektionZeit: { fontSize: 13, fontVariant: ['tabular-nums'] },
   hinweisZeile: { fontSize: 13 },
-  karte: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 4 },
-  liebling: { fontSize: 13, fontWeight: '700' },
+  zeile: { borderBottomWidth: 1, paddingVertical: 12, gap: 4 },
+  zeileKopf: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  zeileName: { flex: 1 },
+  preisSpalte: { alignItems: 'flex-end' },
+  preis: { fontSize: 22, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  preisGruppe: { fontSize: 12 },
+  liebling: { fontWeight: '700' },
   anbieter: { fontSize: 13 },
-  kennzeichnungen: { fontSize: 13 },
-  preise: { fontSize: 14 },
   fuss: { gap: 6, paddingTop: 4 },
   fussZeile: { fontSize: 13 },
   fussAktion: { marginTop: 8 },

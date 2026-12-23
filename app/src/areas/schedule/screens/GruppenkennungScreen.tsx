@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@/theme';
+import { Eingabefeld } from '@/ui/Bedienelemente';
 import { MessageView } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 import { AsyncStates } from '@/ui/state/AsyncStates';
@@ -162,14 +163,13 @@ export function GruppenkennungScreen() {
         <Text style={[styles.hinweisKlein, { color: colors.textMuted }]}>
           {t('schedule.gruppenkennungManuellLabel')}
         </Text>
-        <TextInput
+        <Eingabefeld
           accessibilityLabel={t('schedule.gruppenkennungManuellLabel')}
           placeholder="C8"
           autoCapitalize="characters"
           autoCorrect={false}
           value={entwurf}
           onChangeText={aendereGruppenkennungEntwurf}
-          style={[styles.input, { borderColor: colors.border, color: colors.text }]}
         />
         {unvollstaendig ? (
           <Text style={[styles.hinweisKlein, { color: colors.danger }]}>
@@ -200,5 +200,4 @@ const styles = StyleSheet.create({
   abschnitt: { gap: 10, marginBottom: 8 },
   hinweisKlein: { fontSize: 13 },
   zeileText: { fontSize: 15, flex: 1 },
-  input: { minHeight: 44, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, fontSize: 16 },
 });

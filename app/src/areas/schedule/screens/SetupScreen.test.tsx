@@ -131,7 +131,7 @@ describe('Auswahl der Endpunkte des Lehrangebots', () => {
 describe('Freitextsuche in der Endpunktauswahl', () => {
   it('Suche nach Kurzname: zeigt nur den passenden Endpunkt, sobald ein Suchtext eingegeben wird', () => {
     renderScreen();
-    fireEvent.changeText(screen.getByLabelText('Endpunkt suchen'), 'INPBPI');
+    fireEvent.changeText(screen.getByLabelText('Studiengang suchen'), 'INPBPI');
     expect(screen.getByText('Bachelor Informatik (StgPO 2019), VR Praktische Inf.')).toBeTruthy();
     expect(screen.queryByText('Tutorien')).toBeNull();
   });
@@ -139,9 +139,9 @@ describe('Freitextsuche in der Endpunktauswahl', () => {
   it('Beschriftung bei gefülltem Feld: die Beschriftung bleibt sichtbar, wenn bereits Text eingegeben ist', () => {
     renderScreen();
     // Als eigenes Textelement über dem Feld, nicht nur als Platzhalter darin.
-    expect(screen.getByText('Endpunkt suchen')).toBeTruthy();
-    fireEvent.changeText(screen.getByLabelText('Endpunkt suchen'), 'INPBPI');
-    expect(screen.getByText('Endpunkt suchen')).toBeTruthy();
+    expect(screen.getByText('Studiengang suchen')).toBeTruthy();
+    fireEvent.changeText(screen.getByLabelText('Studiengang suchen'), 'INPBPI');
+    expect(screen.getByText('Studiengang suchen')).toBeTruthy();
   });
 });
 

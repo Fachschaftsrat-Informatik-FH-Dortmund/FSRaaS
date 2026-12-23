@@ -1,8 +1,8 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
-import { useTheme } from '@/theme';
+import { RADIUS, useTheme } from '@/theme';
 import { useAktualisieren } from '@/ui/aktualisieren';
 import { AsyncStates } from '@/ui/state/AsyncStates';
 import { useRaumuebersicht } from '../api';
@@ -47,13 +47,15 @@ export function LaufendSicht() {
                 {v.note ? <Zeile text={t('raum.notiz', { note: v.note })} gedaempft /> : null}
                 <View style={styles.raeume} accessibilityLabel={t('raum.laufendSicht.raeume')}>
                   {v.raeume.map((roomId) => (
-                    <Karte
+                    <Pressable
                       key={roomId}
-                      label={t('raum.oeffnen', { roomId })}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('raum.oeffnen', { roomId })}
                       onPress={() => router.push({ pathname: '/rooms/raum/[roomId]', params: { roomId } })}
+                      style={({ pressed }) => [styles.raum, { borderColor: colors.text }, pressed && styles.gedrueckt]}
                     >
                       <Kennung roomId={roomId} />
-                    </Karte>
+                    </Pressable>
                   ))}
                 </View>
               </Karte>
@@ -67,7 +69,16 @@ export function LaufendSicht() {
 }
 
 const styles = StyleSheet.create({
-  liste: { gap: 8, paddingBottom: 24 },
+  liste: { paddingBottom: 24 },
+  raum: {
+    minHeight: 44,
+    minWidth: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderRadius: RADIUS.bedienelement,
+  },
+  gedrueckt: { opacity: 0.7 },
   titel: { fontSize: 17, fontWeight: '700' },
   raeume: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
 });

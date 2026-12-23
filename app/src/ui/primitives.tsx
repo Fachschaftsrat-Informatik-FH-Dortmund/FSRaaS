@@ -64,7 +64,7 @@ export function AppButton({
 /**
  * Auswahl aus wenigen sich ausschließenden Optionen (z. B. Erscheinungsbild,
  * Sprache). Die aktive Option ist zusätzlich zur Farbe durch ihren
- * Barrierefreiheits-Zustand `selected` und ein vorangestelltes Häkchen
+ * Barrierefreiheits-Zustand `selected` und eine kräftige Unterkante
  * erkennbar (UX-F-070); jede Option ist ≥ 44 dp hoch (UX-N-020).
  */
 export function SegmentedControl<T extends string>({
@@ -101,9 +101,9 @@ export function SegmentedControl<T extends string>({
               styles.segment,
               glas ? styles.segmentIos : { borderColor: colors.border },
               active && { backgroundColor: colors.accent },
+              active && !glas && [styles.segmentAktiv, { borderBottomColor: colors.text }],
             ]}
           >
-            {active ? <AppSymbol name="haken" size={14} color={colors.onAccent} /> : null}
             <Text style={[styles.segmentText, { color: active ? colors.onAccent : colors.text }]}>
               {option.label}
             </Text>
@@ -117,7 +117,7 @@ export function SegmentedControl<T extends string>({
 /**
  * Wie {@link SegmentedControl}, aber als senkrechte Liste — für mehr Optionen,
  * als nebeneinander lesbar sind (z. B. Wahl der Startansicht). Aktive Option
- * zusätzlich zur Farbe durch `selected` und ein Häkchen erkennbar (UX-F-070),
+ * zusätzlich zur Farbe durch `selected` und den gefüllten Punkt erkennbar (UX-F-070),
  * jede Zeile ≥ 44 dp (UX-N-020).
  */
 export function RadioList<T extends string>({
@@ -212,8 +212,6 @@ const styles = StyleSheet.create({
   segmentGroupIos: { borderRadius: 999, padding: 3, gap: 2 },
   segment: {
     flex: 1,
-    flexDirection: 'row',
-    gap: 4,
     minHeight: HIT,
     paddingHorizontal: 6,
     alignItems: 'center',
@@ -221,6 +219,7 @@ const styles = StyleSheet.create({
     borderLeftWidth: StyleSheet.hairlineWidth,
   },
   segmentIos: { borderRadius: 999, borderLeftWidth: 0 },
+  segmentAktiv: { borderBottomWidth: 4, paddingTop: 4 },
   segmentText: { fontSize: 15, fontWeight: '600', textAlign: 'center', flexShrink: 1 },
   radioGroup: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'transparent' },
   radioRow: {

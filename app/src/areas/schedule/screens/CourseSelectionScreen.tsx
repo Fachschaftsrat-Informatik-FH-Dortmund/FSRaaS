@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { NurFuerBerechtigte } from '@/auth/NurFuerBerechtigte';
 import { AnkerListe } from '@/ui/AnkerListe';
 import { useTheme } from '@/theme';
+import { Abschnittstitel, Eingabefeld, Kaestchen } from '@/ui/Bedienelemente';
 import { ConfirmDialog } from '@/ui/ConfirmDialog';
 import { AppButton, MessageView } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
@@ -162,7 +163,6 @@ function Modulauswahl() {
     return (
       <Screen center>
         <MessageView
-          symbol="—"
           title={t('schedule.kurseKeineEinrichtungTitel')}
           body={t('schedule.kurseKeineEinrichtungHinweis')}
           action={<AppButton label={t('schedule.einrichtungOeffnen')} onPress={() => router.push('/einrichtung')} />}
@@ -200,12 +200,12 @@ function Modulauswahl() {
   return (
     <Screen tight>
       <StandHinweis zeitpunkt={standZeitpunkt ?? termineQuery.veraltetSeit} />
-      <TextInput
+      <Eingabefeld
         accessibilityLabel={t('schedule.kurseSuchePlatzhalter')}
         placeholder={t('schedule.kurseSuchePlatzhalter')}
         value={suchtext}
         onChangeText={setSuchtext}
-        style={[styles.suche, { borderColor: colors.border, color: colors.text }]}
+        style={styles.suche}
       />
 
       <AsyncStates<OfficialTermin[]>
@@ -224,11 +224,11 @@ function Modulauswahl() {
               id: abschnittSchluessel(a.kennung),
               inhalt: (
                 <View style={styles.abschnitt}>
-                  <Text style={[styles.abschnittTitel, { color: colors.textMuted }]}>
+                  <Abschnittstitel>
                     {a.kennung.art === 'fachsemester'
                       ? t('schedule.fachsemesterOption', { grade: a.kennung.grade })
                       : a.kennung.name}
-                  </Text>
+                  </Abschnittstitel>
                   {a.module.map((modul) => (
                     <ModulZeile
                       key={modul.key}
@@ -318,9 +318,7 @@ function ModulZeile({
         onPress={onUmschalten}
         style={[styles.zeile, { borderBottomColor: colors.border }]}
       >
-        <Text style={{ color: gewaehlt ? colors.accent : colors.border, fontSize: 18, width: 24 }}>
-          {gewaehlt ? '☑' : '☐'}
-        </Text>
+        <Kaestchen an={gewaehlt} />
         <View style={styles.zeileText}>
           <Text style={{ color: colors.text }}>{modul.name}</Text>
           {modul.courseId ? (
@@ -334,17 +332,16 @@ function ModulZeile({
 }
 
 const styles = StyleSheet.create({
-  suche: { minHeight: 44, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, fontSize: 16, marginBottom: 10 },
+  suche: { marginBottom: 10 },
   liste: { paddingBottom: 24 },
   abschnitt: { gap: 4, marginBottom: 16 },
-  abschnittTitel: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 },
   zeile: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     minHeight: 44,
     paddingVertical: 6,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 1,
   },
   zeileText: { flex: 1 },
 });

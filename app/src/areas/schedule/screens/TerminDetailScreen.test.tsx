@@ -100,6 +100,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+const VERSTECKT = { includeHiddenElements: true };
+
 describe('Anzeige der Termindetails', () => {
   it('zeigt zu einem offiziellen Termin Art, Zeitraum, Bezeichnung, Gruppe, lehrende Person und Raum', async () => {
     await seed([offiziell({ id: 'analysis' })], 'analysis');
@@ -643,9 +645,9 @@ describe('Unterscheidung abgeleiteter Angaben von Quelldaten', () => {
 
     const zeilen = screen.getAllByTestId('schlussZeile');
     expect(zeilen).toHaveLength(2);
-    expect(within(zeilen[0]!).getByText('◇')).toBeTruthy();
+    expect(within(zeilen[0]!).getByTestId('symbol-gruppenfremd', VERSTECKT)).toBeTruthy();
     expect(within(zeilen[0]!).getByText('Gruppenzugehörigkeit: Andere Gruppe')).toBeTruthy();
-    expect(within(zeilen[1]!).getByText('⚠')).toBeTruthy();
+    expect(within(zeilen[1]!).getByTestId('symbol-warnung', VERSTECKT)).toBeTruthy();
     expect(within(zeilen[1]!).getByText('Überschneidung mit Sport')).toBeTruthy();
   });
 });
@@ -666,7 +668,8 @@ describe('Auswahl aus dem offiziellen Prüfungsplan: Termindetail', () => {
     await seed([PRUEFUNG], 'p1');
     await zeige();
 
-    expect(screen.getByText('✎ Prüfung')).toBeTruthy();
+    expect(screen.getByTestId('symbol-pruefung', VERSTECKT)).toBeTruthy();
+    expect(screen.getByText('Prüfung')).toBeTruthy();
     expect(screen.getByText('43051')).toBeTruthy();
     expect(screen.getByText('Raum nicht angegeben')).toBeTruthy();
     expect(screen.getByText(/Mi 10\.02\.2027, 08:00–10:00/)).toBeTruthy();

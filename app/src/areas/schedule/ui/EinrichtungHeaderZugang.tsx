@@ -32,7 +32,7 @@ export function EinrichtungHeaderZugang() {
       style={styles.zugang}
       hitSlop={8}
     >
-      <Ionicons name="pencil" size={22} color={colors.accent} />
+      <Ionicons name="pencil-sharp" size={22} color={colors.accentText} />
     </Pressable>
   );
 }

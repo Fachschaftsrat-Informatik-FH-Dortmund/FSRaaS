@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@/theme';
+import { AppSymbol } from '@/ui/AppSymbol';
+import { Abschnittstitel, Auswahlpunkt, Eingabefeld } from '@/ui/Bedienelemente';
 import { ConfirmDialog } from '@/ui/ConfirmDialog';
 import { Screen } from '@/ui/Screen';
 import { AppButton, MessageView, RadioList, SegmentedControl } from '@/ui/primitives';
@@ -104,10 +106,8 @@ export function SortierGruppierScreen() {
 
   return (
     <Screen scroll tight hideScrollbar>
-      <Text style={[styles.abschnittTitel, { color: colors.textMuted }]}>
-        {t('mensa.presetsTitel')}
-      </Text>
-      <View style={[styles.presetBox, { borderColor: colors.border }]}>
+      <Abschnittstitel>{t('mensa.presetsTitel')}</Abschnittstitel>
+      <View>
         {[...VORDEFINIERTE_PRESETS.map((p) => p.id), ...presets.map((p) => p.id)].map((id) => {
           const eigen = !VORDEFINIERTE_PRESETS.some((p) => p.id === id);
           const gewaehlt = !istEntwurf && aktiv.id === id;
@@ -121,15 +121,13 @@ export function SortierGruppierScreen() {
                 onPress={() => waehle(id)}
                 style={styles.presetWahl}
               >
-                <Text style={[styles.presetMarke, { color: gewaehlt ? colors.accent : colors.border }]}>
-                  {gewaehlt ? '●' : '○'}
-                </Text>
+                <Auswahlpunkt an={gewaehlt} />
                 {wirdUmbenannt ? (
-                  <TextInput
+                  <Eingabefeld
                     accessibilityLabel={t('mensa.presetUmbenennen')}
                     value={umbenennen.text}
                     onChangeText={(text) => setUmbenennen({ id, text })}
-                    style={[styles.eingabe, { color: colors.text, borderColor: colors.border }]}
+                    style={styles.umbenennenFeld}
                     autoFocus
                   />
                 ) : (
@@ -153,7 +151,7 @@ export function SortierGruppierScreen() {
                       }}
                       style={styles.miniKnopf}
                     >
-                      <Text style={{ color: colors.accent }}>✓</Text>
+                      <AppSymbol name="haken" size={20} color={colors.accentText} />
                     </Pressable>
                   ) : (
                     <Pressable
@@ -162,7 +160,7 @@ export function SortierGruppierScreen() {
                       onPress={() => setUmbenennen({ id, text: presetName(id) })}
                       style={styles.miniKnopf}
                     >
-                      <Text style={{ color: colors.text }}>✎</Text>
+                      <AppSymbol name="bearbeiten" size={18} />
                     </Pressable>
                   )}
                   <Pressable
@@ -171,7 +169,7 @@ export function SortierGruppierScreen() {
                     onPress={() => setLoeschenFuer(id)}
                     style={styles.miniKnopf}
                   >
-                    <Text style={{ color: colors.danger }}>🗑</Text>
+                    <AppSymbol name="loeschen" size={18} color={colors.danger} />
                   </Pressable>
                 </View>
               ) : null}
@@ -180,9 +178,7 @@ export function SortierGruppierScreen() {
         })}
       </View>
 
-      <Text style={[styles.abschnittTitel, { color: colors.textMuted }]}>
-        {t('mensa.eigeneKombinationTitel')}
-      </Text>
+      <Abschnittstitel style={styles.abschnittAbstand}>{t('mensa.eigeneKombinationTitel')}</Abschnittstitel>
 
       <View style={styles.feld}>
         <Text style={[styles.feldTitel, { color: colors.text }]}>{t('mensa.gruppierungTitel')}</Text>
@@ -259,13 +255,11 @@ export function SortierGruppierScreen() {
       </View>
 
       <View style={styles.speichernZeile}>
-        <TextInput
+        <Eingabefeld
           accessibilityLabel={t('mensa.presetNamePlatzhalter')}
           placeholder={t('mensa.presetNamePlatzhalter')}
-          placeholderTextColor={colors.textMuted}
           value={name}
           onChangeText={setName}
-          style={[styles.eingabe, { color: colors.text, borderColor: colors.border }]}
         />
         <AppButton
           label={t('mensa.presetSpeichern')}
@@ -299,24 +293,14 @@ export function SortierGruppierScreen() {
 }
 
 const styles = StyleSheet.create({
-  abschnittTitel: {
-    fontSize: 12,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginTop: 12,
-    marginBottom: 6,
-  },
-  presetBox: { borderWidth: 1, borderRadius: 10, overflow: 'hidden' },
+  abschnittAbstand: { marginTop: 12 },
   presetZeile: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    paddingRight: 6,
+    borderBottomWidth: 1,
   },
-  presetWahl: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minHeight: 48, paddingLeft: 10 },
-  presetMarke: { fontSize: 16, width: 18, textAlign: 'center' },
+  presetWahl: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minHeight: 48 },
   presetNameZeile: { flexDirection: 'row', alignItems: 'center', flex: 1 },
   presetName: { fontSize: 16 },
   presetAktionen: { flexDirection: 'row', alignItems: 'center', gap: 2 },
@@ -324,5 +308,5 @@ const styles = StyleSheet.create({
   feld: { marginTop: 16, gap: 8 },
   feldTitel: { fontSize: 15, fontWeight: '700' },
   speichernZeile: { marginTop: 20, gap: 10 },
-  eingabe: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, minHeight: 44, flex: 1 },
+  umbenennenFeld: { flex: 1, minWidth: 0 },
 });

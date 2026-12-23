@@ -316,7 +316,7 @@ describe('Kein Bedienweg ohne gewählte Endpunkte', () => {
   it('bietet einen Bedienweg zur Einrichtung an, statt eine leere Liste zu zeigen', () => {
     mockEinrichtung = { endpunkte: [], gruppenkennung: null };
     renderScreen();
-    expect(screen.getByText('Noch keine Einrichtung')).toBeTruthy();
+    expect(screen.getByText('Noch kein Stundenplan')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Einrichtung öffnen'));
     expect(mockRouter.push).toHaveBeenCalledWith('/einrichtung');
   });

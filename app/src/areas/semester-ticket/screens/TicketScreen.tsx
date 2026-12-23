@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 
 import { RequiresConsent } from '@/consent/RequiresConsent';
 import { logError } from '@/errors/AppError';
-import { useTheme } from '@/theme';
+import { RADIUS, useTheme } from '@/theme';
+import { SymbolText } from '@/ui/AppSymbol';
 import { ConfirmDialog } from '@/ui/ConfirmDialog';
 import { AppButton, MessageView, SegmentedControl } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
@@ -32,7 +33,7 @@ type ImportFehler = 'format' | 'zuGross' | 'speichern' | 'unbekannt';
 export function TicketScreen() {
   const { t } = useTranslation();
   if (Platform.OS === 'web') {
-    return <MessageView symbol="📱" title={t('ticket.nurAppTitel')} body={t('ticket.nurAppHinweis')} />;
+    return <MessageView symbol="smartphone" title={t('ticket.nurAppTitel')} body={t('ticket.nurAppHinweis')} />;
   }
   return (
     <RequiresConsent>
@@ -113,10 +114,9 @@ function TicketInhalt() {
   const fehlerHinweis =
     importFehler !== null || loeschenFehler ? (
       <View accessibilityRole="alert" style={[styles.fehler, { borderColor: colors.danger }]}>
-        <Text style={[styles.fehlerTitel, { color: colors.danger }]}>
-          {'⚠ '}
+        <SymbolText symbol="warnung" color={colors.danger} size={15} textStyle={styles.fehlerTitel}>
           {loeschenFehler ? t('ticket.loeschen') : t('ticket.importFehlerTitel')}
-        </Text>
+        </SymbolText>
         <Text style={{ color: colors.text }}>
           {loeschenFehler ? t('ticket.loeschenFehler') : t(`ticket.importFehler.${importFehler}`)}
         </Text>
@@ -145,7 +145,7 @@ function TicketInhalt() {
       <Screen scroll tight>
         {fehlerHinweis}
         <MessageView
-          symbol="🎫"
+          symbol="ticket"
           title={t('ticket.leerTitel')}
           body={t('ticket.leerHinweis')}
           action={<AppButton label={t('ticket.importieren')} onPress={() => void importieren()} />}
@@ -159,7 +159,7 @@ function TicketInhalt() {
       <Screen scroll tight>
         {fehlerHinweis}
         <MessageView
-          symbol="⚠"
+          symbol="warnung"
           title={t('ticket.lesefehlerTitel')}
           body={t('ticket.lesefehlerHinweis')}
           action={
@@ -228,7 +228,7 @@ function TicketInhalt() {
 const styles = StyleSheet.create({
   anzeige: { flex: 1, padding: 12, gap: 10 },
   aktionen: { gap: 8, alignSelf: 'stretch' },
-  hinweis: { fontSize: 13, textAlign: 'center' },
-  fehler: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 4 },
+  hinweis: { fontSize: 13, fontVariant: ['tabular-nums'] },
+  fehler: { borderWidth: 1, borderRadius: RADIUS.flaeche, padding: 12, gap: 4 },
   fehlerTitel: { fontWeight: '600' },
 });

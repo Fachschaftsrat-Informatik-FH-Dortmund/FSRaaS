@@ -287,7 +287,7 @@ describe('Detailansicht mit tagesaktueller Durchschnittsbewertung', () => {
 
   it('zeigt ganz ohne Bewertungen den Leerzustand', async () => {
     await starte();
-    expect(await screen.findByText('Noch keine Bewertungen – sei die/der Erste!')).toBeTruthy();
+    expect(await screen.findByText('Noch keine Bewertungen.')).toBeTruthy();
   });
 
   it('behält bei gestörtem Abruf den Speiseplan und bietet Wiederholen an', async () => {

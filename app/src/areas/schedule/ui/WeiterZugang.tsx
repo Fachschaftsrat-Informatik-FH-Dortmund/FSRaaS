@@ -50,7 +50,7 @@ export function WeiterZugang() {
       style={styles.zugang}
       hitSlop={8}
     >
-      <Ionicons name="arrow-forward" size={22} color={aktion.freigegeben ? colors.accent : colors.textMuted} />
+      <Ionicons name="arrow-forward-sharp" size={22} color={aktion.freigegeben ? colors.accentText : colors.textMuted} />
     </Pressable>
   );
 }

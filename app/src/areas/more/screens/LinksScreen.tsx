@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { logDatenhinweis, logError } from '@/errors/AppError';
 import { useTheme } from '@/theme';
+import { Abschnittstitel } from '@/ui/Bedienelemente';
 import { useAktualisieren } from '@/ui/aktualisieren';
 import { Screen } from '@/ui/Screen';
 import { AsyncStates } from '@/ui/state/AsyncStates';
@@ -56,9 +57,7 @@ export function LinksScreen() {
           <View style={styles.liste}>
             {gruppiereLinks(links).map(({ gruppe, links: eintraege }) => (
               <View key={gruppe} style={styles.gruppe}>
-                <Text accessibilityRole="header" style={[styles.ueberschrift, { color: colors.textMuted }]}>
-                  {gruppe || t('links.ohneGruppe')}
-                </Text>
+                <Abschnittstitel>{gruppe || t('links.ohneGruppe')}</Abschnittstitel>
                 {eintraege.map((link) => {
                   const sicher = istSicher(link.url);
                   return (
@@ -69,7 +68,7 @@ export function LinksScreen() {
                       accessibilityState={{ disabled: !sicher }}
                       disabled={!sicher}
                       onPress={() => oeffnen(link)}
-                      style={[styles.zeile, { borderColor: colors.border }]}
+                      style={[styles.zeile, { borderBottomColor: colors.border }]}
                     >
                       <Text style={[styles.bezeichnung, { color: sicher ? colors.text : colors.textMuted }]}>
                         {link.bezeichnung}
@@ -95,9 +94,8 @@ export function LinksScreen() {
 
 const styles = StyleSheet.create({
   liste: { gap: 16 },
-  gruppe: { gap: 8 },
-  ueberschrift: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
-  zeile: { minHeight: 44, justifyContent: 'center', borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 10 },
+  gruppe: {},
+  zeile: { minHeight: 48, justifyContent: 'center', borderBottomWidth: 1, paddingVertical: 10 },
   bezeichnung: { fontSize: 16 },
   hinweis: { fontSize: 13 },
 });

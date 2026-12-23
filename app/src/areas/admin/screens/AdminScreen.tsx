@@ -1,13 +1,15 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Link } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { AppError } from '@/errors/AppError';
 import { useTheme } from '@/theme';
+import { AppSymbol } from '@/ui/AppSymbol';
 import { AppButton, MessageView } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
+import { Spalte } from '../ui/Spalte';
 
 // Einstieg in die Verwaltung (SHELL-F-060). Der Bereich ist nur mit
 // Verwaltungsrolle nutzbar (ADMIN-F-020); die serverseitige Ablehnung ist die
@@ -30,9 +32,9 @@ export function AdminScreen() {
 
   if (status === 'unavailable') {
     return (
-      <Screen center>
+      <Screen>
         <MessageView
-          symbol="🔒"
+          symbol="gesperrt"
           title={t('admin.authNotConfigured')}
           body={t('admin.authNotConfiguredBody')}
         />
@@ -42,7 +44,7 @@ export function AdminScreen() {
 
   if (status === 'loading') {
     return (
-      <Screen center>
+      <Screen>
         <MessageView busy title={t('states.loading')} />
       </Screen>
     );
@@ -50,9 +52,9 @@ export function AdminScreen() {
 
   if (status === 'signed-out') {
     return (
-      <Screen center>
+      <Screen>
         <MessageView
-          symbol="🔑"
+          symbol="schluessel"
           title={t('admin.signInPrompt')}
           body={t('admin.signInBody')}
           action={
@@ -81,38 +83,48 @@ export function AdminScreen() {
   // Angemeldet.
   if (roles.length === 0) {
     return (
-      <Screen center>
-        <MessageView symbol="⛔" title={t('admin.noRole')} body={t('admin.noRoleBody')} />
-        <AppButton label={t('admin.signOut')} variant="secondary" onPress={() => void signOut()} />
+      <Screen>
+        <MessageView
+          symbol="keinZugang"
+          title={t('admin.noRole')}
+          body={t('admin.noRoleBody')}
+          action={<AppButton label={t('admin.signOut')} variant="secondary" onPress={() => void signOut()} />}
+        />
       </Screen>
     );
   }
 
   return (
     <Screen scroll>
-      <Text style={[styles.begruessung, { color: colors.textMuted }]}>
-        {t('admin.signedInAs', { name: displayName ?? '—' })}
-      </Text>
-      {SEKTIONEN.map((s) => (
-        <Link
-          key={s.key}
-          href={s.href}
-          accessibilityRole="link"
-          style={[styles.zeile, { color: colors.text, borderBottomColor: colors.border }]}
-        >
-          {t(`admin.sections.${s.key}`)}
-        </Link>
-      ))}
-      <View style={styles.abmelden}>
-        <AppButton label={t('admin.signOut')} variant="secondary" onPress={() => void signOut()} />
-      </View>
+      <Spalte>
+        <Text style={[styles.begruessung, { color: colors.textMuted }]}>
+          {t('admin.signedInAs', { name: displayName ?? '—' })}
+        </Text>
+        <View>
+          {SEKTIONEN.map((s) => (
+            <View key={s.key} style={[styles.linie, { borderBottomColor: colors.border }]}>
+              <Link href={s.href} asChild>
+                <Pressable accessibilityRole="link" style={styles.zeile}>
+                  <Text style={[styles.zeileText, { color: colors.text }]}>{t(`admin.sections.${s.key}`)}</Text>
+                  <AppSymbol name="weiter" size={18} color={colors.textMuted} />
+                </Pressable>
+              </Link>
+            </View>
+          ))}
+        </View>
+        <View style={styles.abmelden}>
+          <AppButton label={t('admin.signOut')} variant="secondary" onPress={() => void signOut()} />
+        </View>
+      </Spalte>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   begruessung: { fontSize: 14 },
-  zeile: { minHeight: 44, paddingVertical: 14, fontSize: 17, borderBottomWidth: StyleSheet.hairlineWidth },
-  abmelden: { marginTop: 24, alignItems: 'flex-start' },
-  fehler: { fontSize: 14, textAlign: 'center', marginTop: 12 },
+  linie: { borderBottomWidth: 1 },
+  zeile: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 12 },
+  zeileText: { flex: 1, fontSize: 18 },
+  abmelden: { marginTop: 8, alignItems: 'flex-start' },
+  fehler: { fontSize: 14, paddingHorizontal: 24, marginTop: 12 },
 });

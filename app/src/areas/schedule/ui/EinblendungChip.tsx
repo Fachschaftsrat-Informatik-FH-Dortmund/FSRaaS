@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import Ionicons from '@react-native-vector-icons/ionicons';
 
-import { useTheme } from '@/theme';
+import { RADIUS, useTheme } from '@/theme';
 import { useEinblendungsStand } from '../einblendungsStand';
 
 // Requirement „Hinweis auf aktive Einblendung in der Kopfzeile" (Change
@@ -41,7 +41,7 @@ export function EinblendungChip() {
       <Text style={[styles.text, { color: colors.onAccent }]} numberOfLines={1}>
         {was}
       </Text>
-      <Ionicons name="close" size={14} color={colors.onAccent} />
+      <Ionicons name="close-sharp" size={14} color={colors.onAccent} />
     </Pressable>
   );
 }
@@ -55,7 +55,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     paddingHorizontal: 10,
-    borderRadius: CHIP_HOEHE / 2,
+    borderRadius: RADIUS.bedienelement,
     alignSelf: 'center',
     marginRight: 4,
   },

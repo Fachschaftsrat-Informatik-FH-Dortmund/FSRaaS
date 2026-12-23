@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppError } from '@/errors/AppError';
 import { useTheme } from '@/theme';
+import { Eingabefeld, Kaestchen } from '@/ui/Bedienelemente';
 import { AppButton } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 import { AsyncStates } from '@/ui/state/AsyncStates';
 import { AdminGate } from '../ui/AdminGate';
 import { Meldung } from '../ui/Meldung';
+import { Spalte } from '../ui/Spalte';
 import { useAdminApi, type Rollenzuweisung } from '../api';
 
 type Rolle = 'fsr-redaktion' | 'moderation';
@@ -30,7 +32,7 @@ export function RollenScreen() {
     if (err.code === 'authentik_nicht_verfuegbar') {
       return (
         <AdminGate>
-          <Screen center>
+          <Screen>
             <Text style={[styles.hinweis, { color: colors.textMuted }]}>{t('admin.roles.unavailable')}</Text>
           </Screen>
         </AdminGate>
@@ -59,6 +61,7 @@ export function RollenScreen() {
   return (
     <AdminGate>
       <Screen scroll>
+        <Spalte>
         <AsyncStates
           query={rollen}
           isEmpty={(list) => list.length === 0}
@@ -77,14 +80,12 @@ export function RollenScreen() {
               <View style={styles.addBox}>
                 <Text style={[styles.addLabel, { color: colors.text }]}>{t('admin.roles.addLabel')}</Text>
                 <Text style={[styles.addHint, { color: colors.textMuted }]}>{t('admin.roles.addHint')}</Text>
-                <TextInput
+                <Eingabefeld
                   value={neuKonto}
                   onChangeText={setNeuKonto}
                   autoCapitalize="none"
                   autoCorrect={false}
                   placeholder={t('admin.roles.addPlaceholder')}
-                  placeholderTextColor={colors.textMuted}
-                  style={[styles.input, { color: colors.text, borderColor: colors.border }]}
                   accessibilityLabel={t('admin.roles.addLabel')}
                 />
                 <AppButton
@@ -103,6 +104,7 @@ export function RollenScreen() {
             </View>
           )}
         </AsyncStates>
+        </Spalte>
       </Screen>
     </AdminGate>
   );
@@ -142,13 +144,19 @@ function Zeile({
       <View style={styles.toggles}>
         {(['fsr-redaktion', 'moderation'] as Rolle[]).map((r) => {
           const an = rollenState.includes(r);
+          const label = t(`admin.roles.${r === 'fsr-redaktion' ? 'redaktion' : 'moderation'}`);
           return (
-            <AppButton
+            <Pressable
               key={r}
-              label={`${an ? '✓ ' : ''}${t(`admin.roles.${r === 'fsr-redaktion' ? 'redaktion' : 'moderation'}`)}`}
-              variant={an ? 'primary' : 'secondary'}
+              accessibilityRole="checkbox"
+              accessibilityLabel={label}
+              accessibilityState={{ checked: an }}
               onPress={() => toggle(r)}
-            />
+              style={styles.wahl}
+            >
+              <Kaestchen an={an} />
+              <Text style={[styles.wahlText, { color: colors.text }]}>{label}</Text>
+            </Pressable>
           );
         })}
       </View>
@@ -165,12 +173,13 @@ function Zeile({
 
 const styles = StyleSheet.create({
   list: { gap: 8 },
-  zeile: { paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, gap: 8 },
+  zeile: { paddingVertical: 12, borderBottomWidth: 1, gap: 8 },
   name: { fontSize: 16, fontWeight: '600' },
-  toggles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  hinweis: { fontSize: 15, textAlign: 'center' },
+  toggles: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24 },
+  wahl: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+  wahlText: { fontSize: 16 },
+  hinweis: { fontSize: 15 },
   addBox: { marginTop: 24, gap: 8 },
   addLabel: { fontSize: 15, fontWeight: '600' },
   addHint: { fontSize: 13 },
-  input: { minHeight: 44, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12 },
 });

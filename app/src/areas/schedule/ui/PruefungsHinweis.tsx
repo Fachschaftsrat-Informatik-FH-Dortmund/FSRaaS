@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { logError } from '@/errors/AppError';
-import { useTheme } from '@/theme';
+import { RADIUS, useTheme } from '@/theme';
 import { AppButton } from '@/ui/primitives';
 import { useScheduleEntries } from '../planStore';
 import { useZuletztAbgeglichen } from '../pruefungsAbgleich';
@@ -65,7 +65,7 @@ function Abgleich() {
   }
 
   const kasten = [styles.kasten, { backgroundColor: colors.banner }];
-  const text = { color: colors.onBanner };
+  const text = { color: colors.onBanner, fontVariant: ['tabular-nums' as const] };
 
   if (offen !== null && query.isError) {
     return (
@@ -113,6 +113,6 @@ function Abgleich() {
 }
 
 const styles = StyleSheet.create({
-  kasten: { padding: 12, borderRadius: 8, gap: 8 },
+  kasten: { padding: 12, borderRadius: RADIUS.flaeche, gap: 8 },
   abweichung: { gap: 4 },
 });

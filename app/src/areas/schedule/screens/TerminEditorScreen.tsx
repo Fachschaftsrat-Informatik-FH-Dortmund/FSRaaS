@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Picker } from '@react-native-picker/picker';
 
-import { useTheme } from '@/theme';
+import { RADIUS, useTheme } from '@/theme';
+import { Eingabefeld, SchaltZeile } from '@/ui/Bedienelemente';
 import { SCHEDULE_NEUTRAL } from '@/theme/tokens';
 import { AppButton, MessageView } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
@@ -101,7 +102,6 @@ export function TerminEditorScreen() {
     return (
       <Screen center>
         <MessageView
-          symbol="—"
           title={t('schedule.detailFehltTitel')}
           body={t('schedule.detailFehltHinweis')}
           action={<AppButton label={t('common.back')} onPress={() => router.back()} />}
@@ -260,10 +260,10 @@ function Formular({
       <Feld label={t('schedule.terminLehrpersonLabel')} wert={lehrperson} onChange={setLehrperson} />
 
       {ausPlanungsmodus ? null : (
-        <SchalterZeile
+        <SchaltZeile
           label={t('schedule.terminWiederkehrendLabel')}
-          wert={wiederkehrend}
-          onChange={setWiederkehrend}
+          value={wiederkehrend}
+          onValueChange={setWiederkehrend}
         />
       )}
       {!wiederkehrend ? (
@@ -314,12 +314,7 @@ function Feld({
   return (
     <View style={styles.feld}>
       <Text style={{ color: colors.textMuted, fontSize: 13 }}>{label}</Text>
-      <TextInput
-        accessibilityLabel={label}
-        value={wert}
-        onChangeText={onChange}
-        style={[styles.eingabe, { borderColor: colors.border, color: colors.text }]}
-      />
+      <Eingabefeld accessibilityLabel={label} value={wert} onChangeText={onChange} />
     </View>
   );
 }
@@ -334,35 +329,17 @@ function AuswahlFeld({ label, wert, onPress }: { label: string; wert: string; on
         accessibilityRole="button"
         accessibilityLabel={label}
         onPress={onPress}
-        style={[styles.eingabe, styles.auswahlFeld, { borderColor: colors.border }]}
+        style={[styles.eingabe, styles.auswahlFeld, { borderColor: colors.textMuted }]}
       >
-        <Text style={{ color: colors.text, fontSize: 16 }}>{wert}</Text>
+        <Text style={[styles.wert, { color: colors.text }]}>{wert}</Text>
       </Pressable>
-    </View>
-  );
-}
-
-function SchalterZeile({
-  label,
-  wert,
-  onChange,
-}: {
-  label: string;
-  wert: boolean;
-  onChange: (wert: boolean) => void;
-}) {
-  const { colors } = useTheme();
-  return (
-    <View style={styles.schalterZeile}>
-      <Text style={{ color: colors.text, flex: 1 }}>{label}</Text>
-      <Switch accessibilityLabel={label} value={wert} onValueChange={onChange} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   feld: { gap: 4 },
-  eingabe: { minHeight: 44, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, fontSize: 16 },
+  eingabe: { minHeight: 44, borderWidth: 1, borderRadius: RADIUS.bedienelement, paddingHorizontal: 12 },
+  wert: { fontSize: 16, fontVariant: ['tabular-nums'] },
   auswahlFeld: { justifyContent: 'center' },
-  schalterZeile: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 12 },
 });

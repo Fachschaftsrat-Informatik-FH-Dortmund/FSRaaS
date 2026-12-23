@@ -1,17 +1,20 @@
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { MeldungInhalt, MeldungKarte } from '@/areas/news/ui/MeldungBausteine';
 import { AppError, logError } from '@/errors/AppError';
 import { useOnlineStatus } from '@/state/useOnlineStatus';
-import { useTheme } from '@/theme';
+import { RADIUS, useTheme } from '@/theme';
+import { SymbolText } from '@/ui/AppSymbol';
+import { Abschnittstitel, Eingabefeld } from '@/ui/Bedienelemente';
 import { ConfirmDialog } from '@/ui/ConfirmDialog';
 import { AppButton, MessageView } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 import { AdminGate } from '../ui/AdminGate';
 import { Meldung } from '../ui/Meldung';
+import { Spalte } from '../ui/Spalte';
 import { useMeldungsentwurf, type Meldungsentwurf } from '../api';
 
 // Editor und Vorschau einer Meldung (Requirements „Meldungsredaktion für
@@ -81,9 +84,9 @@ function Editor({ id }: { id: string | null }) {
     if (query.isError) {
       const err = AppError.from(query.error);
       return (
-        <Screen center>
+        <Screen>
           <MessageView
-            symbol="⚠"
+            symbol="warnung"
             title={t(err.status === 404 ? 'admin.meldungen.unbekannt' : 'states.errorTitle')}
             action={<AppButton label={t('common.retry')} variant="secondary" onPress={() => void query.refetch()} />}
           />
@@ -91,7 +94,7 @@ function Editor({ id }: { id: string | null }) {
       );
     }
     return (
-      <Screen center>
+      <Screen>
         <MessageView busy title={t('states.loading')} />
       </Screen>
     );
@@ -199,6 +202,7 @@ function Editor({ id }: { id: string | null }) {
 
   return (
     <Screen scroll>
+      <Spalte>
       {basis ? (
         <Text style={[styles.zustand, { color: colors.textMuted }]}>
           {t(`admin.meldungen.zustandHinweis.${basis.zustand}`)}
@@ -208,7 +212,9 @@ function Editor({ id }: { id: string | null }) {
       {!online ? <Meldung text={t('admin.meldungen.offline')} /> : null}
       {veraltet ? (
         <View style={[styles.box, { borderColor: colors.danger }]} accessibilityLiveRegion="polite">
-          <Text style={[styles.boxText, { color: colors.text }]}>⚠ {t('admin.meldungen.veraltet')}</Text>
+          <SymbolText symbol="warnung" size={14}>
+            {t('admin.meldungen.veraltet')}
+          </SymbolText>
           <AppButton
             label={t('admin.meldungen.neuerenStandLaden')}
             variant="secondary"
@@ -247,13 +253,9 @@ function Editor({ id }: { id: string | null }) {
       ) : (
         <View style={styles.vorschau}>
           <Text style={[styles.zustand, { color: colors.textMuted }]}>{t('admin.meldungen.vorschauHinweis')}</Text>
-          <Text style={[styles.abschnitt, { color: colors.textMuted }]} accessibilityRole="header">
-            {t('admin.meldungen.vorschauListe')}
-          </Text>
+          <Abschnittstitel style={styles.abschnitt}>{t('admin.meldungen.vorschauListe')}</Abschnittstitel>
           <MeldungKarte meldung={meldungsVorschau} />
-          <Text style={[styles.abschnitt, { color: colors.textMuted }]} accessibilityRole="header">
-            {t('admin.meldungen.vorschauDetail')}
-          </Text>
+          <Abschnittstitel style={styles.abschnitt}>{t('admin.meldungen.vorschauDetail')}</Abschnittstitel>
           <View style={[styles.detailRahmen, { borderColor: colors.border }]}>
             <MeldungInhalt meldung={meldungsVorschau} />
           </View>
@@ -288,6 +290,7 @@ function Editor({ id }: { id: string | null }) {
         ]}
         onDismiss={() => setRueckfrage(false)}
       />
+      </Spalte>
     </Screen>
   );
 }
@@ -309,18 +312,14 @@ function Feld({
   return (
     <View style={styles.feld}>
       <Text style={[styles.feldLabel, { color: colors.textMuted }]}>{label}</Text>
-      <TextInput
+      <Eingabefeld
         value={value}
         onChangeText={onChange}
         accessibilityLabel={label}
         multiline={mehrzeilig}
         maxLength={maxLength}
         textAlignVertical={mehrzeilig ? 'top' : 'center'}
-        style={[
-          styles.input,
-          mehrzeilig && styles.mehrzeilig,
-          { color: colors.text, borderColor: colors.border },
-        ]}
+        style={mehrzeilig && styles.mehrzeilig}
       />
     </View>
   );
@@ -328,15 +327,13 @@ function Feld({
 
 const styles = StyleSheet.create({
   zustand: { fontSize: 14 },
-  box: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 8 },
-  boxText: { fontSize: 14 },
+  box: { borderWidth: 1, borderRadius: RADIUS.flaeche, padding: 12, gap: 8 },
   formular: { gap: 12 },
   feld: { gap: 4 },
   feldLabel: { fontSize: 13 },
-  input: { minHeight: 44, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, fontSize: 16 },
   mehrzeilig: { minHeight: 200 },
-  knoepfe: { gap: 8, alignItems: 'flex-start' },
+  knoepfe: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   vorschau: { gap: 10 },
-  abschnitt: { fontSize: 13, fontWeight: '600', textTransform: 'uppercase', marginTop: 6 },
-  detailRahmen: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, padding: 12 },
+  abschnitt: { marginTop: 6 },
+  detailRahmen: { borderWidth: StyleSheet.hairlineWidth, borderRadius: RADIUS.flaeche, padding: 12 },
 });

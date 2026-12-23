@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { NurFuerBerechtigte } from '@/auth/NurFuerBerechtigte';
 import { PRUEFUNGSABRUF_TAKT } from '@/cache/ttl';
 import { AppError } from '@/errors/AppError';
-import { useTheme } from '@/theme';
+import { RADIUS, useTheme } from '@/theme';
+import { Eingabefeld } from '@/ui/Bedienelemente';
 import { AppButton, MessageView } from '@/ui/primitives';
 import { useAktualisieren } from '@/ui/aktualisieren';
 import { Screen } from '@/ui/Screen';
@@ -72,19 +73,17 @@ function Pruefungsauswahl() {
 
   return (
     <Screen scroll tight refreshControl={refreshControl}>
-      <TextInput
+      <Eingabefeld
         value={suche}
         onChangeText={setSuche}
         accessibilityLabel={t('schedule.pruefungen.sucheLabel')}
         placeholder={t('schedule.pruefungen.suchePlatzhalter')}
-        placeholderTextColor={colors.textMuted}
         autoCorrect={false}
-        style={[styles.suche, { color: colors.text, borderColor: colors.border }]}
       />
       {query.data ? <Unvollstaendig angabe={query.data.vollstaendigkeit} /> : null}
       {keinBestand ? (
         <MessageView
-          symbol="◷"
+          symbol="uhrzeit"
           title={t('schedule.pruefungen.keinBestandTitel')}
           body={t('schedule.pruefungen.keinBestandHinweis')}
           action={<AppButton label={t('common.retry')} onPress={() => query.refetch()} />}
@@ -113,16 +112,16 @@ function Pruefungsauswahl() {
                   return (
                     <View
                       key={`${p.modulnummer ?? ''}|${p.bezeichnung}|${p.beginn}|${p.ende}`}
-                      style={[styles.zeile, { borderColor: colors.border }]}
+                      style={[styles.zeile, { borderBottomColor: colors.border }]}
                     >
                       <Text style={[styles.titel, { color: colors.text }]}>{p.bezeichnung}</Text>
+                      <Text style={[styles.angabe, { color: colors.text }]}>{zeitAngabe(t, p.beginn, p.ende)}</Text>
+                      <Text style={[styles.angabe, { color: colors.text }]}>{raumAngabe(t, p.raeume)}</Text>
                       {p.modulnummer ? (
                         <Text style={{ color: colors.textMuted }}>
                           {t('schedule.kurseModul', { modul: p.modulnummer })}
                         </Text>
                       ) : null}
-                      <Text style={{ color: colors.text }}>{zeitAngabe(t, p.beginn, p.ende)}</Text>
-                      <Text style={{ color: colors.text }}>{raumAngabe(t, p.raeume)}</Text>
                       <AppButton
                         variant="secondary"
                         disabled={!loaded}
@@ -156,10 +155,10 @@ function Unvollstaendig({ angabe }: { angabe: Vollstaendigkeit }) {
 }
 
 const styles = StyleSheet.create({
-  suche: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, minHeight: 44 },
-  hinweis: { padding: 12, borderRadius: 8, fontSize: 13 },
+  hinweis: { padding: 12, borderRadius: RADIUS.flaeche, fontSize: 13 },
   liste: { gap: 8, paddingBottom: 24 },
   ueberschrift: { fontSize: 17, fontWeight: '700' },
-  zeile: { borderWidth: 1, borderRadius: 8, padding: 12, gap: 4 },
-  titel: { fontSize: 16, fontWeight: '700' },
+  zeile: { borderBottomWidth: 1, paddingVertical: 12, gap: 4 },
+  titel: { fontSize: 17, fontWeight: '700' },
+  angabe: { fontSize: 15, fontVariant: ['tabular-nums'] },
 });

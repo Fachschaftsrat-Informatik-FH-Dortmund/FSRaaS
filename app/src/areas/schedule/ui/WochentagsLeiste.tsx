@@ -1,7 +1,7 @@
-import { Platform, Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 
 import { useTheme } from '@/theme';
-import { GlassSurface } from '@/ui/GlassSurface';
+import { GlassSurface, useLiquidGlassActive } from '@/ui/GlassSurface';
 import type { Weekday } from '../typen';
 
 // Requirement „Wochentagsleiste über die volle Bildschirmbreite": gemeinsame
@@ -28,13 +28,14 @@ export function WochentagsLeiste({
   onWaehle: (wochentag: Weekday) => void;
 }) {
   const { colors } = useTheme();
+  const glas = useLiquidGlassActive();
 
   return (
     <GlassSurface
       interactive
       bordered
       fallbackBackground="transparent"
-      style={[styles.leiste, Platform.OS === 'ios' && styles.leisteIos]}
+      style={[styles.leiste, glas && styles.leisteIos]}
     >
       {eintraege.map(({ wochentag, accessibilityLabel, inhalt }) => {
         const aktiv = wochentag === aktiverWochentag;
@@ -47,9 +48,9 @@ export function WochentagsLeiste({
             onPress={() => onWaehle(wochentag)}
             style={[
               styles.eintrag,
-              Platform.OS === 'ios' ? styles.eintragIos : { borderColor: colors.border },
+              glas ? styles.eintragIos : { borderColor: colors.border },
               aktiv && styles.eintragAktiv,
-              aktiv && { backgroundColor: colors.accent, borderColor: colors.accent },
+              aktiv && { backgroundColor: colors.accent, borderColor: colors.accent, borderBottomColor: colors.text },
             ]}
           >
             {inhalt}
@@ -74,5 +75,6 @@ const styles = StyleSheet.create({
   eintragIos: { borderWidth: 0, borderRadius: 12 },
   // UX-F-070: Der gewählte Tag ist zusätzlich zur Farbfläche an der dickeren
   // unteren Kante erkennbar — die Auswahl hängt nicht allein an der Farbe.
-  eintragAktiv: { borderBottomWidth: 4 },
+  // Der Innenabstand gleicht die dickere Kante aus, damit der Text mittig bleibt.
+  eintragAktiv: { borderBottomWidth: 4, paddingBottom: StyleSheet.hairlineWidth },
 });

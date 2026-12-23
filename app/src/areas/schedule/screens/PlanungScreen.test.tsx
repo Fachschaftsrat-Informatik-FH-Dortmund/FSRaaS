@@ -925,7 +925,7 @@ describe('Automatischer Planungsvorschlag', () => {
     fireEvent.press(screen.getByLabelText('Vorschlag'));
 
     expect(screen.getByText(/Nicht alles passt ohne Konflikt/)).toBeTruthy();
-    expect(screen.getByText(/Mathematik für Informatik 3 Ü ↔ Nebenjob/)).toBeTruthy();
+    expect(screen.getByText(/Mathematik für Informatik 3 Ü × Nebenjob/)).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Verstanden'));
     expect(screen.queryByText(/Nicht alles passt ohne Konflikt/)).toBeNull();
   });
@@ -983,9 +983,9 @@ describe('Kennzeichnung außerhalb des Zeitfensters', () => {
     renderScreen();
     fireEvent.press(screen.getByLabelText('Dienstag'));
     // 10:00 beginnt vor 11:00 — gekennzeichnet; 12:00 liegt innerhalb.
-    await waitFor(() => expect(screen.getAllByText('· ◷ außerhalb des Zeitfensters')).toHaveLength(1));
+    await waitFor(() => expect(screen.getAllByText('außerhalb des Zeitfensters')).toHaveLength(1));
     expect(
-      within(screen.getByTestId(/^zeile-INF999[|]Ü[|]Tue[|]600[|]690/)).getByText('· ◷ außerhalb des Zeitfensters'),
+      within(screen.getByTestId(/^zeile-INF999[|]Ü[|]Tue[|]600[|]690/)).getByText('außerhalb des Zeitfensters'),
     ).toBeTruthy();
     fireEvent.press(uebungZehn());
     expect(gewaehlt(uebungZehn())).toBe(true);
@@ -994,7 +994,7 @@ describe('Kennzeichnung außerhalb des Zeitfensters', () => {
   it('ohne Zeitfenster kennzeichnet das System nichts', () => {
     renderScreen();
     fireEvent.press(screen.getByLabelText('Dienstag'));
-    expect(screen.queryByText('· ◷ außerhalb des Zeitfensters')).toBeNull();
+    expect(screen.queryByText('außerhalb des Zeitfensters')).toBeNull();
   });
 });
 

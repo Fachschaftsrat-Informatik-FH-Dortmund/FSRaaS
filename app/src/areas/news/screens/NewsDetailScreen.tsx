@@ -27,7 +27,6 @@ export function NewsDetailScreen() {
     return (
       <Screen center>
         <MessageView
-          symbol="?"
           title={t(pin?.zurueckgezogen ? 'news.zurueckgezogen' : 'news.detail.nichtVerfuegbarTitel')}
           body={t(pin?.zurueckgezogen ? 'news.zurueckgezogenHinweis' : 'news.detail.nichtVerfuegbarHinweis')}
           action={<AppButton label={t('news.detail.zurListe')} variant="secondary" onPress={() => router.back()} />}

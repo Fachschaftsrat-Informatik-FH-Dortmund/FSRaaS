@@ -165,9 +165,10 @@ function renderScreen() {
 }
 
 describe('Aktueller Tag als Ausgangspunkt der Tagesauswahl', () => {
-  it('zeigt an einem geschlossenen Samstag den Samstag mit dem Leerzustand „kein Angebot"', async () => {
+  it('zeigt an einem geschlossenen Samstag den Samstag mit der Schließung als Leerzustand', async () => {
     renderScreen();
-    await waitFor(() => expect(screen.getByText('Heute kein Angebot')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Mensa geschlossen')).toBeTruthy());
+    expect(screen.queryByText('Heute kein Angebot')).toBeNull();
     expect(screen.getByText('Samstag, 05.09.2026')).toBeTruthy();
     expect(screen.getByText(/Hauptmensa hat an diesem Tag geschlossen\./)).toBeTruthy();
 
@@ -178,16 +179,16 @@ describe('Aktueller Tag als Ausgangspunkt der Tagesauswahl', () => {
 });
 
 describe('Geschlossene Abschnitte nur, wenn überhaupt etwas angeboten wird', () => {
-  it('bleibt bei mehreren gewählten, allesamt geschlossenen Mensen beim Leerzustand „kein Angebot" statt einer Liste aus Geschlossen-Abschnitten (design.md D4)', async () => {
+  it('bleibt bei mehreren gewählten, allesamt geschlossenen Mensen beim Leerzustand statt einer Liste aus Geschlossen-Abschnitten (design.md D4)', async () => {
     mockSelection = { ids: ['Mensa', 'Canape'], loaded: true, toggle: jest.fn(), move: jest.fn() };
     mockPlaene = { Mensa: qr([]), Canape: qr([]) };
     mockOeffnung.Canape = wochenplan('11:00 - 14:00', WERKTAGS);
     renderScreen();
-    // Der querschnittliche Leerzustand „Heute kein Angebot" bleibt der einzige
-    // Titel — keine Liste aus Geschlossen-Abschnitten mit je eigener Überschrift.
-    await waitFor(() => expect(screen.getByText('Heute kein Angebot')).toBeTruthy());
+    // Die Schließung ist der einzige Titel — keine Liste aus Geschlossen-Abschnitten
+    // mit je eigener Überschrift.
+    await waitFor(() => expect(screen.getByText('Mensen geschlossen')).toBeTruthy());
     expect(screen.queryByText('Mensa')).toBeNull();
-    // Der Fußbereich trägt trotzdem den vollen Kontext, unabhängig von der
+    // Der Leerzustand trägt trotzdem den vollen Kontext, unabhängig von der
     // Gruppierung — es gibt hier keine Abschnittsüberschriften, die ihn tragen könnten.
     expect(screen.getByText(/Hauptmensa hat an diesem Tag geschlossen\./)).toBeTruthy();
     expect(screen.getByText(/Canapé hat an diesem Tag geschlossen\./)).toBeTruthy();

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import DateTimePicker from '@react-native-community/datetimepicker';
 
 import { logError } from '@/errors/AppError';
-import { useTheme } from '@/theme';
+import { RADIUS, useTheme } from '@/theme';
+import { SchaltZeile } from '@/ui/Bedienelemente';
 import { AppButton, MessageView } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 import { useVorlesungszeit } from '../api';
@@ -106,16 +107,16 @@ export function ExportScreen() {
 
   return (
     <Screen scroll tight>
-      {ARTEN.map((art) => (
-        <View key={art} style={styles.schalterZeile}>
-          <Text style={{ color: colors.text, flex: 1 }}>{t(`schedule.export.art.${art}`)}</Text>
-          <Switch
-            accessibilityLabel={t(`schedule.export.art.${art}`)}
+      <View>
+        {ARTEN.map((art) => (
+          <SchaltZeile
+            key={art}
+            label={t(`schedule.export.art.${art}`)}
             value={arten[art]}
             onValueChange={(wert) => setArten((a) => ({ ...a, [art]: wert }))}
           />
-        </View>
-      ))}
+        ))}
+      </View>
 
       {(['von', 'bis'] as const).map((feld) => {
         const wert = feld === 'von' ? von : bis;
@@ -127,9 +128,9 @@ export function ExportScreen() {
               accessibilityRole="button"
               accessibilityLabel={label}
               onPress={() => setOffen(feld)}
-              style={[styles.eingabe, { borderColor: colors.border }]}
+              style={[styles.eingabe, { borderColor: colors.textMuted }]}
             >
-              <Text style={{ color: wert ? colors.text : colors.textMuted, fontSize: 16 }}>
+              <Text style={[styles.datum, { color: wert ? colors.text : colors.textMuted }]}>
                 {wert ? datumText(wert) : t('schedule.export.datumWaehlen')}
               </Text>
             </Pressable>
@@ -186,8 +187,8 @@ export function ExportScreen() {
 }
 
 const styles = StyleSheet.create({
-  schalterZeile: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 12 },
   feld: { gap: 4 },
   titel: { fontSize: 16, fontWeight: '600', marginTop: 8 },
-  eingabe: { minHeight: 44, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, justifyContent: 'center' },
+  eingabe: { minHeight: 44, borderWidth: 1, borderRadius: RADIUS.bedienelement, paddingHorizontal: 12, justifyContent: 'center' },
+  datum: { fontSize: 16, fontVariant: ['tabular-nums'] },
 });

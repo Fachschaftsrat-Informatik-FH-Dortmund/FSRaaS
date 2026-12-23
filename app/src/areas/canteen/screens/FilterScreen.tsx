@@ -1,7 +1,9 @@
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { useTheme } from '@/theme';
+import { RADIUS, useTheme } from '@/theme';
+import { AppSymbol } from '@/ui/AppSymbol';
+import { Abschnittstitel, SchaltZeile } from '@/ui/Bedienelemente';
 import { Screen } from '@/ui/Screen';
 import { AsyncStates } from '@/ui/state/AsyncStates';
 import { useMensaVerzeichnisse, type Schluesselwert, type Verzeichnisse } from '../api';
@@ -29,28 +31,6 @@ import { PREIS_MAX, PREIS_MIN, usePriceLimit } from '../priceLimit';
 // Am Seitenende der Hinweis auf die ausschließlich lokale Verarbeitung
 // (MENSA-F-175). Nichts davon verlässt das Gerät (MENSA-F-215/F-275).
 
-function SchalterZeile({
-  bezeichnung,
-  wert,
-  onChange,
-  sammel = false,
-}: {
-  bezeichnung: string;
-  wert: boolean;
-  onChange: (wert: boolean) => void;
-  sammel?: boolean;
-}) {
-  const { colors } = useTheme();
-  return (
-    <View style={[styles.zeile, { borderBottomColor: colors.border }]}>
-      <Text style={[styles.name, sammel && styles.sammelName, { color: colors.text }]}>
-        {bezeichnung}
-      </Text>
-      <Switch value={wert} onValueChange={onChange} accessibilityLabel={bezeichnung} />
-    </View>
-  );
-}
-
 function KennzeichnungsAbschnitt({
   titel,
   eintraege,
@@ -68,26 +48,24 @@ function KennzeichnungsAbschnitt({
   /** Kennung des Abschnitts, damit ein Test seine Einträge ihm zuordnen kann. */
   kennung?: string;
 }) {
-  const { colors } = useTheme();
   if (eintraege.length === 0) return null;
   return (
     <View style={styles.abschnitt} testID={kennung}>
-      <Text style={[styles.abschnittTitel, { color: colors.textMuted }]}>{titel}</Text>
+      <Abschnittstitel>{titel}</Abschnittstitel>
       {sammelschalter.map((sch) => (
-        <SchalterZeile
+        <SchaltZeile
           key={`sammel:${sch.schluessel}`}
-          bezeichnung={sch.bezeichnung}
-          wert={sch.wert}
-          onChange={sch.onChange}
-          sammel
+          label={sch.bezeichnung}
+          value={sch.wert}
+          onValueChange={sch.onChange}
         />
       ))}
       {eintraege.map((e) => (
-        <SchalterZeile
+        <SchaltZeile
           key={e.id}
-          bezeichnung={e.bezeichnung}
-          wert={aktiv(e.id)}
-          onChange={() => onToggle(e.id)}
+          label={e.bezeichnung}
+          value={aktiv(e.id)}
+          onValueChange={() => onToggle(e.id)}
         />
       ))}
     </View>
@@ -108,7 +86,7 @@ function PreisAbschnitt() {
     onPress,
     aus,
   }: {
-    zeichen: string;
+    zeichen: 'plus' | 'minus';
     label: string;
     onPress: () => void;
     aus: boolean;
@@ -121,25 +99,23 @@ function PreisAbschnitt() {
       onPress={onPress}
       style={[styles.stellKnopf, { borderColor: colors.border }]}
     >
-      <Text style={[styles.stellZeichen, { color: aus ? colors.textMuted : colors.text }]}>
-        {zeichen}
-      </Text>
+      <AppSymbol name={zeichen} size={22} color={aus ? colors.textMuted : colors.text} />
     </Pressable>
   );
 
   return (
     <View style={styles.abschnitt}>
-      <Text style={[styles.abschnittTitel, { color: colors.textMuted }]}>{t('mensa.preisTitel')}</Text>
+      <Abschnittstitel>{t('mensa.preisTitel')}</Abschnittstitel>
       <View style={styles.preisZeile}>
         <StellKnopf
-          zeichen="−"
+          zeichen="minus"
           label={t('mensa.preisSenken')}
           onPress={senken}
           aus={limit == null || limit <= PREIS_MIN}
         />
         <Text style={[styles.preisWert, { color: colors.text }]}>{wert}</Text>
         <StellKnopf
-          zeichen="+"
+          zeichen="plus"
           label={t('mensa.preisErhoehen')}
           onPress={erhoehen}
           aus={limit != null && limit >= PREIS_MAX}
@@ -272,35 +248,18 @@ export function FilterScreen() {
 }
 
 const styles = StyleSheet.create({
-  hinweis: { padding: 10, borderRadius: 8 },
+  hinweis: { padding: 10, borderRadius: RADIUS.flaeche },
   hinweisText: { fontSize: 13 },
   abschnitt: { marginBottom: 16 },
-  abschnittTitel: {
-    fontSize: 12,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 4,
-  },
-  zeile: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 48,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  name: { fontSize: 16, flex: 1 },
-  sammelName: { fontWeight: '700' },
   preisZeile: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 48 },
-  preisWert: { fontSize: 16, fontWeight: '600', flex: 1, textAlign: 'center' },
+  preisWert: { fontSize: 18, fontWeight: '700', flex: 1, textAlign: 'center', fontVariant: ['tabular-nums'] },
   preisHinweis: { fontSize: 12, marginTop: 4 },
   stellKnopf: {
     width: 44,
     height: 44,
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: RADIUS.bedienelement,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stellZeichen: { fontSize: 22, fontWeight: '600' },
 });

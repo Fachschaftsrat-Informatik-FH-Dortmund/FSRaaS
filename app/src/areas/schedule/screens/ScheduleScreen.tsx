@@ -6,7 +6,8 @@ import type { TFunction } from 'i18next';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { NurFuerBerechtigte } from '@/auth/NurFuerBerechtigte';
-import { useTheme } from '@/theme';
+import { RADIUS, useTheme } from '@/theme';
+import { AppSymbol } from '@/ui/AppSymbol';
 import { useOnlineStatus } from '@/state/useOnlineStatus';
 import { BlaetterSymbol } from '@/ui/BlaetterSymbol';
 import { ConfirmDialog } from '@/ui/ConfirmDialog';
@@ -446,7 +447,7 @@ export function ScheduleScreen() {
                   // Prüfungen gehören nicht zum regulären Plan und bleiben sichtbar.
                   <>
                     <MessageView
-                      symbol="◷"
+                      symbol="uhrzeit"
                       title={t('schedule.vorlesungsfreiTitel')}
                       body={t('schedule.vorlesungsfreiHinweis')}
                       style={styles.hinweisFlaeche}
@@ -660,7 +661,7 @@ function JetztAnzeige({
   if (!status.laufend && !status.naechster) return null;
 
   return (
-    <View style={[styles.jetzt, { borderColor: colors.border }]} accessibilityLiveRegion="polite">
+    <View style={[styles.jetzt, { borderBottomColor: colors.border }]} accessibilityLiveRegion="polite">
       {status.laufend ? (
         <View style={styles.jetztSpalte}>
           <Text style={{ color: colors.text, fontWeight: '600' }}>
@@ -697,6 +698,7 @@ function Wochenkopf({
 }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const glas = useLiquidGlassActive();
   const laufend = stand.wochenanfang === laufendeWoche;
   const bereich = t('schedule.wochenBereich', {
     von: formatTagesdatum(stand.wochenanfang),
@@ -707,7 +709,7 @@ function Wochenkopf({
     <GlassSurface
       interactive
       fallbackBackground="transparent"
-      style={[styles.wochenkopf, Platform.OS === 'ios' && styles.wochenkopfIos]}
+      style={[styles.wochenkopf, glas && styles.wochenkopfIos]}
     >
       <Pressable
         accessibilityRole="button"
@@ -726,7 +728,7 @@ function Wochenkopf({
       >
         <Text style={{ color: colors.text, fontSize: 15, fontWeight: '600', textAlign: 'center' }}>{bereich}</Text>
         {!laufend ? (
-          <Text style={{ color: colors.accent, fontSize: 12, textAlign: 'center' }}>{t('schedule.wocheAktuell')}</Text>
+          <Text style={{ color: colors.accentText, fontSize: 12, textAlign: 'center' }}>{t('schedule.wocheAktuell')}</Text>
         ) : null}
       </Pressable>
 
@@ -774,8 +776,14 @@ function Wochentagsleiste({
           accessibilityLabel: `${t(`schedule.weekday.${wochentag}`)} ${formatTagesdatum(datum)}`,
           inhalt: (
             <>
-              <Text style={{ color: aktiv ? colors.onAccent : colors.text, fontWeight: '600' }}>
-                {`${heutigerWochentag === wochentag ? '• ' : ''}${t(`schedule.weekday.${wochentag}`)}`}
+              {/* Der heutige Tag ist unterstrichen. */}
+              <Text
+                style={[
+                  { color: aktiv ? colors.onAccent : colors.text, fontWeight: '600' },
+                  heutigerWochentag === wochentag && styles.heute,
+                ]}
+              >
+                {t(`schedule.weekday.${wochentag}`)}
               </Text>
               <Text style={{ color: aktiv ? colors.onAccent : colors.textMuted, fontSize: 12 }}>
                 {formatTagesdatum(datum)}
@@ -793,7 +801,7 @@ function LeererTag({ grund }: { grund: ReturnType<typeof leerGrund> }) {
   const { t } = useTranslation();
   const text = grund === 'gueltigkeitszeitraum' ? t('schedule.tagLeerZeitraum') : t('schedule.tagLeerOhneTermine');
 
-  return <MessageView symbol="—" title={t('schedule.tagLeerTitel')} body={text} style={styles.hinweisFlaeche} />;
+  return <MessageView title={t('schedule.tagLeerTitel')} body={text} style={styles.hinweisFlaeche} />;
 }
 
 /**
@@ -824,7 +832,7 @@ function AlternativenStatus({
     const offline = !online;
     return (
       <MessageView
-        symbol={offline ? '⊘' : '⚠'}
+        symbol={offline ? 'offline' : 'warnung'}
         title={offline ? t('states.offlineTitle') : t('states.errorTitle')}
         body={t('schedule.alternativenNichtVerfuegbar')}
         action={<AppButton label={t('common.retry')} onPress={onWiederholen} />}
@@ -838,7 +846,6 @@ function AlternativenStatus({
   if (keineGewaehltenModule) {
     return (
       <MessageView
-        symbol="—"
         title={t('schedule.alternativenLeerTitel')}
         body={t('schedule.alternativenLeerHinweis')}
         style={styles.hinweisFlaeche}
@@ -1122,11 +1129,11 @@ export function TerminKachel({
         <Text style={[styles.kachelZeit, { color: textfarbe }]} numberOfLines={1}>
           {zeitraum}
         </Text>
-        {nurSymbole && schluesse.length > 0 ? (
-          <Text style={[styles.kachelZeit, styles.kachelSymbole, { color: textfarbe }]} numberOfLines={1}>
-            {[...new Set(schluesse.map((s) => s.symbol))].join(' ')}
-          </Text>
-        ) : null}
+        {nurSymbole
+          ? [...new Set(schluesse.map((s) => s.symbol))].map((symbol) => (
+              <AppSymbol key={symbol} name={symbol} size={13} color={textfarbe} />
+            ))
+          : null}
       </View>
       <KachelTitel titel={titel} farbe={textfarbe} />
       {entry.kind === 'offiziell' ? (
@@ -1135,9 +1142,12 @@ export function TerminKachel({
         </Text>
       ) : null}
       {entry.kind === 'pruefung' ? (
-        <Text style={[styles.kachelZeile, styles.kachelPruefungText, { color: textfarbe }]} numberOfLines={1}>
-          {`${PRUEFUNG_SYMBOL} ${t('schedule.pruefungen.kennzeichen')} · ${raumAngabe(t, entry.raeume)}`}
-        </Text>
+        <View style={styles.kachelSymbolZeile}>
+          <AppSymbol name={PRUEFUNG_SYMBOL} size={13} color={textfarbe} />
+          <Text style={[styles.kachelZeile, styles.kachelSymbolText, styles.kachelPruefungText, { color: textfarbe }]} numberOfLines={1}>
+            {`${t('schedule.pruefungen.kennzeichen')} · ${raumAngabe(t, entry.raeume)}`}
+          </Text>
+        </View>
       ) : null}
       {eigeneAngaben.length > 0 ? (
         <Text style={[styles.kachelZeile, { color: textfarbe }]} numberOfLines={2}>
@@ -1146,9 +1156,14 @@ export function TerminKachel({
       ) : null}
       {!nurSymbole && schluesse.length > 0 ? (
         <SchlussZeile>
-          <Text style={[styles.kachelZeile, styles.kachelSymbole, { color: textfarbe }]} numberOfLines={2}>
-            {schluesse.map((s) => `${s.symbol} ${s.text}`).join(' · ')}
-          </Text>
+          {schluesse.map((s) => (
+            <View key={s.text} style={styles.kachelSymbolZeile}>
+              <AppSymbol name={s.symbol} size={13} color={textfarbe} />
+              <Text style={[styles.kachelZeile, styles.kachelSymbolText, { color: textfarbe }]} numberOfLines={2}>
+                {s.text}
+              </Text>
+            </View>
+          ))}
         </SchlussZeile>
       ) : null}
     </Pressable>
@@ -1194,10 +1209,11 @@ const styles = StyleSheet.create({
   inhalt: { flex: 1, gap: 12 },
   tagBereich: { flex: 1 },
   tagBereichInhalt: { flexGrow: 1 },
-  banner: { padding: 12, borderRadius: 8, gap: 8 },
+  banner: { padding: 12, borderRadius: RADIUS.flaeche, gap: 8 },
   bannerIos: { borderRadius: 18 },
   bannerAktionen: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  jetzt: { flexDirection: 'row', borderWidth: 1, borderRadius: 8, padding: 10, gap: 12 },
+  jetzt: { flexDirection: 'row', borderBottomWidth: 1, paddingVertical: 10, gap: 12 },
+  heute: { textDecorationLine: 'underline' },
   jetztSpalte: { flex: 1 },
   wochenkopf: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   wochenkopfIos: { borderRadius: 22, paddingHorizontal: 6, paddingVertical: 2 },
@@ -1216,9 +1232,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   terminPlatz: { position: 'absolute', paddingRight: 4 },
-  uhrzeitMarke: { position: 'absolute', left: 0, right: 0, height: 2, borderRadius: 1 },
+  uhrzeitMarke: { position: 'absolute', left: 0, right: 0, height: 2, borderRadius: RADIUS.flaeche },
   liste: { gap: 8 },
-  kachel: { flex: 1, minHeight: 44, borderRadius: 8, padding: 8, gap: 2, justifyContent: 'flex-start' },
+  kachel: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: RADIUS.flaeche,
+    padding: 8,
+    gap: 2,
+    justifyContent: 'flex-start',
+    overflow: 'hidden',
+  },
   // Requirement „Wirkung eines deaktivierten Termins": zurückgenommen dargestellt,
   // die Bedeutung trägt zusätzlich das Textkennzeichen (nie allein die Opazität).
   kachelDeaktiviert: { opacity: 0.55 },
@@ -1226,9 +1250,10 @@ const styles = StyleSheet.create({
   kachelPruefung: { borderWidth: 4 },
   kachelPruefungText: { fontWeight: '700' },
   kachelEingeblendet: { borderWidth: 2, borderStyle: 'dashed' },
-  kachelZeit: { fontSize: 12, fontWeight: '600' },
-  kachelZeitZeile: { flexDirection: 'row', gap: 4 },
-  kachelSymbole: { flexShrink: 1 },
+  kachelZeit: { fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  kachelZeitZeile: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  kachelSymbolZeile: { flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: '100%' },
+  kachelSymbolText: { flexShrink: 1 },
   kachelTitel: { fontSize: 14, fontWeight: '700' },
   kachelTitelZeile: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
   kachelTitelStamm: { flexShrink: 1 },

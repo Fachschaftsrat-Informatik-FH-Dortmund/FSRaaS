@@ -14,7 +14,7 @@ import { useAuth } from './AuthProvider';
 // maßgeblich bleibt das Backend.
 
 function Bildschirm({ children }: { children: ReactNode }) {
-  return <Screen center>{children}</Screen>;
+  return <Screen>{children}</Screen>;
 }
 
 export function NurFuerBerechtigte({
@@ -49,7 +49,7 @@ export function NurFuerBerechtigte({
   if (status === 'unavailable') {
     return (
       <Rahmen>
-        <MessageView symbol="🔒" title={t('admin.authNotConfigured')} body={t('zugang.nichtEingerichtet')} />
+        <MessageView symbol="gesperrt" title={t('admin.authNotConfigured')} body={t('zugang.nichtEingerichtet')} />
         {zusatz}
       </Rahmen>
     );
@@ -59,7 +59,7 @@ export function NurFuerBerechtigte({
     return (
       <Rahmen>
         <MessageView
-          symbol="⛔"
+          symbol="keinZugang"
           title={t('admin.noRole')}
           body={t('zugang.nichtBerechtigt')}
           action={<AppButton label={t('admin.signOut')} variant="secondary" onPress={() => void signOut()} />}
@@ -84,7 +84,7 @@ export function NurFuerBerechtigte({
   return (
     <Rahmen>
       <MessageView
-        symbol="🔑"
+        symbol="schluessel"
         title={t('admin.signInPrompt')}
         body={t('zugang.anmelden')}
         action={<AppButton label={t('admin.signIn')} onPress={() => void anmelden()} disabled={beschaeftigt} />}
@@ -96,5 +96,5 @@ export function NurFuerBerechtigte({
 }
 
 const styles = StyleSheet.create({
-  fehler: { fontSize: 14, textAlign: 'center', marginTop: 12 },
+  fehler: { fontSize: 14, paddingHorizontal: 24, marginTop: 12 },
 });

@@ -7,7 +7,7 @@ import { useTheme } from '@/theme';
 
 // Requirement „Zugang zur Sortier-/Gruppierauswahl": eigener Zugang im
 // Kopfbereich der Hauptansicht, neben dem Filter-Trichter (als headerRight in
-// app/(tabs)/canteen/_layout.tsx). Eigenes Symbol (Ionicons `swap-vertical`),
+// app/(tabs)/canteen/_layout.tsx). Eigenes Symbol (Ionicons `swap-vertical-sharp`),
 // klar vom Filter-Trichter abgrenzbar. accessibilityLabel aus i18n (NFR-F-115).
 export function SortierZugang() {
   const { t } = useTranslation();
@@ -22,7 +22,7 @@ export function SortierZugang() {
       style={styles.zugang}
       hitSlop={8}
     >
-      <Ionicons name="swap-vertical" size={22} color={colors.text} />
+      <Ionicons name="swap-vertical-sharp" size={22} color={colors.text} />
     </Pressable>
   );
 }
