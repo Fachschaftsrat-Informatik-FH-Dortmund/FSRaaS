@@ -34,6 +34,8 @@ Solange die App-Registrierung bei der FH nicht erteilt ist, betreibt Authentik e
 
 **Ergänzung 2026-12-22:** Für Stundenplan- und Raumdaten genügt ein eigenes Konto nicht. Sie verlangen die Berechtigung „FB4-Angehörige", die eigene Konten nur im Einzelfall erhalten (ADR 0022).
 
+**Ergänzung 2026-12-22, Betrieb:** Die Instanz läuft unter `auth.fsrfb4.de` und wurde neu aufgebaut, ohne Konten zu übernehmen. Die Federation zur FH ist eingerichtet; die App-Registrierung ist auf Studierende des FB4 beschränkt. Eigene Konten legt der FSR im Einzelfall an, eine Selbstregistrierung gibt es nicht.
+
 ## Alternativen mit Konsequenzen
 
 | Option | Aufwand | Nutzen | Nachteile |
@@ -58,7 +60,4 @@ Solange die App-Registrierung bei der FH nicht erteilt ist, betreibt Authentik e
 
 ## Offene Punkte
 
-- Zeitpunkt und Ergebnis der App-Registrierung im FH-Microsoft-Mandanten; wer sie beantragt und wer dort entscheidet.
-- Welche Claims der FH-Upstream liefert und ob daraus die Fachbereichszugehörigkeit verlässlich ableitbar ist — relevant, falls die Bewertungsfunktion später auf FB4-Angehörige beschränkt werden soll.
-- Ob bei aktiver Federation die zuvor angelegten eigenen Konten migriert oder parallel weiterbetrieben werden.
 - Betriebszuschnitt der Authentik-Instanz auf dem Hetzner-VPS (eigener Container, Sicherung, Aktualisierungsrhythmus) — festzuhalten in `0003-eigenes-backend-fuer-community-funktionen.md`.
