@@ -3,7 +3,9 @@ import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } f
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
-import { useTheme } from '@/theme';
+import { RADIUS, useTheme } from '@/theme';
+import { SymbolText } from '@/ui/AppSymbol';
+import { Abschnittstitel } from '@/ui/Bedienelemente';
 import { AppButton, MessageView } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 import { AsyncStates } from '@/ui/state/AsyncStates';
@@ -99,7 +101,6 @@ function Liste({
   nachladen: Nachladen;
 }) {
   const { t } = useTranslation();
-  const { colors } = useTheme();
   const { angepinnt, uebrige, aktiv } = stand;
   // „Keine Treffer" ist ein anderer Zustand als der leere Bestand.
   const ohneTreffer = aktiv && !stand.laeuft && angepinnt.length === 0 && uebrige.length === 0;
@@ -107,9 +108,7 @@ function Liste({
   const kopf =
     angepinnt.length > 0 ? (
       <View style={styles.abschnitt}>
-        <Text style={[styles.abschnittTitel, { color: colors.textMuted }]} accessibilityRole="header">
-          {t('news.angepinnt')}
-        </Text>
+        <Abschnittstitel>{t('news.angepinnt')}</Abschnittstitel>
         {angepinnt.map((p) =>
           p.zurueckgezogen ? (
             <ZurueckgezogeneKarte key={p.meldung.id} titel={p.meldung.titel} onLoesen={() => onLoesen(p.meldung.id)} />
@@ -124,9 +123,7 @@ function Liste({
           ),
         )}
         {uebrige.length > 0 ? (
-          <Text style={[styles.abschnittTitel, { color: colors.textMuted }]} accessibilityRole="header">
-            {t('news.aktuell')}
-          </Text>
+          <Abschnittstitel style={styles.aktuell}>{t('news.aktuell')}</Abschnittstitel>
         ) : null}
       </View>
     ) : null;
@@ -144,7 +141,6 @@ function Liste({
         ListEmptyComponent={
           ohneTreffer ? (
             <MessageView
-              symbol="—"
               title={t(stand.abgebrochen ? 'news.suche.keineTrefferAbbruch' : 'news.suche.keineTreffer')}
               body={t(nachladen.hatMehr ? 'news.suche.keineTrefferNachladen' : 'news.suche.keineTrefferHinweis')}
               action={
@@ -161,7 +157,6 @@ function Liste({
             onPin={() => onPin(item)}
           />
         )}
-        ItemSeparatorComponent={Abstand}
         refreshControl={<RefreshControl refreshing={aktualisiertGerade} onRefresh={onAktualisieren} />}
         // Requirement „Nachladen älterer Meldungen": beim Blättern ans Ende.
         // Bei Einschränkung nur über den Knopf: Eine kurze gefilterte Liste stünde
@@ -174,10 +169,6 @@ function Liste({
       />
     </View>
   );
-}
-
-function Abstand() {
-  return <View style={styles.abstand} />;
 }
 
 /** Listenende: Nachladen läuft, ist fehlgeschlagen, ist möglich oder der Bestand ist vollständig. */
@@ -214,7 +205,7 @@ function FehlerHinweis({ text, onRetry }: { text: string; onRetry: () => void })
   const { colors } = useTheme();
   return (
     <View style={[styles.fehler, { borderColor: colors.danger }]} accessibilityLiveRegion="polite">
-      <Text style={[styles.fehlerText, { color: colors.text }]}>⚠ {text}</Text>
+      <SymbolText symbol="warnung" size={14}>{text}</SymbolText>
       <AppButton label={t('common.retry')} variant="secondary" onPress={onRetry} />
     </View>
   );
@@ -223,11 +214,9 @@ function FehlerHinweis({ text, onRetry }: { text: string; onRetry: () => void })
 const styles = StyleSheet.create({
   inhalt: { flex: 1, gap: 8 },
   liste: { paddingBottom: 24 },
-  abschnitt: { gap: 8, marginBottom: 8 },
-  abschnittTitel: { fontSize: 13, fontWeight: '600', textTransform: 'uppercase', marginTop: 4 },
-  abstand: { height: 8 },
+  abschnitt: { marginBottom: 8 },
+  aktuell: { marginTop: 16 },
   fuss: { paddingVertical: 16, alignItems: 'center' },
   ende: { fontSize: 13 },
-  fehler: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 8, marginVertical: 8 },
-  fehlerText: { fontSize: 14 },
+  fehler: { borderWidth: 1, borderRadius: RADIUS.flaeche, padding: 12, gap: 8, marginVertical: 8 },
 });

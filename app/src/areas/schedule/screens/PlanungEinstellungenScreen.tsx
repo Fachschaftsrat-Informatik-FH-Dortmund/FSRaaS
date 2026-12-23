@@ -1,11 +1,12 @@
 import { useMemo } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
-import Ionicons from '@react-native-vector-icons/ionicons';
 import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { logError } from '@/errors/AppError';
-import { useTheme } from '@/theme';
+import { RADIUS, useTheme } from '@/theme';
+import { AppSymbol } from '@/ui/AppSymbol';
+import { Kaestchen } from '@/ui/Bedienelemente';
 import { MessageView, RadioList } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 import { KRITERIEN, VOREINSTELLUNGS_REIHENFOLGE, type Kriterium, type Voreinstellung } from '../planungskriterien';
@@ -248,9 +249,7 @@ export function PlanungEinstellungenScreen() {
               onPress={() => vorbereitungFuerArtSetzen(art, eigen === undefined ? wert : null)}
               style={styles.artSchalter}
             >
-              <Text style={{ color: eigen !== undefined ? colors.accent : colors.border, fontSize: 18, width: 24 }}>
-                {eigen !== undefined ? '☑' : '☐'}
-              </Text>
+              <Kaestchen an={eigen !== undefined} />
               <Text style={{ color: colors.text, flex: 1 }}>{artName}</Text>
               {eigen === undefined ? (
                 <Text style={{ color: colors.textMuted, fontSize: 13 }}>
@@ -312,7 +311,7 @@ function KriteriumZeile({
 }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const pfeil = (symbol: 'arrow-up' | 'arrow-down', a11y: string, onPress: (() => void) | null) => (
+  const pfeil = (symbol: 'hoch' | 'runter', a11y: string, onPress: (() => void) | null) => (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={a11y}
@@ -321,7 +320,7 @@ function KriteriumZeile({
       onPress={onPress ?? undefined}
       style={[styles.schritt, { borderColor: colors.border, opacity: onPress === null ? 0.3 : 1 }]}
     >
-      <Ionicons name={symbol} size={20} color={colors.accent} />
+      <AppSymbol name={symbol} size={20} color={colors.accentText} />
     </Pressable>
   );
   return (
@@ -335,15 +334,15 @@ function KriteriumZeile({
         onPress={onSchalten}
         style={styles.kriteriumSchalter}
       >
-        <Text style={{ color: an ? colors.accent : colors.border, fontSize: 18, width: 24 }}>{an ? '☑' : '☐'}</Text>
+        <Kaestchen an={an} />
         <Text style={{ color: an ? colors.text : colors.textMuted, flex: 1 }}>
           {stelle === null ? name : `${stelle}. ${name}`}
         </Text>
       </Pressable>
       {an ? (
         <>
-          {pfeil('arrow-up', t('schedule.planungKriteriumHoch', { kriterium: name }), onHoch)}
-          {pfeil('arrow-down', t('schedule.planungKriteriumRunter', { kriterium: name }), onRunter)}
+          {pfeil('hoch', t('schedule.planungKriteriumHoch', { kriterium: name }), onHoch)}
+          {pfeil('runter', t('schedule.planungKriteriumRunter', { kriterium: name }), onRunter)}
         </>
       ) : null}
     </View>
@@ -370,7 +369,7 @@ function Schalter({
       onPress={onPress}
       style={styles.artSchalter}
     >
-      <Text style={{ color: an ? colors.accent : colors.border, fontSize: 18, width: 24 }}>{an ? '☑' : '☐'}</Text>
+      <Kaestchen an={an} />
       <Text style={{ color: colors.text, flex: 1 }}>{label}</Text>
     </Pressable>
   );
@@ -393,7 +392,7 @@ function Schrittwahl({
 }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const knopf = (zeichen: string, a11y: string, aktiv: boolean, onPress: () => void) => (
+  const knopf = (zeichen: 'plus' | 'minus', a11y: string, aktiv: boolean, onPress: () => void) => (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={a11y}
@@ -402,17 +401,17 @@ function Schrittwahl({
       onPress={onPress}
       style={[styles.schritt, { borderColor: colors.border, opacity: aktiv ? 1 : 0.4 }]}
     >
-      <Text style={{ color: colors.accent, fontSize: 20, fontWeight: '700' }}>{zeichen}</Text>
+      <AppSymbol name={zeichen} size={20} color={colors.accentText} />
     </Pressable>
   );
   return (
     <View style={styles.schrittZeile}>
       <Text style={{ color: colors.text, flex: 1 }}>{label}</Text>
-      {knopf('−', t('schedule.planungWeniger', { label }), kannWeniger, onWeniger)}
+      {knopf('minus', t('schedule.planungWeniger', { label }), kannWeniger, onWeniger)}
       <Text accessibilityLiveRegion="polite" style={[styles.wert, { color: colors.text }]}>
         {wertText}
       </Text>
-      {knopf('+', t('schedule.planungMehr', { label }), kannMehr, onMehr)}
+      {knopf('plus', t('schedule.planungMehr', { label }), kannMehr, onMehr)}
     </View>
   );
 }
@@ -421,17 +420,17 @@ const styles = StyleSheet.create({
   ueberschrift: { fontSize: 17, fontWeight: '700', marginTop: 16 },
   unterueberschrift: { fontSize: 13, fontWeight: '600', marginTop: 8 },
   erklaerung: { fontSize: 13, marginBottom: 8 },
-  artBlock: { borderBottomWidth: StyleSheet.hairlineWidth },
+  artBlock: { borderBottomWidth: 1 },
   artSchalter: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 },
   kriteriumZeile: {
     minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 1,
   },
   kriteriumSchalter: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 },
   schrittZeile: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  schritt: { width: 44, height: 44, borderWidth: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  wert: { minWidth: 72, textAlign: 'center' },
+  schritt: { width: 44, height: 44, borderWidth: 1, borderRadius: RADIUS.bedienelement, alignItems: 'center', justifyContent: 'center' },
+  wert: { minWidth: 72, textAlign: 'center', fontVariant: ['tabular-nums'] },
 });

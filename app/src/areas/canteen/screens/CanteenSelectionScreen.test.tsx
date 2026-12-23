@@ -115,3 +115,17 @@ describe('MENSA-F-020 Rückkehr zum Speiseplan nach der Auswahl', () => {
     expect(screen.queryByText('Fertig')).toBeNull();
   });
 });
+
+describe('Ganze Zeile eines Schalters bedienbar', () => {
+  it('wählt beim Tipp auf den Namen einer Mensa diese aus', () => {
+    renderScreen();
+    fireEvent.press(screen.getByText('Kostbar'));
+    expect(toggle).toHaveBeenCalledWith('Kostbar');
+  });
+
+  it('wählt beim Tipp auf den Namen einer gewählten Mensa diese ab', () => {
+    renderScreen();
+    fireEvent.press(screen.getByText('Mensa Süd'));
+    expect(toggle).toHaveBeenCalledWith('Sued');
+  });
+});

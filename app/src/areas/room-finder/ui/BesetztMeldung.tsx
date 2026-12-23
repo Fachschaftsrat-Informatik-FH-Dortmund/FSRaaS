@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { useTheme } from '@/theme';
+import { RADIUS, useTheme } from '@/theme';
+import { SymbolText } from '@/ui/AppSymbol';
+import { Eingabefeld } from '@/ui/Bedienelemente';
 import { AppButton } from '@/ui/primitives';
 import { SchreibwarteschlangeStatus } from '@/ui/SchreibwarteschlangeStatus';
 import { BESETZT_ARTEN, useBesetztMeldung } from '../besetztMeldung';
@@ -22,12 +24,11 @@ import { Zeile } from './bausteine';
  */
 export function BesetztHinweis({ anzahl }: { anzahl: number }) {
   const { t } = useTranslation();
-  const { colors } = useTheme();
   if (anzahl <= 0) return null;
   return (
-    <Text style={[styles.hinweis, { color: colors.text }]}>
-      {`${t('raum.besetzt.symbol')} ${t('raum.besetzt.gemeldet', { count: anzahl })}`}
-    </Text>
+    <SymbolText symbol="gemeldet" size={15} textStyle={styles.hinweis}>
+      {t('raum.besetzt.gemeldet', { count: anzahl })}
+    </SymbolText>
   );
 }
 
@@ -48,14 +49,12 @@ export function BesetztMeldungBaustein({ roomId, anzahl }: { roomId: string; anz
   else if (ausstehend) stand = t('raum.besetzt.eigeneAusstehend');
 
   return (
-    <View style={[styles.kasten, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-      {anzahl !== undefined ? (
-        <Text style={[styles.hinweis, { color: colors.text }]}>
-          {anzahl > 0
-            ? `${t('raum.besetzt.symbol')} ${t('raum.besetzt.gemeldet', { count: anzahl })}`
-            : t('raum.besetzt.keine')}
-        </Text>
-      ) : null}
+    <View style={[styles.kasten, { backgroundColor: colors.surface }]}>
+      {anzahl === undefined ? null : anzahl > 0 ? (
+        <BesetztHinweis anzahl={anzahl} />
+      ) : (
+        <Text style={[styles.hinweis, { color: colors.text }]}>{t('raum.besetzt.keine')}</Text>
+      )}
       <Zeile text={t('raum.besetzt.erklaerung')} gedaempft />
       {stand ? <Zeile text={stand} /> : null}
       {eigene || ausstehend ? (
@@ -98,15 +97,13 @@ export function BesetztMeldenPerKennung() {
       <Text style={[styles.titel, { color: colors.text }]} accessibilityRole="header">
         {t('raum.besetzt.offlineTitel')}
       </Text>
-      <TextInput
+      <Eingabefeld
         value={eingabe}
         onChangeText={setEingabe}
         autoCapitalize="characters"
         autoCorrect={false}
         placeholder={t('raum.uebersichtSicht.suchePlatzhalter')}
-        placeholderTextColor={colors.textMuted}
         accessibilityLabel={t('raum.besetzt.kennungLabel')}
-        style={[styles.eingabe, { color: colors.text, borderColor: colors.border }]}
       />
       {roomId ? <BesetztMeldungBaustein roomId={roomId} /> : null}
     </View>
@@ -114,9 +111,8 @@ export function BesetztMeldenPerKennung() {
 }
 
 const styles = StyleSheet.create({
-  kasten: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 8, marginBottom: 12 },
+  kasten: { borderRadius: RADIUS.flaeche, padding: 12, gap: 8, marginBottom: 12 },
   hinweis: { fontSize: 15, fontWeight: '600' },
   offline: { gap: 8, paddingTop: 12 },
   titel: { fontSize: 17, fontWeight: '700' },
-  eingabe: { minHeight: 44, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
 });

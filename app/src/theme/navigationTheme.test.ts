@@ -32,9 +32,9 @@ describe('UX-F-020 Navigations-Theme folgt dem wirksamen Farbschema', () => {
     );
   });
 
-  it('verwendet die Akzentfarbe als primäre Navigationsfarbe (UX-F-010)', () => {
-    expect(navigationThemeFor('dark', darkColors).colors.primary).toBe(darkColors.accent);
-    expect(navigationThemeFor('light', lightColors).colors.primary).toBe(lightColors.accent);
+  it('verwendet den lesbaren Akzentton als primäre Navigationsfarbe (UX-F-010)', () => {
+    expect(navigationThemeFor('dark', darkColors).colors.primary).toBe(darkColors.accentText);
+    expect(navigationThemeFor('light', lightColors).colors.primary).toBe(lightColors.accentText);
   });
 
   it('behält Schriftbild-Vorgaben des Basis-Themes bei, statt sie selbst zu setzen', () => {

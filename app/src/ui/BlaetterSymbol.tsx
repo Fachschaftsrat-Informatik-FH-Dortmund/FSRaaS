@@ -8,7 +8,7 @@ import { useTheme } from '@/theme';
 // Stundenplan. Nur das Symbol; Bedienweg, Beschriftung für Bildschirmvorleser
 // und Trefferfläche bleiben beim umgebenden `Pressable` der jeweiligen Ansicht.
 
-export const BLAETTER_SYMBOLE = { zurueck: 'chevron-back', vor: 'chevron-forward' } as const;
+export const BLAETTER_SYMBOLE = { zurueck: 'chevron-back-sharp', vor: 'chevron-forward-sharp' } as const;
 
 export function BlaetterSymbol({ richtung, aus = false }: { richtung: 'zurueck' | 'vor'; aus?: boolean }) {
   const { colors } = useTheme();

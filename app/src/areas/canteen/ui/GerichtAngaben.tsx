@@ -14,17 +14,44 @@ const KLIMATELLER_KLASSE = 'A';
  * Komponente ist der Name, die weiteren sind Beiwerk. Ohne Komponenten steht die
  * Bezeichnung.
  */
-export function GerichtName({ gericht: g, style }: { gericht: Gericht; style?: StyleProp<ViewStyle> }) {
+export function GerichtName({
+  gericht: g,
+  style,
+  gross = false,
+}: {
+  gericht: Gericht;
+  style?: StyleProp<ViewStyle>;
+  gross?: boolean;
+}) {
   const { colors } = useTheme();
   const [name, ...beiwerk] = g.komponenten && g.komponenten.length > 0 ? g.komponenten : [g.bezeichnung];
   return (
     <View style={[styles.name, style]}>
-      <Text style={[styles.bezeichnung, { color: colors.text }]}>{name}</Text>
+      <Text style={[styles.bezeichnung, gross && styles.gross, { color: colors.text }]}>{name}</Text>
       {beiwerk.length > 0 ? (
         <Text style={[styles.beiwerk, { color: colors.textMuted }]}>{beiwerk.join(', ')}</Text>
       ) : null}
     </View>
   );
+}
+
+/**
+ * Die Quelle führt „Klimateller" auch als Kennzeichnung. Bei der besten Klasse
+ * trägt ihn schon die CO₂-Angabe, sonst stünde er doppelt am Gericht.
+ */
+export function useKennzeichnungen(g: Gericht): string[] {
+  const { t } = useTranslation();
+  const liste = g.kennzeichnungen ?? [];
+  if (g.co2Klasse !== KLIMATELLER_KLASSE) return liste;
+  const doppelt = new Set([t('mensa.klimateller'), 'Klimateller', 'Climate plate'].map((n) => n.toLowerCase()));
+  return liste.filter((k) => !doppelt.has(k.toLowerCase()));
+}
+
+export function Kennzeichnungen({ gericht }: { gericht: Gericht }) {
+  const { colors } = useTheme();
+  const liste = useKennzeichnungen(gericht);
+  if (liste.length === 0) return null;
+  return <Text style={[styles.kennzeichnungen, { color: colors.textMuted }]}>{liste.join(' · ')}</Text>;
 }
 
 /** Requirement „Anzeige der CO₂-Klasse am Gericht", samt Klimateller-Abzeichen. */
@@ -36,7 +63,7 @@ export function Co2Angabe({ klasse }: { klasse: Gericht['co2Klasse'] }) {
     <View style={styles.co2Zeile}>
       <Text style={[styles.co2, { color: colors.textMuted }]}>{t('mensa.co2Klasse', { klasse })}</Text>
       {klasse === KLIMATELLER_KLASSE ? (
-        <Text style={[styles.klimateller, { color: colors.text, backgroundColor: colors.surface }]}>
+        <Text style={[styles.klimateller, { color: colors.text }]}>
           {t('mensa.klimateller')}
         </Text>
       ) : null}
@@ -73,17 +100,12 @@ export function AllergeneZusatzstoffe({ gericht: g }: { gericht: Gericht }) {
 
 const styles = StyleSheet.create({
   name: { gap: 2 },
-  bezeichnung: { fontSize: 15, fontWeight: '600' },
+  gross: { fontSize: 24, lineHeight: 30 },
+  bezeichnung: { fontSize: 17, fontWeight: '700' },
   beiwerk: { fontSize: 13 },
-  co2Zeile: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  co2Zeile: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   co2: { fontSize: 12 },
-  klimateller: {
-    fontSize: 11,
-    fontWeight: '600',
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    overflow: 'hidden',
-  },
+  klimateller: { fontSize: 12, fontWeight: '700' },
+  kennzeichnungen: { fontSize: 13 },
   klein: { fontSize: 12 },
 });

@@ -39,7 +39,7 @@ export function FilterResetAction() {
       hitSlop={8}
     >
       <Text
-        style={[styles.text, { color: etwasGesetzt ? colors.accent : colors.textMuted }]}
+        style={[styles.text, { color: etwasGesetzt ? colors.accentText : colors.textMuted }]}
       >
         {t('mensa.filterZuruecksetzenKurz')}
       </Text>

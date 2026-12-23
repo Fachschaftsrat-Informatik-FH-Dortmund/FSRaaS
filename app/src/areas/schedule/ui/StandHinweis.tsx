@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { useTheme } from '@/theme';
+import { RADIUS, useTheme } from '@/theme';
 import { describeAge } from '@/ui/state/dataAge';
 
 /**
@@ -23,6 +23,6 @@ export function StandHinweis({ zeitpunkt }: { zeitpunkt: number | null | undefin
 }
 
 const styles = StyleSheet.create({
-  hinweis: { padding: 10, borderRadius: 8 },
+  hinweis: { padding: 10, borderRadius: RADIUS.flaeche },
   hinweisText: { fontSize: 13 },
 });

@@ -176,7 +176,8 @@ describe('Entfernen zurückgezogener Meldungen aus der Liste', () => {
         <NewsScreen />
       </ThemeProvider>,
     );
-    await waitFor(() => expect(screen.getByText('⊘ Zurückgezogen')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Zurückgezogen')).toBeTruthy());
+    expect(screen.getByTestId('symbol-zurueckgezogen', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByText('Titel alt')).toBeTruthy();
     expect(screen.queryByText('Langer Text alt')).toBeNull();
   });

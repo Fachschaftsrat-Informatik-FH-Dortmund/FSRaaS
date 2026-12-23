@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Application from 'expo-application';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +15,8 @@ import { richteAbgleichFuerBestandEin } from '@/areas/canteen/registerBackground
 import { usePriceGroup, priceGroups, type PriceGroup } from '@/areas/canteen/priceGroup';
 import { useHelligkeitEinstellung } from '@/areas/semester-ticket/helligkeitEinstellung';
 import { useAppearanceMode, useTheme, appearanceModes, type AppearanceMode } from '@/theme';
+import { AppSymbol } from '@/ui/AppSymbol';
+import { Abschnittstitel, SchaltZeile } from '@/ui/Bedienelemente';
 import { RadioList, SegmentedControl } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 import { DatenLoeschen } from '../ui/DatenLoeschen';
@@ -45,13 +47,6 @@ export function SettingsScreen() {
       logError('settings.lieblingsHinweis', error);
     }
   };
-  const ios = Platform.OS === 'ios';
-  const labelStyle = [styles.label, { color: ios ? colors.textMuted : colors.text }, ios && styles.labelIos];
-  const rowStyle = [
-    styles.row,
-    ios ? [styles.rowIos, { backgroundColor: colors.surface }] : { borderColor: colors.border },
-  ];
-
   const [startView, setStartView] = useState<StartView>('schedule');
   useEffect(() => {
     readStartView().then(setStartView).catch((error) => logError('settings.startView', error));
@@ -67,7 +62,7 @@ export function SettingsScreen() {
   return (
     <Screen scroll>
       <View style={styles.group}>
-        <Text style={labelStyle}>{t('settings.appearanceLabel')}</Text>
+        <Abschnittstitel>{t('settings.appearanceLabel')}</Abschnittstitel>
         <SegmentedControl<AppearanceMode>
           label={t('settings.appearanceLabel')}
           value={mode}
@@ -77,7 +72,7 @@ export function SettingsScreen() {
       </View>
 
       <View style={styles.group}>
-        <Text style={labelStyle}>{t('settings.languageLabel')}</Text>
+        <Abschnittstitel>{t('settings.languageLabel')}</Abschnittstitel>
         <SegmentedControl<LanguagePreference>
           label={t('settings.languageLabel')}
           value={preference}
@@ -87,19 +82,17 @@ export function SettingsScreen() {
       </View>
 
       <View style={styles.group}>
-        <Text style={labelStyle}>{t('settings.startViewLabel')}</Text>
-        <View style={ios ? [styles.card, { backgroundColor: colors.surface }] : undefined}>
-          <RadioList<StartView>
-            label={t('settings.startViewLabel')}
-            value={startView}
-            onChange={changeStartView}
-            options={startViewOptions.map((v) => ({ value: v, label: startViewLabel(v) }))}
-          />
-        </View>
+        <Abschnittstitel>{t('settings.startViewLabel')}</Abschnittstitel>
+        <RadioList<StartView>
+          label={t('settings.startViewLabel')}
+          value={startView}
+          onChange={changeStartView}
+          options={startViewOptions.map((v) => ({ value: v, label: startViewLabel(v) }))}
+        />
       </View>
 
       <View style={styles.group}>
-        <Text style={labelStyle}>{t('settings.priceGroupLabel')}</Text>
+        <Abschnittstitel>{t('settings.priceGroupLabel')}</Abschnittstitel>
         <SegmentedControl<PriceGroup>
           label={t('settings.priceGroupLabel')}
           value={group}
@@ -109,26 +102,13 @@ export function SettingsScreen() {
       </View>
 
       <View style={styles.group}>
-        <Text style={labelStyle}>{t('nav.canteen')}</Text>
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel={t('settings.canteenSelection')}
-          onPress={() => router.push('/canteen/auswahl')}
-          style={rowStyle}
-        >
-          <Text style={[styles.rowText, { color: colors.text }]}>{t('settings.canteenSelection')}</Text>
-          <Text style={[styles.rowText, { color: colors.textMuted }]}>›</Text>
-        </Pressable>
-        <View style={rowStyle}>
-          <Text style={[styles.rowText, styles.rowLabel, { color: colors.text }]}>
-            {t('settings.favoriteDishNotification')}
-          </Text>
-          <Switch
-            value={lieblingsHinweis}
-            onValueChange={(ein) => void schalteLieblingsHinweis(ein)}
-            accessibilityLabel={t('settings.favoriteDishNotification')}
-          />
-        </View>
+        <Abschnittstitel>{t('nav.canteen')}</Abschnittstitel>
+        <NavZeile label={t('settings.canteenSelection')} onPress={() => router.push('/canteen/auswahl')} />
+        <SchaltZeile
+          label={t('settings.favoriteDishNotification')}
+          value={lieblingsHinweis}
+          onValueChange={(ein) => void schalteLieblingsHinweis(ein)}
+        />
         {hinweisGesperrt ? (
           <Text accessibilityLiveRegion="polite" style={{ color: colors.textMuted }}>
             {t('settings.favoriteDishNotificationBlocked')}
@@ -137,24 +117,17 @@ export function SettingsScreen() {
       </View>
 
       <View style={styles.group}>
-        <Text style={labelStyle}>{t('settings.ticketLabel')}</Text>
-        <View style={rowStyle}>
-          <Text style={[styles.rowText, styles.rowLabel, { color: colors.text }]}>{t('settings.ticketBrightness')}</Text>
-          <Switch
-            value={ticketHell}
-            onValueChange={setTicketHell}
-            accessibilityLabel={t('settings.ticketBrightness')}
-          />
-        </View>
+        <Abschnittstitel>{t('settings.ticketLabel')}</Abschnittstitel>
+        <SchaltZeile label={t('settings.ticketBrightness')} value={ticketHell} onValueChange={setTicketHell} />
       </View>
 
       <View style={styles.group}>
-        <Text style={labelStyle}>{t('datenschutz.titel')}</Text>
+        <Abschnittstitel>{t('datenschutz.titel')}</Abschnittstitel>
         <Datenschutz />
       </View>
 
       <View style={styles.group}>
-        <Text style={labelStyle}>{t('settings.appLabel')}</Text>
+        <Abschnittstitel>{t('settings.appLabel')}</Abschnittstitel>
         {/* Aus dem installierten Build, nie aus dem JavaScript-Paket. */}
         <Text style={[styles.rowText, { color: colors.text }]}>
           {t('settings.version', { version: Application.nativeApplicationVersion ?? t('settings.nichtVerfuegbar') })}
@@ -162,15 +135,7 @@ export function SettingsScreen() {
         <Text style={[styles.rowText, { color: colors.text }]}>
           {t('settings.build', { build: Application.nativeBuildVersion ?? t('settings.nichtVerfuegbar') })}
         </Text>
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel={t('bibliotheken.titel')}
-          onPress={() => router.push('/more/bibliotheken')}
-          style={rowStyle}
-        >
-          <Text style={[styles.rowText, { color: colors.text }]}>{t('bibliotheken.titel')}</Text>
-          <Text style={[styles.rowText, { color: colors.textMuted }]}>›</Text>
-        </Pressable>
+        <NavZeile label={t('bibliotheken.titel')} onPress={() => router.push('/more/bibliotheken')} />
       </View>
 
       <DatenLoeschen />
@@ -179,21 +144,24 @@ export function SettingsScreen() {
   );
 }
 
+function NavZeile({ label, onPress }: { label: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={[styles.row, { borderBottomColor: colors.border }]}
+    >
+      <Text style={[styles.rowText, styles.rowLabel, { color: colors.text }]}>{label}</Text>
+      <AppSymbol name="weiter" size={18} color={colors.textMuted} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   group: { gap: 8 },
-  label: { fontSize: 13, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
-  labelIos: { paddingLeft: 4 },
-  card: { borderRadius: 16, paddingHorizontal: 14, overflow: 'hidden' },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 44,
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-  },
-  rowIos: { borderWidth: 0, borderRadius: 14, paddingHorizontal: 14 },
-  rowText: { fontSize: 16 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, borderBottomWidth: 1 },
+  rowText: { fontSize: 16, fontVariant: ['tabular-nums'] },
   rowLabel: { flex: 1, paddingVertical: 10 },
 });

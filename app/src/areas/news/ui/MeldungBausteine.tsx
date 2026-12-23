@@ -1,7 +1,8 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { useTheme } from '@/theme';
+import { RADIUS, useTheme } from '@/theme';
+import { SymbolText, type SymbolName } from '@/ui/AppSymbol';
 import type { Klassifizierung, Meldung } from '../api';
 import { zeitstempel } from '../zeitstempel';
 
@@ -10,22 +11,19 @@ import { zeitstempel } from '../zeitstempel';
 // Vorschau bindet genau diese Bausteine ein, keine Nachbildung (design.md D6).
 // Klassifizierung mit Symbol und Text, nie über Farbe allein (NEWS-F-080, UX-F-070).
 
-const SYMBOL: Record<Klassifizierung, string> = {
-  'fsr-news': '📣',
-  'fb-aktuelles': '🏛',
-  'event-erinnerung': '📅',
+const SYMBOL: Record<Klassifizierung, SymbolName> = {
+  'fsr-news': 'ankuendigung',
+  'fb-aktuelles': 'hochschule',
+  'event-erinnerung': 'termin',
 };
 
 export function KlassifizierungLabel({ klassifizierung }: { klassifizierung: Klassifizierung }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   return (
-    <Text style={[styles.label, { color: colors.textMuted }]}>
-      <Text importantForAccessibility="no" accessibilityElementsHidden>
-        {SYMBOL[klassifizierung]}{' '}
-      </Text>
+    <SymbolText symbol={SYMBOL[klassifizierung]} color={colors.textMuted}>
       {t(`news.klassifizierung.${klassifizierung}`)}
-    </Text>
+    </SymbolText>
   );
 }
 
@@ -71,9 +69,11 @@ export function PinSchalter({
       hitSlop={8}
       style={({ pressed }) => [styles.pin, { borderColor: colors.border }, pressed && styles.gedrueckt]}
     >
-      <Text style={[styles.pinText, { color: colors.text }]}>
-        {angepinnt ? `📌 ${t('news.loesen')}` : t('news.anpinnen')}
-      </Text>
+      {angepinnt ? (
+        <SymbolText symbol="angeheftet" size={15}>{t('news.loesen')}</SymbolText>
+      ) : (
+        <Text style={[styles.pinText, { color: colors.text }]}>{t('news.anpinnen')}</Text>
+      )}
     </Pressable>
   );
 }
@@ -93,7 +93,7 @@ export function MeldungKarte({
   const { t } = useTranslation();
   const { colors } = useTheme();
   return (
-    <View style={[styles.karte, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+    <View style={[styles.zeile, { borderBottomColor: colors.border }]}>
       <Pressable
         accessibilityRole="button"
         accessibilityHint={t('news.oeffnenHinweis')}
@@ -125,9 +125,9 @@ export function ZurueckgezogeneKarte({ titel, onLoesen }: { titel: string; onLoe
   const { t } = useTranslation();
   const { colors } = useTheme();
   return (
-    <View style={[styles.karte, { borderColor: colors.border }]}>
+    <View style={[styles.zeile, { borderBottomColor: colors.border }]}>
       <View style={styles.inhalt}>
-        <Text style={[styles.label, { color: colors.danger }]}>⊘ {t('news.zurueckgezogen')}</Text>
+        <SymbolText symbol="zurueckgezogen" color={colors.danger}>{t('news.zurueckgezogen')}</SymbolText>
         <Text style={[styles.titel, styles.durchgestrichen, { color: colors.textMuted }]}>{titel}</Text>
         <Text style={[styles.text, { color: colors.textMuted }]}>{t('news.zurueckgezogenHinweis')}</Text>
       </View>
@@ -161,16 +161,16 @@ export function MeldungInhalt({ meldung }: { meldung: Meldung }) {
 }
 
 const styles = StyleSheet.create({
-  karte: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, overflow: 'hidden' },
-  inhalt: { padding: 12, gap: 4 },
+  zeile: { borderBottomWidth: 1, paddingVertical: 12 },
+  inhalt: { gap: 4 },
   kopf: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
   label: { fontSize: 13 },
-  titel: { fontSize: 17, fontWeight: '600' },
+  titel: { fontSize: 18, fontWeight: '700' },
   text: { fontSize: 15, lineHeight: 21 },
   durchgestrichen: { textDecorationLine: 'line-through' },
-  aktionen: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 12, paddingBottom: 10 },
+  aktionen: { flexDirection: 'row', justifyContent: 'flex-end', paddingTop: 6 },
   pin: {
-    minHeight: 44, minWidth: 44, paddingHorizontal: 12, borderRadius: 8, borderWidth: 1,
+    minHeight: 44, minWidth: 44, paddingHorizontal: 12, borderRadius: RADIUS.bedienelement, borderWidth: 1,
     alignItems: 'center', justifyContent: 'center',
   },
   pinText: { fontSize: 15 },

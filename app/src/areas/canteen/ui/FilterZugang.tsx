@@ -38,9 +38,9 @@ export function FilterZugang() {
       hitSlop={8}
     >
       <Ionicons
-        name={aktiv ? 'funnel' : 'funnel-outline'}
+        name={aktiv ? 'funnel-sharp' : 'funnel-outline'}
         size={22}
-        color={aktiv ? colors.accent : colors.text}
+        color={aktiv ? colors.accentText : colors.text}
       />
     </Pressable>
   );

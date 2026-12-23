@@ -32,7 +32,7 @@ public static class SeedData
         await db.SaveChangesAsync(ct);
     }
 
-    static IEnumerable<MensaEintrag> Mensen()
+    internal static IEnumerable<MensaEintrag> Mensen()
     {
         // Öffnungszeiten stehen hier nicht mehr: sie werden seit der Ablösung von
         // INT-015 nicht gepflegt, sondern je Anfrage aus INT-020 bezogen
@@ -41,12 +41,12 @@ public static class SeedData
         [
             ("Mensa", "Hauptmensa", "341", 10, true),
             ("Kostbar", "Kostbar", "456", 20, false),
-            ("Sonnen", "Mensa Sonnenstrasse", "455", 40, false),
-            ("Sued", "Mensa Sued", "342", 50, false),
-            ("Max", "Max-Ophuels-Platz", "453", 60, false),
-            ("Arch", "Archeteria Campus Sued", "452", 80, false),
-            ("Soest", "Mensaforum Soest", "451", 90, false),
-            ("Foodfakultaet", "Food Fakultaet", "474", 100, false),
+            ("Sonnen", "Mensa Sonnenstraße", "455", 40, false),
+            ("Sued", "Mensa Süd", "342", 50, false),
+            ("Max", "Max-Ophüls-Platz", "453", 60, false),
+            ("Arch", "Archeteria Campus Süd", "452", 80, false),
+            ("Soest", "Mensaforum Soest", "482", 90, false),
+            ("Foodfakultaet", "Food Fakultät", "474", 100, false),
             ("Galerie", "Galerie", "451", 120, false),
         ];
         return rows.Select(r => new MensaEintrag

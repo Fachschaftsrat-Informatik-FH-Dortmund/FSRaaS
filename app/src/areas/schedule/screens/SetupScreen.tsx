@@ -1,10 +1,11 @@
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { NurFuerBerechtigte } from '@/auth/NurFuerBerechtigte';
 import { useTheme } from '@/theme';
+import { Abschnittstitel, Eingabefeld, Kaestchen } from '@/ui/Bedienelemente';
 import { AppButton, MessageView } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 import { AsyncStates } from '@/ui/state/AsyncStates';
@@ -105,13 +106,12 @@ function Einrichtung() {
                   Platzhalter verschwindet mit dem ersten Zeichen; wer die
                   Eingabe später wieder aufnimmt, sähe dann ein unbeschriftetes
                   Feld. */}
-              <Text style={[styles.titel, { color: colors.textMuted }]}>{t('schedule.endpunkteSucheLabel')}</Text>
-              <TextInput
+              <Text style={[styles.feldLabel, { color: colors.textMuted }]}>{t('schedule.endpunkteSucheLabel')}</Text>
+              <Eingabefeld
                 accessibilityLabel={t('schedule.endpunkteSucheLabel')}
                 placeholder={t('schedule.endpunkteSuchePlatzhalter')}
                 value={suchtext}
                 onChangeText={setSuchtext}
-                style={[styles.input, { borderColor: colors.border, color: colors.text }]}
               />
 
               <EndpunktListe
@@ -144,9 +144,7 @@ function EndpunktListe({
     <View style={styles.abschnitt}>
       {gruppen.map((gruppe) => (
         <View key={gruppe.schluessel} style={styles.abschnitt}>
-          <Text style={[styles.titel, { color: colors.textMuted }]}>
-            {t(`schedule.endpunktGruppe.${gruppe.schluessel}`)}
-          </Text>
+          <Abschnittstitel>{t(`schedule.endpunktGruppe.${gruppe.schluessel}`)}</Abschnittstitel>
           {gruppe.eintraege.map((eintrag) => {
             const aktiv = gewaehlt.includes(eintrag.sname);
             return (
@@ -158,9 +156,7 @@ function EndpunktListe({
                 onPress={() => onUmschalten(eintrag.sname)}
                 style={[styles.zeile, { borderBottomColor: colors.border }]}
               >
-                <Text style={{ color: aktiv ? colors.accent : colors.border, fontSize: 18, width: 24 }}>
-                  {aktiv ? '☑' : '☐'}
-                </Text>
+                <Kaestchen an={aktiv} />
                 <Text style={[styles.zeileText, { color: colors.text }]}>{eintrag.name}</Text>
               </Pressable>
             );
@@ -173,15 +169,14 @@ function EndpunktListe({
 
 const styles = StyleSheet.create({
   abschnitt: { gap: 10, marginBottom: 8 },
-  titel: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
+  feldLabel: { fontSize: 14 },
   zeile: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     minHeight: 44,
     paddingVertical: 6,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 1,
   },
   zeileText: { fontSize: 15, flex: 1 },
-  input: { minHeight: 44, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, fontSize: 16 },
 });

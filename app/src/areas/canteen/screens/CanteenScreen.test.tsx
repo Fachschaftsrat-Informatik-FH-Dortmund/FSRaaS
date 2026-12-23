@@ -159,6 +159,7 @@ function qr(
 }
 
 const leer = () => qr([]);
+const VERSTECKT = { includeHiddenElements: true };
 
 let client: QueryClient;
 
@@ -246,15 +247,17 @@ describe('MENSA-F-010 / MENSA-F-030 / MENSA-F-220 Gerichte des Tages mit dem Pre
     renderScreen();
     await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
     expect(screen.getByText('Vegan')).toBeTruthy();
-    expect(screen.getByText('Studierende 3,30 €')).toBeTruthy();
-    expect(screen.queryByText(/Gäste 6,50/)).toBeNull();
+    expect(screen.getByText('3,30 €')).toBeTruthy();
+    expect(screen.getByText('Studierende')).toBeTruthy();
+    expect(screen.queryByText(/6,50/)).toBeNull();
     expect(screen.getByText(/Zusatzstoffe: Weizen/)).toBeTruthy();
   });
 
   it('zeigt für Mitarbeitende den Mitarbeitenden-Preis', async () => {
     mockGroup = 'staff';
     renderScreen();
-    await waitFor(() => expect(screen.getByText('Mitarbeitende 5,40 €')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('5,40 €')).toBeTruthy());
+    expect(screen.getByText('Mitarbeitende')).toBeTruthy();
   });
 });
 
@@ -293,7 +296,7 @@ describe('Gerichtsangaben — Kategorie, Bezeichnung, Preise, Zusatzstoffe', () 
     };
     renderScreen();
     await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
-    expect(screen.getByText('Gäste 6,50 €')).toBeTruthy();
+    expect(screen.getByText('6,50 €')).toBeTruthy();
     expect(screen.getByText(/Allergene: Weizen/)).toBeTruthy();
     expect(screen.getByText(/Zusatzstoffe: Farbstoff/)).toBeTruthy();
   });
@@ -333,6 +336,13 @@ describe('Anzeige der CO₂-Klasse am Gericht', () => {
     renderScreen();
     await waitFor(() => expect(screen.getByText('CO₂-Klasse A')).toBeTruthy());
     expect(screen.getByText('Klimateller')).toBeTruthy();
+  });
+
+  it('nennt den Klimateller nur einmal, wenn die Quelle ihn auch als Kennzeichnung führt', async () => {
+    mockPlaene = { Mensa: qr([gericht({ co2Klasse: 'A', kennzeichnungen: ['Vegan', 'Klimateller'] })]) };
+    renderScreen();
+    await waitFor(() => expect(screen.getByText('Vegan')).toBeTruthy());
+    expect(screen.getAllByText(/Klimateller/)).toHaveLength(1);
   });
 });
 
@@ -375,21 +385,21 @@ describe('MENSA-F-018 / MENSA-F-025 Abschnitt je Mensa, Angaben der Abschnitts-M
     renderScreen();
     await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
     // Bolognese im Hauptmensa-Abschnitt (3,30), Curry im Süd-Abschnitt (9,90) — beide gleichzeitig.
-    expect(screen.getByText('Studierende 3,30 €')).toBeTruthy();
-    expect(screen.getByText('Studierende 9,90 €')).toBeTruthy();
+    expect(screen.getByText('3,30 €')).toBeTruthy();
+    expect(screen.getByText('9,90 €')).toBeTruthy();
 
     // Aktive Mensa wechseln ändert die Preise/Positionen nicht.
     fireEvent.press(screen.getByLabelText('Mensa Süd'));
-    await waitFor(() => expect(screen.getByText('Studierende 9,90 €')).toBeTruthy());
-    expect(screen.getByText('Studierende 3,30 €')).toBeTruthy();
+    await waitFor(() => expect(screen.getByText('9,90 €')).toBeTruthy());
+    expect(screen.getByText('3,30 €')).toBeTruthy();
   });
 });
 
 describe('Einheitliche Blätter-Symbole', () => {
   it('zeigt an den Tages-Pfeilen das gemeinsame Symbolpaar', () => {
     renderScreen();
-    expect(within(screen.getByLabelText('Vorheriger Tag')).getByText('chevron-back')).toBeTruthy();
-    expect(within(screen.getByLabelText('Nächster Tag')).getByText('chevron-forward')).toBeTruthy();
+    expect(within(screen.getByLabelText('Vorheriger Tag')).getByText('chevron-back-sharp')).toBeTruthy();
+    expect(within(screen.getByLabelText('Nächster Tag')).getByText('chevron-forward-sharp')).toBeTruthy();
   });
 });
 
@@ -586,7 +596,7 @@ describe('Wiedereröffnungshinweis an der geschlossenen Mensa', () => {
     mockOeffnung.Sued = immerGeschlossen();
     renderScreen();
     await waitFor(() => expect(screen.getByText('Bolognese')).toBeTruthy());
-    expect(screen.getByText(/Wieder geöffnet am Sonntag\. \(20\.09\.\)$/)).toBeTruthy();
+    expect(screen.getByText(/Wieder geöffnet am Sonntag, 20\.09\.$/)).toBeTruthy();
   });
 
   it('nennt ihn auch für eine Mensa, für die grundsätzlich kein Speiseplan geführt wird', async () => {
@@ -898,7 +908,7 @@ describe('Chip-Leiste zeigt Gruppen der aktiven Gruppierung', () => {
     // Reihenfolge im Baum: günstigeres Gericht zuerst (aufsteigend nach Preis).
     const namen = screen.getAllByText(/^(Suppe|Steak)$/).map((n) => n.props.children);
     expect(namen).toEqual(['Suppe', 'Steak']);
-    expect(screen.getByText('Studierende 2,20 €')).toBeTruthy();
+    expect(screen.getByText('2,20 €')).toBeTruthy();
   });
 
   it('zeigt bei Gruppierung „nach Kategorie" Kategorie-Chips statt Mensa-Chips', async () => {
@@ -934,14 +944,16 @@ describe('Anzeige von Gesamtbewertung und Bewertungsanzahl in der Übersicht', (
   it('zeigt die gerundete Stufe als Symbol mit Anzahl und Vorlesetext', async () => {
     mockUebersichten = new Map([['bolognese', uebersicht(2.4, 12)]]);
     renderScreen();
-    expect(await screen.findByText('👍 12')).toBeTruthy();
-    expect(screen.getByLabelText('Bewertung: gut, 12 Bewertungen')).toBeTruthy();
+    const anzeige = await screen.findByLabelText('Bewertung: gut, 12 Bewertungen');
+    expect(within(anzeige).getByText('12')).toBeTruthy();
+    expect(within(anzeige).getAllByTestId('symbol-daumenHoch', VERSTECKT)).toHaveLength(1);
   });
 
-  it.each([[1.4, '👎 1'], [2.5, '👍👍 1']])('rundet %s auf %s', async (durchschnitt, text) => {
+  it.each([[1.4, 'daumenRunter', 1], [2.5, 'daumenHoch', 2]])('rundet %s auf %s', async (durchschnitt, symbol, zahl) => {
     mockUebersichten = new Map([['bolognese', uebersicht(durchschnitt, 1)]]);
     renderScreen();
-    expect(await screen.findByText(text)).toBeTruthy();
+    await screen.findByText('Bolognese');
+    expect(screen.getAllByTestId(`symbol-${symbol}`, VERSTECKT)).toHaveLength(zahl);
   });
 
   it('zeigt bei einem unbewerteten Gericht nichts', async () => {
@@ -974,14 +986,15 @@ describe('Lieblingsgericht aus Höchstbewertung', () => {
   it('kennzeichnet das Gericht mit eigener Höchstbewertung auch mit Text', async () => {
     mockStufen = { bolognese: 3 };
     renderScreen();
-    expect(await screen.findByText('♥ Lieblingsgericht')).toBeTruthy();
+    expect(await screen.findByText('Lieblingsgericht')).toBeTruthy();
+    expect(screen.getByTestId('symbol-lieblingsgericht', VERSTECKT)).toBeTruthy();
   });
 
   it('kennzeichnet eine niedrigere eigene Stufe nicht', async () => {
     mockStufen = { bolognese: 2 };
     renderScreen();
     await screen.findByText('Bolognese');
-    expect(screen.queryByText('♥ Lieblingsgericht')).toBeNull();
+    expect(screen.queryByText('Lieblingsgericht')).toBeNull();
   });
 });
 
@@ -1171,6 +1184,57 @@ describe('Sichtbare Fehlermeldung beim Ladefehler', () => {
     mockPlaene.Mensa = qr([]);
     renderScreen();
     await waitFor(() => expect(screen.getByText(/Speiseplan konnte nicht geladen werden/)).toBeTruthy());
+    expect(screen.queryByText('Heute kein Angebot')).toBeNull();
+  });
+});
+
+/** Alle gewählten Mensen sind zu; die Vorausschau nennt je Mensa den ersten Öffnungstag. */
+function allesGeschlossen(hauptmensa: string | null, sued: string | null) {
+  mockSelection = { ids: ['Mensa', 'Sued'], loaded: true, toggle: jest.fn(), move: jest.fn() };
+  mockPlaene = { Mensa: qr([], {}, hauptmensa), Sued: qr([], {}, sued) };
+  mockOeffnung = {
+    Mensa: immerGeschlossen({ grund: 'Betriebsferien' }),
+    Sued: immerGeschlossen(),
+  };
+}
+
+describe('Schließtag aller gewählten Mensen', () => {
+  it('Ferien: nennt die Schließung als Hauptaussage und bietet den Sprung zum frühesten Tag an', async () => {
+    allesGeschlossen('2027-01-11', '2027-01-04');
+    renderScreen();
+    expect(await screen.findByText('Geschlossen bis 3. Januar')).toBeTruthy();
+    expect(screen.getByText(/Hauptmensa hat an diesem Tag geschlossen\. Betriebsferien\./)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Zum 4. Januar' })).toBeTruthy();
+    expect(screen.queryByText(/kein Angebot|kein Speiseplan/)).toBeNull();
+  });
+
+  it('Sprung ausgelöst: zeigt den Speiseplan des genannten Tages', async () => {
+    allesGeschlossen('2027-01-04', '2027-01-04');
+    renderScreen();
+    const sprung = await screen.findByRole('button', { name: 'Zum 4. Januar' });
+    mockPlaene = { Mensa: qr([gericht()]), Sued: qr([]) };
+    mockOeffnung = { Mensa: wochenplanMit('11:30 - 14:45'), Sued: wochenplanMit('12:00 - 14:00') };
+    fireEvent.press(sprung);
+    expect(await screen.findByText('Montag, 04.01.2027')).toBeTruthy();
+    expect(screen.getByText('Bolognese')).toBeTruthy();
+  });
+
+  it('Kein Wiedereröffnungstag bekannt: kein Sprung', async () => {
+    allesGeschlossen(null, null);
+    renderScreen();
+    expect(await screen.findByText('Mensen geschlossen')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Zum / })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Alle Mensen anzeigen' })).toBeTruthy();
+  });
+});
+
+describe('Leerzustand nennt den angezeigten Tag', () => {
+  it('Leerzustand an einem anderen Tag spricht von „an diesem Tag"', async () => {
+    mockPlaene = { Mensa: qr([]) };
+    renderScreen();
+    expect(await screen.findByText('Heute kein Angebot')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Nächster Tag'));
+    expect(await screen.findByText('An diesem Tag kein Angebot')).toBeTruthy();
     expect(screen.queryByText('Heute kein Angebot')).toBeNull();
   });
 });

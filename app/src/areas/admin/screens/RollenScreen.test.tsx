@@ -74,7 +74,7 @@ describe('ADMIN-F-080 Aussperrschutz (Rückmeldung in der App)', () => {
     );
     renderScreen();
 
-    fireEvent.press(screen.getByText('✓ FSR-Redaktion'));
+    fireEvent.press(screen.getByRole('checkbox', { name: 'FSR-Redaktion', checked: true }));
     fireEvent.press(screen.getByText('Rollen speichern'));
 
     expect(await screen.findByText(/Die letzte verbleibende FSR-Redaktions-Rolle kann nicht entzogen werden/)).toBeTruthy();

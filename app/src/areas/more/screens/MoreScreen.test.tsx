@@ -66,3 +66,13 @@ describe('ADMIN-F-020 Verwaltungsbereich nur mit Verwaltungsrolle sichtbar', () 
     expect(screen.getByText('Verwaltung & Redaktion')).toBeTruthy();
   });
 });
+
+describe('Symbole aus einem Symbolsatz statt Emojis', () => {
+  it('jeder Eintrag trägt sein Symbol neben dem Text', () => {
+    mockHasAdminRole = true;
+    renderScreen();
+    for (const name of ['ticket', 'links', 'einstellungen', 'verwaltung']) {
+      expect(screen.getByTestId(`symbol-${name}`, { includeHiddenElements: true })).toBeTruthy();
+    }
+  });
+});

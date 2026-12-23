@@ -4,10 +4,12 @@ import { useTranslation } from 'react-i18next';
 
 import { zeitstempel } from '@/areas/news/zeitstempel';
 import { useTheme } from '@/theme';
+import { Abschnittstitel } from '@/ui/Bedienelemente';
 import { AppButton } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 import { AsyncStates } from '@/ui/state/AsyncStates';
 import { AdminGate } from '../ui/AdminGate';
+import { Spalte } from '../ui/Spalte';
 import { useMeldungenRedaktion, type Meldungsentwurf } from '../api';
 
 // Requirement „Meldungsredaktion für FSR-News": alle Meldungen der Redaktion,
@@ -25,6 +27,7 @@ export function MeldungenScreen() {
   return (
     <AdminGate>
       <Screen scroll>
+        <Spalte>
         <View style={styles.kopf}>
           <AppButton label={t('admin.meldungen.neu')} onPress={neu} />
         </View>
@@ -51,6 +54,7 @@ export function MeldungenScreen() {
             </View>
           )}
         </AsyncStates>
+        </Spalte>
       </Screen>
     </AdminGate>
   );
@@ -69,9 +73,7 @@ function Gruppe({
   const { colors } = useTheme();
   return (
     <View style={styles.gruppe}>
-      <Text style={[styles.gruppeTitel, { color: colors.textMuted }]} accessibilityRole="header">
-        {titel}
-      </Text>
+      <Abschnittstitel>{titel}</Abschnittstitel>
       {eintraege.map((m) => (
         <Pressable
           key={m.id}
@@ -97,9 +99,8 @@ const styles = StyleSheet.create({
   kopf: { alignItems: 'flex-start' },
   gruppen: { gap: 20 },
   gruppe: { gap: 0 },
-  gruppeTitel: { fontSize: 13, fontWeight: '600', textTransform: 'uppercase', marginBottom: 4 },
-  zeile: { minHeight: 44, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, gap: 2 },
+  zeile: { minHeight: 44, paddingVertical: 10, borderBottomWidth: 1, gap: 2 },
   zeileTitel: { fontSize: 17 },
-  zeileInfo: { fontSize: 13 },
+  zeileInfo: { fontSize: 13, fontVariant: ['tabular-nums'] },
   gedrueckt: { opacity: 0.6 },
 });

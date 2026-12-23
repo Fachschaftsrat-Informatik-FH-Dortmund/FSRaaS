@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import Ionicons from "@react-native-vector-icons/ionicons";
 
-import { useTheme } from '@/theme';
-import { GlassSurface } from '@/ui/GlassSurface';
+import { RADIUS, useTheme } from '@/theme';
+import { AppSymbol } from '@/ui/AppSymbol';
+import { SchaltZeile } from '@/ui/Bedienelemente';
+import { GlassSurface, useLiquidGlassActive } from '@/ui/GlassSurface';
 import { AppButton } from '@/ui/primitives';
 import { useAnsichtEinstellungen } from '../ansichtEinstellungen';
 import { useEinblendungsStand } from '../einblendungsStand';
@@ -33,7 +35,7 @@ export function VerwaltungsblattZugang() {
         style={styles.zugang}
         hitSlop={8}
       >
-        <Ionicons name="settings-outline" size={22} color={colors.accent} />
+        <Ionicons name="settings-sharp" size={22} color={colors.accentText} />
       </Pressable>
       <VerwaltungsBlatt sichtbar={offen} onSchliessen={() => setOffen(false)} />
     </>
@@ -46,6 +48,7 @@ function VerwaltungsBlatt({ sichtbar, onSchliessen }: { sichtbar: boolean; onSch
   const { t } = useTranslation();
   const { colors } = useTheme();
   const router = useRouter();
+  const glas = useLiquidGlassActive();
   const {
     einstellungen,
     loaded,
@@ -72,15 +75,15 @@ function VerwaltungsBlatt({ sichtbar, onSchliessen }: { sichtbar: boolean; onSch
       transparent
       onRequestClose={schliessenUndZuruecksetzen}
     >
-      <Pressable style={styles.hintergrund} onPress={schliessenUndZuruecksetzen} accessibilityLabel={t('schedule.verwaltungSchliessen')} />
+      <Pressable style={[styles.hintergrund, { backgroundColor: colors.scrim }]} onPress={schliessenUndZuruecksetzen} accessibilityLabel={t('schedule.verwaltungSchliessen')} />
       <GlassSurface
         bordered
         fallbackBackground={colors.background}
-        style={[styles.blatt, Platform.OS === 'ios' && styles.blattIos]}
+        style={[styles.blatt, glas && styles.blattIos]}
       >
-        {Platform.OS === 'ios' ? (
+        {glas ? (
           <View
-            style={[styles.grabber, { backgroundColor: colors.border }]}
+            style={[styles.grabberIos, { backgroundColor: colors.border }]}
             accessibilityElementsHidden
             importantForAccessibility="no"
           />
@@ -89,60 +92,62 @@ function VerwaltungsBlatt({ sichtbar, onSchliessen }: { sichtbar: boolean; onSch
           <>
             <Text style={[styles.titel, { color: colors.text }]}>{t('schedule.verwaltungTitel')}</Text>
 
-            <SchalterZeile
-              label={t('schedule.filterZeitachse')}
-              wert={loaded ? einstellungen.zeitachse : true}
-              onChange={toggleZeitachse}
-            />
-            <SchalterZeile
-              label={t('schedule.verwaltungSprungZuHeute')}
-              wert={loaded ? einstellungen.sprungZuHeute : true}
-              onChange={toggleSprungZuHeute}
-            />
-            {/* Requirement „Farbwahl je Termin": Farbautomatik abschaltbar, ohne
-                bereits gesetzte Farben zu verlieren (`ansichtEinstellungen.ts`). */}
-            <SchalterZeile
-              label={t('schedule.verwaltungFarbautomatik')}
-              wert={loaded ? einstellungen.farbautomatik : true}
-              onChange={toggleFarbautomatik}
-            />
-            {/* Requirement „Einblenden aller Veranstaltungen gewählter Module". */}
-            <SchalterZeile
-              label={t('schedule.verwaltungAlternativen')}
-              wert={einblendung.alternativen}
-              onChange={toggleAlternativen}
-            />
-            {/* Requirement „Einblenden nicht gewählter Veranstaltungen". */}
-            <SchalterZeile
-              label={t('schedule.verwaltungAlleEinblenden')}
-              wert={einblendung.alle}
-              onChange={toggleAlle}
-            />
+            <View>
+              <SchaltZeile
+                label={t('schedule.filterZeitachse')}
+                value={loaded ? einstellungen.zeitachse : true}
+                onValueChange={toggleZeitachse}
+              />
+              <SchaltZeile
+                label={t('schedule.verwaltungSprungZuHeute')}
+                value={loaded ? einstellungen.sprungZuHeute : true}
+                onValueChange={toggleSprungZuHeute}
+              />
+              {/* Requirement „Farbwahl je Termin": Farbautomatik abschaltbar, ohne
+                  bereits gesetzte Farben zu verlieren (`ansichtEinstellungen.ts`). */}
+              <SchaltZeile
+                label={t('schedule.verwaltungFarbautomatik')}
+                value={loaded ? einstellungen.farbautomatik : true}
+                onValueChange={toggleFarbautomatik}
+              />
+              {/* Requirement „Einblenden aller Veranstaltungen gewählter Module". */}
+              <SchaltZeile
+                label={t('schedule.verwaltungAlternativen')}
+                value={einblendung.alternativen}
+                onValueChange={toggleAlternativen}
+              />
+              {/* Requirement „Einblenden nicht gewählter Veranstaltungen". */}
+              <SchaltZeile
+                label={t('schedule.verwaltungAlleEinblenden')}
+                value={einblendung.alle}
+                onValueChange={toggleAlle}
+              />
+            </View>
 
-            <AppButton
-              variant="secondary"
-              label={t('schedule.pruefungen.titel')}
-              onPress={() => {
-                schliessenUndZuruecksetzen();
-                router.push('/pruefungen');
-              }}
-            />
-            <AppButton
-              variant="secondary"
-              label={t('schedule.export.titel')}
-              onPress={() => {
-                schliessenUndZuruecksetzen();
-                router.push('/export');
-              }}
-            />
-            <AppButton variant="secondary" label={t('schedule.planLeeren')} onPress={() => setAktion('leeren')} />
-            <AppButton
-              variant="secondary"
-              label={t('schedule.planZuruecksetzen')}
-              onPress={() => setAktion('zuruecksetzen')}
-            />
+            <View>
+              <AktionsZeile
+                label={t('schedule.pruefungen.titel')}
+                onPress={() => {
+                  schliessenUndZuruecksetzen();
+                  router.push('/pruefungen');
+                }}
+              />
+              <AktionsZeile
+                label={t('schedule.export.titel')}
+                onPress={() => {
+                  schliessenUndZuruecksetzen();
+                  router.push('/export');
+                }}
+              />
+              <AktionsZeile zerstoerend label={t('schedule.planLeeren')} onPress={() => setAktion('leeren')} />
+              <AktionsZeile
+                zerstoerend
+                label={t('schedule.planZuruecksetzen')}
+                onPress={() => setAktion('zuruecksetzen')}
+              />
+            </View>
 
-            <AppButton label={t('schedule.verwaltungSchliessen')} onPress={schliessenUndZuruecksetzen} />
+            <AppButton variant="secondary" label={t('schedule.verwaltungSchliessen')} onPress={schliessenUndZuruecksetzen} />
           </>
         ) : (
           <LoeschBestaetigung
@@ -192,10 +197,10 @@ function LoeschBestaetigung({
       <Text style={{ color: colors.textMuted }}>
         {istLeeren ? t('schedule.planLeerenFrage') : t('schedule.planZuruecksetzenFrage')}
       </Text>
-      <SchalterZeile
+      <SchaltZeile
         label={t('schedule.planLeerenEigeneMitentfernen')}
-        wert={eigeneMitentfernen}
-        onChange={() => setEigeneMitentfernen((v) => !v)}
+        value={eigeneMitentfernen}
+        onValueChange={setEigeneMitentfernen}
       />
       <AppButton
         variant="destructive"
@@ -207,23 +212,28 @@ function LoeschBestaetigung({
   );
 }
 
-function SchalterZeile({ label, wert, onChange }: { label: string; wert: boolean; onChange: () => void }) {
+function AktionsZeile({ label, onPress, zerstoerend }: { label: string; onPress: () => void; zerstoerend?: boolean }) {
   const { colors } = useTheme();
   return (
-    <View style={styles.schalterZeile}>
-      <Text style={[styles.schalterText, { color: colors.text }]}>{label}</Text>
-      <Switch accessibilityLabel={label} value={wert} onValueChange={onChange} />
-    </View>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={[styles.aktionsZeile, { borderBottomColor: colors.border }]}
+    >
+      <Text style={[styles.aktionsText, { color: zerstoerend ? colors.danger : colors.text }]}>{label}</Text>
+      {zerstoerend ? null : <AppSymbol name="weiter" color={colors.textMuted} />}
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   zugang: { minWidth: 40, minHeight: 40, alignItems: 'center', justifyContent: 'center' },
-  hintergrund: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
-  blatt: { borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, gap: 12 },
+  hintergrund: { flex: 1 },
+  blatt: { borderTopLeftRadius: RADIUS.flaeche, borderTopRightRadius: RADIUS.flaeche, padding: 20, gap: 12 },
   blattIos: { borderRadius: 28, marginHorizontal: 10, marginBottom: 12 },
-  grabber: { width: 36, height: 5, borderRadius: 3, alignSelf: 'center', marginBottom: 2 },
+  grabberIos: { width: 36, height: 5, borderRadius: 3, alignSelf: 'center', marginBottom: 2 },
   titel: { fontSize: 17, fontWeight: '700' },
-  schalterZeile: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 12 },
-  schalterText: { flex: 1 },
+  aktionsZeile: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, borderBottomWidth: 1 },
+  aktionsText: { flex: 1, fontSize: 16 },
 });

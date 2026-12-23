@@ -228,6 +228,8 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
+const VERSTECKT = { includeHiddenElements: true };
+
 describe('Fünf-Tage-Ansicht', () => {
   it('zeigt mindestens Montag bis Freitag in der Wochentagsleiste', async () => {
     await seed([ANALYSIS]);
@@ -318,8 +320,8 @@ describe('Einheitliche Blätter-Symbole', () => {
     await seed([ANALYSIS]);
     await zeige();
 
-    expect(within(screen.getByLabelText('Vorige Woche')).getByText('chevron-back')).toBeTruthy();
-    expect(within(screen.getByLabelText('Nächste Woche')).getByText('chevron-forward')).toBeTruthy();
+    expect(within(screen.getByLabelText('Vorige Woche')).getByText('chevron-back-sharp')).toBeTruthy();
+    expect(within(screen.getByLabelText('Nächste Woche')).getByText('chevron-forward-sharp')).toBeTruthy();
   });
 });
 
@@ -599,7 +601,7 @@ describe('Hinweis bei Semesterwechsel', () => {
 
     await waitFor(() =>
       expect(
-        screen.getByText('Das Lehrangebot hat sich geändert. Prüfe deine Endpunktauswahl und deine Gruppenkennung.'),
+        screen.getByText('Das Lehrangebot hat sich geändert. Prüfe deinen Studiengang und deine Gruppenkennung.'),
       ).toBeTruthy(),
     );
 
@@ -616,7 +618,7 @@ describe('Hinweis bei Semesterwechsel', () => {
 
     await waitFor(() =>
       expect(
-        screen.getByText('Das Lehrangebot hat sich geändert. Prüfe deine Endpunktauswahl und deine Gruppenkennung.'),
+        screen.getByText('Das Lehrangebot hat sich geändert. Prüfe deinen Studiengang und deine Gruppenkennung.'),
       ).toBeTruthy(),
     );
   });
@@ -690,7 +692,7 @@ describe('Kein selbsttätiges Entfernen des Stundenplans', () => {
 
     await waitFor(() =>
       expect(
-        screen.getByText('Das Lehrangebot hat sich geändert. Prüfe deine Endpunktauswahl und deine Gruppenkennung.'),
+        screen.getByText('Das Lehrangebot hat sich geändert. Prüfe deinen Studiengang und deine Gruppenkennung.'),
       ).toBeTruthy(),
     );
     fireEvent.press(screen.getByLabelText('Passt so'));
@@ -762,7 +764,7 @@ describe('Kennzeichnung eines leeren Wochentags', () => {
     __resetEinrichtungForTest();
     await zeige();
 
-    expect(screen.getByText('Noch keine Einrichtung')).toBeTruthy();
+    expect(screen.getByText('Noch kein Stundenplan')).toBeTruthy();
     expect(screen.queryByText('Kein Termin an diesem Tag')).toBeNull();
   });
 
@@ -1261,7 +1263,8 @@ describe('Unterscheidung abgeleiteter Angaben von Quelldaten', () => {
     await zeige();
 
     expect(screen.getByTestId('schlussZeile')).toBeTruthy();
-    expect(screen.getByText('◇ Andere Gruppe')).toBeTruthy();
+    expect(screen.getByTestId('symbol-gruppenfremd', VERSTECKT)).toBeTruthy();
+    expect(screen.getByText('Andere Gruppe')).toBeTruthy();
     expect(screen.getByText('V · A.2.02')).toBeTruthy();
   });
 
@@ -1270,7 +1273,8 @@ describe('Unterscheidung abgeleiteter Angaben von Quelldaten', () => {
     await zeige();
 
     expect(screen.getByText('Deaktiviert')).toBeTruthy();
-    expect(screen.getByText('◇ Andere Gruppe')).toBeTruthy();
+    expect(screen.getByTestId('symbol-gruppenfremd', VERSTECKT)).toBeTruthy();
+    expect(screen.getByText('Andere Gruppe')).toBeTruthy();
   });
 
   it('zeigt in einer zu kleinen Kachel nur das Symbol neben der Uhrzeit, der Vorlesetext trägt den Text', async () => {
@@ -1278,7 +1282,8 @@ describe('Unterscheidung abgeleiteter Angaben von Quelldaten', () => {
     await zeige();
 
     expect(screen.queryByTestId('schlussZeile')).toBeNull();
-    expect(screen.getByText('◇')).toBeTruthy();
+    expect(screen.getByTestId('symbol-gruppenfremd', VERSTECKT)).toBeTruthy();
+    expect(screen.queryByText('Andere Gruppe')).toBeNull();
     expect(screen.getByText('08:00–08:30')).toBeTruthy();
     expect(screen.getByText('Praktikum')).toBeTruthy();
     expect(screen.getByLabelText(/Praktikum · Andere Gruppe/)).toBeTruthy();
@@ -1327,7 +1332,8 @@ describe('Visuelle Kennzeichnung von Prüfungsterminen', () => {
     await zeige();
 
     const kachel = screen.getByTestId('kachel-pruefung');
-    expect(within(kachel).getByText('✎ Prüfung · A.E.01')).toBeTruthy();
+    expect(within(kachel).getByTestId('symbol-pruefung', VERSTECKT)).toBeTruthy();
+    expect(within(kachel).getByText('Prüfung · A.E.01')).toBeTruthy();
     expect(kachel.props.accessibilityLabel).toContain('Analysis Klausur · Prüfung · A.E.01');
     expect(StyleSheet.flatten(kachel.props.style).borderWidth).toBe(4);
   });

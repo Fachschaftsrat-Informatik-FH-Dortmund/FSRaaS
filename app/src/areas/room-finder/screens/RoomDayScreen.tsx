@@ -64,7 +64,6 @@ function Tagesbelegung() {
     return (
       <Screen tight>
         <MessageView
-          symbol="?"
           title={t('raum.tag.unbekanntTitel')}
           body={t('raum.tag.unbekanntHinweis', { roomId })}
         />
@@ -119,6 +118,6 @@ function Tagesbelegung() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   ueberschrift: { fontSize: 20, fontWeight: '700', paddingBottom: 12 },
-  zeit: { fontSize: 16, fontWeight: '600' },
-  liste: { gap: 8, paddingBottom: 24 },
+  zeit: { fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  liste: { paddingBottom: 24 },
 });

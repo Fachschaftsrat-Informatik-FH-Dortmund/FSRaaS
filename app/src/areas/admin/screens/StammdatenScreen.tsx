@@ -1,14 +1,16 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppError } from '@/errors/AppError';
 import { useTheme } from '@/theme';
+import { Abschnittstitel, Eingabefeld, SchaltZeile } from '@/ui/Bedienelemente';
 import { AppButton, SegmentedControl } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 import { AsyncStates } from '@/ui/state/AsyncStates';
 import { AdminGate } from '../ui/AdminGate';
 import { Meldung } from '../ui/Meldung';
+import { Spalte } from '../ui/Spalte';
 import { useEntfernenRueckfrage } from '../ui/useEntfernenRueckfrage';
 import { useAdminApi, type Stammdaten } from '../api';
 import { parseGanzzahl } from '../zahl';
@@ -84,9 +86,11 @@ export function StammdatenScreen() {
   return (
     <AdminGate>
       <Screen scroll>
+        <Spalte>
         <AsyncStates query={stammdaten} isEmpty={() => false} emptyNextStep={t('admin.stammdaten.emptyNextStep')}>
           {({ daten, etag }) => <Editor daten={daten} etag={etag} speichern={stammdatenSpeichern} />}
         </AsyncStates>
+        </Spalte>
       </Screen>
     </AdminGate>
   );
@@ -171,7 +175,7 @@ function Editor({
     <View style={styles.wrap}>
       <Abschnitt titel={t('admin.stammdaten.mensen')}>
         {entwurf.mensen.map((m, i) => (
-          <View key={`mensa-${i}`} style={[styles.karte, { borderColor: colors.border }]}>
+          <View key={`mensa-${i}`} style={[styles.eintrag, { borderBottomColor: colors.border }]}>
             <Feld label={t('admin.stammdaten.mensaId')} value={m.id} onChange={(v) => setMensa(i, { id: v })} />
             <Feld label={t('admin.stammdaten.name')} value={m.name} onChange={(v) => setMensa(i, { name: v })} />
             <Feld
@@ -185,10 +189,10 @@ function Editor({
               keyboard
               onChange={(v) => setMensa(i, { reihenfolge: v })}
             />
-            <SchalterZeile
+            <SchaltZeile
               label={t('admin.stammdaten.default')}
               value={m.standardAuswahl}
-              onChange={() => setStandardMensa(i)}
+              onValueChange={() => setStandardMensa(i)}
             />
             <AppButton
               label={t('admin.remove')}
@@ -213,7 +217,7 @@ function Editor({
 
       <Abschnitt titel={t('admin.stammdaten.raeume')}>
         {entwurf.raeume.map((r, i) => (
-          <View key={`raum-${i}`} style={[styles.karte, { borderColor: colors.border }]}>
+          <View key={`raum-${i}`} style={[styles.eintrag, { borderBottomColor: colors.border }]}>
             <Feld
               label={t('admin.stammdaten.roomId')}
               value={r.roomId}
@@ -229,10 +233,10 @@ function Editor({
                 { value: 'gross', label: t('admin.stammdaten.sizeGross') },
               ]}
             />
-            <SchalterZeile
+            <SchaltZeile
               label={t('admin.stammdaten.ekey')}
               value={r.ekeyZugaenglich}
-              onChange={(v) => setRaum(i, { ekeyZugaenglich: v })}
+              onValueChange={(v) => setRaum(i, { ekeyZugaenglich: v })}
             />
             <Feld
               label={t('admin.stammdaten.schliesszeit')}
@@ -262,7 +266,7 @@ function Editor({
 
       <Abschnitt titel={t('admin.stammdaten.links')}>
         {entwurf.links.map((l, i) => (
-          <View key={`link-${i}`} style={[styles.karte, { borderColor: colors.border }]}>
+          <View key={`link-${i}`} style={[styles.eintrag, { borderBottomColor: colors.border }]}>
             <Feld label={t('admin.stammdaten.name')} value={l.bezeichnung} onChange={(v) => setLink(i, { bezeichnung: v })} />
             <Feld label="URL" value={l.url} onChange={(v) => setLink(i, { url: v })} />
             <Feld
@@ -351,10 +355,9 @@ function Editor({
 }
 
 function Abschnitt({ titel, children }: { titel: string; children: ReactNode }) {
-  const { colors } = useTheme();
   return (
     <View style={styles.abschnitt}>
-      <Text style={[styles.abschnittTitel, { color: colors.textMuted }]}>{titel}</Text>
+      <Abschnittstitel>{titel}</Abschnittstitel>
       {children}
     </View>
   );
@@ -375,31 +378,12 @@ function Feld({
   return (
     <View style={styles.feld}>
       <Text style={[styles.feldLabel, { color: colors.textMuted }]}>{label}</Text>
-      <TextInput
+      <Eingabefeld
         value={value}
         onChangeText={onChange}
         keyboardType={keyboard ? 'numeric' : 'default'}
         accessibilityLabel={label}
-        style={[styles.input, { color: colors.text, borderColor: colors.border }]}
       />
-    </View>
-  );
-}
-
-function SchalterZeile({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: boolean;
-  onChange: (v: boolean) => void;
-}) {
-  const { colors } = useTheme();
-  return (
-    <View style={styles.schalter}>
-      <Text style={[styles.feldLabel, { color: colors.text }]}>{label}</Text>
-      <Switch value={value} onValueChange={onChange} accessibilityLabel={label} />
     </View>
   );
 }
@@ -407,10 +391,7 @@ function SchalterZeile({
 const styles = StyleSheet.create({
   wrap: { gap: 16 },
   abschnitt: { gap: 8 },
-  abschnittTitel: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
-  karte: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 8 },
+  eintrag: { borderBottomWidth: 1, paddingBottom: 16, gap: 8 },
   feld: { gap: 4 },
   feldLabel: { fontSize: 13 },
-  input: { minHeight: 44, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12 },
-  schalter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
 });

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@/theme';
 import { useAktualisieren } from '@/ui/aktualisieren';
+import { Abschnittstitel } from '@/ui/Bedienelemente';
 import { Screen } from '@/ui/Screen';
 import { AsyncStates, type QueryLike } from '@/ui/state/AsyncStates';
 import { useMensen, useSpeisepläne, type Gericht } from '../api';
@@ -15,7 +16,7 @@ import { BewertungAnzeige } from '../ui/BewertungAnzeige';
 import { gruppiereNachKategorie } from '../consolidate';
 import { formatDatum } from '../datum';
 import { preisText } from '../preise';
-import { AllergeneZusatzstoffe, Co2Angabe, GerichtName } from '../ui/GerichtAngaben';
+import { AllergeneZusatzstoffe, Co2Angabe, GerichtName, Kennzeichnungen } from '../ui/GerichtAngaben';
 import { isoHeute } from '../tageswahl';
 import { AnkerListe } from '@/ui/AnkerListe';
 
@@ -76,7 +77,7 @@ export function CanteenAllScreen() {
       <AsyncStates
         query={aggregat}
         isEmpty={(d) => d.abschnitte.length === 0}
-        emptyTitle={t('mensa.keinAngebotTitel')}
+        emptyTitle={t(datum === isoHeute() ? 'mensa.keinAngebotTitel' : 'mensa.keinAngebotAndererTagTitel')}
         emptyNextStep={t('mensa.alleMensenLeerHinweis')}
         emptyAction={knopf}
       >
@@ -127,9 +128,7 @@ function MensaAbschnitt({
       <Text style={[styles.mensaName, { color: colors.text }]}>{name}</Text>
       {gruppen.map(({ kategorie, gerichte: gs }) => (
         <View key={kategorie || ' ohne'} style={styles.gruppe}>
-          {kategorie ? (
-            <Text style={[styles.gruppeTitel, { color: colors.textMuted }]}>{kategorie}</Text>
-          ) : null}
+          {kategorie ? <Abschnittstitel>{kategorie}</Abschnittstitel> : null}
           {gs.map((g, i) => {
             const istBetroffen = betroffen(g);
             const uebersicht = uebersichten.get(g.schluessel);
@@ -139,8 +138,8 @@ function MensaAbschnitt({
                 accessibilityRole="button"
                 onPress={() => onOeffnen(g)}
                 style={[
-                  styles.karte,
-                  { borderColor: colors.border },
+                  styles.zeile,
+                  { borderBottomColor: colors.border },
                   istBetroffen && styles.ausgegraut,
                 ]}
                 accessibilityHint={
@@ -149,13 +148,9 @@ function MensaAbschnitt({
               >
                 <GerichtName gericht={g} />
                 {uebersicht ? <BewertungAnzeige mittel={uebersicht.gesamt} /> : null}
-                {g.kennzeichnungen && g.kennzeichnungen.length > 0 ? (
-                  <Text style={[styles.klein, { color: colors.textMuted }]}>
-                    {g.kennzeichnungen.join(' · ')}
-                  </Text>
-                ) : null}
+                <Kennzeichnungen gericht={g} />
                 <Co2Angabe klasse={g.co2Klasse} />
-                <Text style={[styles.klein, { color: colors.text }]}>
+                <Text style={[styles.preise, { color: colors.text }]}>
                   {t('mensa.preise', {
                     studierende: preisText(g.preisStudierende),
                     mitarbeitende: preisText(g.preisMitarbeitende),
@@ -176,10 +171,9 @@ const styles = StyleSheet.create({
   datum: { fontSize: 15, fontWeight: '600' },
   liste: { gap: 20, paddingBottom: 24 },
   abschnitt: { gap: 8 },
-  mensaName: { fontSize: 17, fontWeight: '700' },
-  gruppe: { gap: 6 },
-  gruppeTitel: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
-  karte: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 4 },
+  mensaName: { fontSize: 20, fontWeight: '700' },
+  gruppe: { gap: 0 },
+  zeile: { borderBottomWidth: 1, paddingVertical: 12, gap: 4 },
   ausgegraut: { opacity: 0.4 },
-  klein: { fontSize: 13 },
+  preise: { fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
 });

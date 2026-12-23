@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
-import { Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { logError } from '@/errors/AppError';
-import { useTheme } from '@/theme';
+import { RADIUS, useTheme } from '@/theme';
+import { AppSymbol } from '@/ui/AppSymbol';
+import { Abschnittstitel, SchaltZeile } from '@/ui/Bedienelemente';
 import { AppButton } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 import { AsyncStates } from '@/ui/state/AsyncStates';
@@ -34,30 +36,25 @@ export function CanteenSelectionScreen() {
       {gewaehlt.length > 0 ? (
         <Abschnitt titel={t('mensa.gewaehlteMensen')}>
           {gewaehlt.map((m, i) => (
-            <Zeile key={m.id} mensa={m}>
-              <Ordnen
-                labelHoch={t('mensa.nachOben')}
-                labelRunter={t('mensa.nachUnten')}
-                obenMoeglich={i > 0}
-                untenMoeglich={i < gewaehlt.length - 1}
-                onHoch={() => move(m.id, -1)}
-                onRunter={() => move(m.id, 1)}
-              />
-              <Switch
-                value
-                onValueChange={() => toggle(m.id)}
-                accessibilityLabel={m.name}
-              />
+            <Zeile key={m.id} mensa={m} gewaehlt onToggle={() => toggle(m.id)}>
+              {gewaehlt.length > 1 ? (
+                <Ordnen
+                  labelHoch={t('mensa.nachOben')}
+                  labelRunter={t('mensa.nachUnten')}
+                  obenMoeglich={i > 0}
+                  untenMoeglich={i < gewaehlt.length - 1}
+                  onHoch={() => move(m.id, -1)}
+                  onRunter={() => move(m.id, 1)}
+                />
+              ) : null}
             </Zeile>
           ))}
         </Abschnitt>
       ) : null}
 
-      <Abschnitt titel={t('mensa.weitereMensen')}>
+      <Abschnitt titel={t(gewaehlt.length > 0 ? 'mensa.weitereMensen' : 'mensa.mensen')}>
         {uebrige.map((m) => (
-          <Zeile key={m.id} mensa={m}>
-            <Switch value={false} onValueChange={() => toggle(m.id)} accessibilityLabel={m.name} />
-          </Zeile>
+          <Zeile key={m.id} mensa={m} gewaehlt={false} onToggle={() => toggle(m.id)} />
         ))}
       </Abschnitt>
 
@@ -82,24 +79,32 @@ export function CanteenSelectionScreen() {
 }
 
 function Abschnitt({ titel, children }: { titel: string; children: ReactNode }) {
-  const { colors } = useTheme();
   return (
-    <View style={styles.abschnitt}>
-      <Text style={[styles.abschnittTitel, { color: colors.textMuted }]}>{titel}</Text>
+    <View>
+      <Abschnittstitel>{titel}</Abschnittstitel>
       {children}
     </View>
   );
 }
 
-function Zeile({ mensa, children }: { mensa: Mensa; children: ReactNode }) {
+function Zeile({
+  mensa,
+  gewaehlt,
+  onToggle,
+  children,
+}: {
+  mensa: Mensa;
+  gewaehlt: boolean;
+  onToggle: () => void;
+  children?: ReactNode;
+}) {
   const { colors } = useTheme();
   return (
     <View style={[styles.zeile, { borderBottomColor: colors.border }]}>
-      <View style={styles.nameSpalte}>
-        <Text style={[styles.name, { color: colors.text }]}>{mensa.name}</Text>
-        <Standort mensa={mensa} />
-      </View>
-      <View style={styles.aktionen}>{children}</View>
+      <SchaltZeile label={mensa.name} value={gewaehlt} onValueChange={onToggle} style={styles.schaltZeile}>
+        {children}
+      </SchaltZeile>
+      <Standort mensa={mensa} />
     </View>
   );
 }
@@ -131,7 +136,7 @@ function Standort({ mensa }: { mensa: Mensa }) {
             Linking.openURL(kartenUrl).catch((e) => logError('canteen.openMaps', e))
           }
         >
-          <Text style={[styles.standortLink, { color: colors.accent }]}>
+          <Text style={[styles.standortLink, { color: colors.accentText }]}>
             {t('mensa.kartenLink')}
           </Text>
         </Pressable>
@@ -166,7 +171,7 @@ function Ordnen({
         onPress={onHoch}
         style={styles.ordnenKnopf}
       >
-        <Text style={{ color: obenMoeglich ? colors.text : colors.border, fontSize: 18 }}>▲</Text>
+        <AppSymbol name="hoch" size={20} color={obenMoeglich ? colors.text : colors.border} />
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -176,7 +181,7 @@ function Ordnen({
         onPress={onRunter}
         style={styles.ordnenKnopf}
       >
-        <Text style={{ color: untenMoeglich ? colors.text : colors.border, fontSize: 18 }}>▼</Text>
+        <AppSymbol name="runter" size={20} color={untenMoeglich ? colors.text : colors.border} />
       </Pressable>
     </>
   );
@@ -192,24 +197,13 @@ function Hinweis({ text }: { text: string }) {
 }
 
 const styles = StyleSheet.create({
-  abschnitt: { gap: 4 },
-  abschnittTitel: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
-  zeile: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 48,
-    paddingVertical: 6,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  nameSpalte: { flex: 1, gap: 2 },
-  name: { fontSize: 16 },
-  standort: { gap: 1 },
+  zeile: { paddingVertical: 2, borderBottomWidth: 1 },
+  schaltZeile: { borderBottomWidth: 0 },
+  standort: { gap: 1, paddingBottom: 6 },
   standortText: { fontSize: 12 },
   standortLink: { fontSize: 12, fontWeight: '600' },
-  aktionen: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   ordnenKnopf: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  hinweis: { padding: 10, borderRadius: 8 },
+  hinweis: { padding: 10, borderRadius: RADIUS.flaeche },
   hinweisText: { fontSize: 13 },
   fertig: { marginTop: 8 },
 });

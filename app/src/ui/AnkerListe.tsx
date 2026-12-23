@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { useTheme } from '@/theme';
+import { RADIUS, useTheme } from '@/theme';
 
 // MENSA-F-016 / F-017 / F-019: Ankernavigation nach Vorbild gängiger Liefer-Apps.
 // Eine waagerechte Chip-Leiste über einer langen, nach Mensa-Abschnitten
@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
   chipInhalt: { gap: 8, paddingVertical: 2, alignItems: 'center' },
   chip: {
     borderWidth: 1,
-    borderRadius: 999,
+    borderRadius: RADIUS.bedienelement,
     paddingHorizontal: 12,
     paddingVertical: 5,
     alignSelf: 'center',

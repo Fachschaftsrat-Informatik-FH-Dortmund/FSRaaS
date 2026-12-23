@@ -45,7 +45,7 @@ describe('Pflege von Laufwege-Einträgen', () => {
     zeige();
 
     fireEvent.press(screen.getByText('Entfernen'));
-    expect(screen.getByText(/„A\.E\.01 → A\.E\.02“ entfernen/)).toBeTruthy();
+    expect(screen.getByText(/„A\.E\.01 – A\.E\.02“ entfernen/)).toBeTruthy();
     expect(screen.getByDisplayValue('A.E.01')).toBeTruthy();
 
     fireEvent.press(within(screen.getByTestId('confirm-dialog')).getByText('Entfernen'));

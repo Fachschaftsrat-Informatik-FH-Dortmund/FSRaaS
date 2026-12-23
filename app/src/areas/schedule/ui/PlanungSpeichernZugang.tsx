@@ -27,7 +27,7 @@ export function PlanungSpeichernZugang() {
         style={styles.zugang}
         hitSlop={8}
       >
-        <Ionicons name="close" size={22} color={colors.text} />
+        <Ionicons name="close-sharp" size={22} color={colors.text} />
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -43,9 +43,9 @@ export function PlanungSpeichernZugang() {
         hitSlop={8}
       >
         <Ionicons
-          name={aktion.hatUngesicherteAenderungen ? 'save' : 'save-outline'}
+          name={aktion.hatUngesicherteAenderungen ? 'save-sharp' : 'save-outline'}
           size={22}
-          color={aktion.hatUngesicherteAenderungen ? colors.accent : colors.textMuted}
+          color={aktion.hatUngesicherteAenderungen ? colors.accentText : colors.textMuted}
         />
       </Pressable>
     </View>

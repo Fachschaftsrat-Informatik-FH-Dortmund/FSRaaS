@@ -3,6 +3,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@/theme';
+import { AppSymbol } from '@/ui/AppSymbol';
 import { Screen } from '@/ui/Screen';
 
 // Requirement „Übersicht der verwendeten Open-Source-Bibliotheken". Die Daten
@@ -45,8 +46,11 @@ export function BibliothekenScreen() {
                 onPress={() => setOffen(aufgeklappt ? null : item.name)}
                 style={styles.kopf}
               >
-                <Text style={[styles.name, { color: colors.text }]}>{item.name}</Text>
-                <Text style={[styles.lizenz, { color: colors.textMuted }]}>{lizenz}</Text>
+                <View style={styles.bezeichnung}>
+                  <Text style={[styles.name, { color: colors.text }]}>{item.name}</Text>
+                  <Text style={[styles.lizenz, { color: colors.textMuted }]}>{lizenz}</Text>
+                </View>
+                <AppSymbol name={aufgeklappt ? 'hoch' : 'runter'} color={colors.textMuted} />
               </Pressable>
               {aufgeklappt ? (
                 <Text selectable style={[styles.text, { color: colors.text }]}>
@@ -65,8 +69,9 @@ export function BibliothekenScreen() {
 
 const styles = StyleSheet.create({
   hinweis: { fontSize: 13, paddingBottom: 8 },
-  zeile: { borderBottomWidth: StyleSheet.hairlineWidth },
-  kopf: { minHeight: 44, justifyContent: 'center', paddingVertical: 8 },
+  zeile: { borderBottomWidth: 1 },
+  kopf: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingVertical: 8 },
+  bezeichnung: { flex: 1 },
   name: { fontSize: 16 },
   lizenz: { fontSize: 13 },
   text: { fontSize: 12, paddingBottom: 12 },

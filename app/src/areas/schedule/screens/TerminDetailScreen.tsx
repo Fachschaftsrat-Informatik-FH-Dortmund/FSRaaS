@@ -1,12 +1,14 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useNavigation, usePreventRemove, type NavigationAction } from 'expo-router/react-navigation';
 import { useTranslation } from 'react-i18next';
 import DateTimePicker from '@react-native-community/datetimepicker';
 
-import { useTheme } from '@/theme';
+import { RADIUS, useTheme } from '@/theme';
 import { SCHEDULE_PALETTE } from '@/theme/tokens';
+import { AppSymbol, SymbolText } from '@/ui/AppSymbol';
+import { Eingabefeld } from '@/ui/Bedienelemente';
 import { ConfirmDialog } from '@/ui/ConfirmDialog';
 import { AppButton, MessageView } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
@@ -130,7 +132,6 @@ export function TerminDetailScreen() {
     return (
       <Screen center>
         <MessageView
-          symbol="—"
           title={t('schedule.detailFehltTitel')}
           body={t('schedule.detailFehltHinweis')}
           action={<AppButton label={t('common.back')} onPress={() => router.back()} />}
@@ -169,14 +170,19 @@ export function TerminDetailScreen() {
         ]}
       >
         {entry.kind === 'pruefung' ? (
-          <Text style={[styles.pruefung, { color: textfarbeFuerHintergrund(kopffarbe) }]}>
-            {`${PRUEFUNG_SYMBOL} ${t('schedule.pruefungen.kennzeichen')}`}
-          </Text>
+          <SymbolText
+            symbol={PRUEFUNG_SYMBOL}
+            color={textfarbeFuerHintergrund(kopffarbe)}
+            size={14}
+            textStyle={styles.pruefung}
+          >
+            {t('schedule.pruefungen.kennzeichen')}
+          </SymbolText>
         ) : null}
         <Text style={[styles.titel, { color: textfarbeFuerHintergrund(kopffarbe) }]}>
           {titelVon(entry)}
         </Text>
-        <Text style={{ color: textfarbeFuerHintergrund(kopffarbe) }}>{zeitraum}</Text>
+        <Text style={[styles.ziffern, { color: textfarbeFuerHintergrund(kopffarbe) }]}>{zeitraum}</Text>
       </View>
 
       <View style={styles.angaben}>
@@ -231,10 +237,9 @@ export function TerminDetailScreen() {
             die Gruppenzugehörigkeit schließt die App aus der Kennung. */}
         {!entry.gruppenzugehoerig ? (
           <SchlussZeile>
-            <Text style={{ color: colors.textMuted }}>{SCHLUSS_SYMBOL.gruppenfremd}</Text>
-            <Text style={{ color: colors.text, flexShrink: 1 }}>
+            <SymbolText symbol={SCHLUSS_SYMBOL.gruppenfremd} size={14} style={styles.schluss}>
               {`${t('schedule.detailGruppenzugehoerigkeit')}: ${t('schedule.kennzeichenGruppenfremd')}`}
-            </Text>
+            </SymbolText>
           </SchlussZeile>
         ) : null}
       </View>
@@ -262,9 +267,7 @@ export function TerminDetailScreen() {
                 }}
                 style={[styles.farbe, { backgroundColor: farbe, borderColor: colors.border }]}
               >
-                <Text style={{ color: textfarbeFuerHintergrund(farbe), fontSize: 16 }}>
-                  {gewaehlt ? '✓' : ' '}
-                </Text>
+                {gewaehlt ? <AppSymbol name="haken" color={textfarbeFuerHintergrund(farbe)} /> : null}
               </Pressable>
             );
           })}
@@ -285,24 +288,22 @@ export function TerminDetailScreen() {
       </View>
 
       {offeneGegenparts.length > 0 || angenommeneGegenparts.length > 0 ? (
-        <View style={[styles.konflikte, { borderColor: colors.border }]}>
+        <View style={styles.konflikte}>
           <Text style={[styles.abschnitt, { color: colors.text }]}>{t('schedule.detailKonflikte')}</Text>
           {angenommeneGegenparts.map((gegenpart) => (
             <SchlussZeile key={gegenpart.id}>
-              <Text style={{ color: colors.textMuted }}>{SCHLUSS_SYMBOL.konflikt}</Text>
-              <Text style={{ color: colors.textMuted, flexShrink: 1 }}>
+              <SymbolText symbol={SCHLUSS_SYMBOL.konflikt} color={colors.textMuted} size={14} style={styles.schluss}>
                 {t('schedule.konfliktPaarMit', { titel: titelVon(gegenpart) })}
-              </Text>
+              </SymbolText>
             </SchlussZeile>
           ))}
           {offeneGegenparts.map((gegenpart) => (
             <View key={gegenpart.id} style={styles.konfliktZeile}>
               <View style={styles.konfliktText}>
                 <SchlussZeile>
-                  <Text style={{ color: colors.text }}>{SCHLUSS_SYMBOL.konflikt}</Text>
-                  <Text style={{ color: colors.text, flexShrink: 1 }}>
+                  <SymbolText symbol={SCHLUSS_SYMBOL.konflikt} size={14} style={styles.schluss}>
                     {t('schedule.konfliktMit', { titel: titelVon(gegenpart) })}
-                  </Text>
+                  </SymbolText>
                 </SchlussZeile>
               </View>
               <AppButton
@@ -504,9 +505,9 @@ function ZeitraumFeld({
         accessibilityRole="button"
         accessibilityLabel={label}
         onPress={onAendern}
-        style={[styles.eingabe, styles.zeitraumWert, { borderColor: colors.border }]}
+        style={[styles.eingabe, styles.zeitraumWert, { borderColor: colors.textMuted }]}
       >
-        <Text style={{ color: colors.text, fontSize: 16 }}>
+        <Text style={[styles.ziffern, { color: colors.text, fontSize: 16 }]}>
           {wert !== null ? formatDatum(wert) : t('schedule.gueltigOffen')}
         </Text>
       </Pressable>
@@ -601,10 +602,9 @@ function EigenerNameAbschnitt({
       <Text style={{ color: colors.textMuted, fontSize: 13 }}>{t('schedule.eigenerNameTitel')}</Text>
       <Text style={{ color: colors.textMuted, fontSize: 13 }}>{t('schedule.eigenerNameHinweis')}</Text>
       <View style={styles.eigenerNameZeile}>
-        <TextInput
+        <Eingabefeld
           accessibilityLabel={t('schedule.eigenerNameLabel')}
           placeholder={t('schedule.eigenerNameLabel')}
-          placeholderTextColor={colors.textMuted}
           value={eingabe}
           onChangeText={setEingabe}
           maxLength={MODULNAME_MAX_LAENGE}
@@ -612,7 +612,7 @@ function EigenerNameAbschnitt({
           onSubmitEditing={() => {
             if (uebernehmbar) onSetzen(bereinigt);
           }}
-          style={[styles.eingabe, styles.eigenerNameEingabe, { borderColor: colors.border, color: colors.text }]}
+          style={styles.eigenerNameEingabe}
         />
         <AppButton
           variant="secondary"
@@ -653,36 +653,38 @@ function Angabe({ label, wert }: { label: string; wert: string }) {
   return (
     <View style={styles.angabe}>
       <Text style={{ color: colors.textMuted, fontSize: 13 }}>{label}</Text>
-      <Text style={{ color: colors.text, fontSize: 16 }}>{wert}</Text>
+      <Text style={[styles.ziffern, { color: colors.text, fontSize: 16 }]}>{wert}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  kopf: { borderRadius: 10, padding: 14, gap: 4 },
+  kopf: { borderRadius: RADIUS.flaeche, padding: 14, gap: 4 },
   kopfPruefung: { borderWidth: 4 },
   pruefung: { fontWeight: '700' },
   titel: { fontSize: 20, fontWeight: '700' },
   angaben: { gap: 10 },
   angabe: { gap: 2 },
   abschnitt: { fontSize: 15, fontWeight: '600', marginBottom: 8 },
-  eingabe: { minHeight: 44, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12 },
+  eingabe: { minHeight: 44, borderWidth: 1, borderRadius: RADIUS.bedienelement, paddingHorizontal: 12 },
+  ziffern: { fontVariant: ['tabular-nums'] },
+  schluss: { flexShrink: 1 },
   eigenerNameZeile: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginTop: 4 },
-  eigenerNameEingabe: { flex: 1, minWidth: 160, fontSize: 16 },
+  eigenerNameEingabe: { flex: 1, minWidth: 160 },
   zeitraumZeile: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 10 },
   zeitraumWert: { flex: 1, minWidth: 120, justifyContent: 'center' },
   farben: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   farbe: {
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: RADIUS.bedienelement,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   farbeKeine: { borderStyle: 'dashed' },
   deaktivierenAktionen: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
-  konflikte: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 8 },
+  konflikte: { gap: 8 },
   konfliktZeile: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   konfliktText: { flex: 1 },
 });

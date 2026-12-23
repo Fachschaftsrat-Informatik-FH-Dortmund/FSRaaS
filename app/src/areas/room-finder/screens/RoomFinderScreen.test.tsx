@@ -180,7 +180,9 @@ describe('Suche nach freien Räumen', () => {
 describe('E-Key-Zugänglichkeit kennzeichnen', () => {
   it('E-Key-Kennzeichen sichtbar beim freien Raum', () => {
     renderScreen();
-    expect(screen.getByText('Größe: klein · 🔑 mit E-Key zugänglich')).toBeTruthy();
+    expect(screen.getByText('Größe: klein')).toBeTruthy();
+    expect(screen.getByText('mit E-Key zugänglich')).toBeTruthy();
+    expect(screen.getByTestId('symbol-schluessel', { includeHiddenElements: true })).toBeTruthy();
   });
 });
 
@@ -189,8 +191,8 @@ describe('Übersicht aller Räume mit Belegungszustand', () => {
     renderScreen();
     fireEvent.press(screen.getByRole('radio', { name: 'Übersicht' }));
     for (const id of ['A.E.01', 'C.E.40', 'Z.9.99']) expect(screen.getByText(id)).toBeTruthy();
-    expect(screen.getAllByText('● belegt')).toHaveLength(1);
-    expect(screen.getAllByText('○ frei')).toHaveLength(2);
+    expect(screen.getAllByTestId('symbol-belegt', { includeHiddenElements: true })).toHaveLength(1);
+    expect(screen.getAllByTestId('symbol-frei', { includeHiddenElements: true })).toHaveLength(2);
   });
 });
 
@@ -215,8 +217,9 @@ describe('Größenklasse und E-Key-Kennzeichen in der Übersicht', () => {
   it('Kuratierter Raum mit, nicht kuratierter Raum ohne Merkmale und ohne Fehler', () => {
     renderScreen();
     fireEvent.press(screen.getByRole('radio', { name: 'Übersicht' }));
-    expect(screen.getByText('Größe: groß · 🔑 mit E-Key zugänglich')).toBeTruthy();
-    expect(screen.getByText('Größe: klein · 🔑 mit E-Key zugänglich')).toBeTruthy();
+    expect(screen.getByText('Größe: groß')).toBeTruthy();
+    expect(screen.getByText('Größe: klein')).toBeTruthy();
+    expect(screen.getAllByText('mit E-Key zugänglich')).toHaveLength(2);
     expect(screen.getAllByText(/^Größe:/)).toHaveLength(2);
   });
 });
@@ -318,9 +321,9 @@ describe('Besetzt-Meldung zusätzlich in der Übersicht anzeigen', () => {
     renderScreen();
     fireEvent.press(screen.getByRole('radio', { name: 'Übersicht' }));
 
-    expect(screen.getByText('⚑ 2× als besetzt gemeldet (letzte 90 Minuten)')).toBeTruthy();
+    expect(screen.getByText('2× als besetzt gemeldet (letzte 90 Minuten)')).toBeTruthy();
     // Der offizielle Zustand bleibt „frei"; die Meldung ersetzt ihn nicht.
-    expect(screen.getAllByText('○ frei')).toHaveLength(2);
+    expect(screen.getAllByTestId('symbol-frei', { includeHiddenElements: true })).toHaveLength(2);
   });
 
   it('ohne gültige Meldung keine Zusatzzeile', () => {
@@ -335,7 +338,7 @@ describe('Anzahl der Besetzt-Meldungen anzeigen', () => {
     mockRaeume = [datenbanken, { ...freiKuratiert, besetztMeldungen: 1 }, freiNichtKuratiert];
     renderScreen();
     expect(screen.getByText('C.E.40')).toBeTruthy();
-    expect(screen.getByText('⚑ 1× als besetzt gemeldet (letzte 90 Minuten)')).toBeTruthy();
+    expect(screen.getByText('1× als besetzt gemeldet (letzte 90 Minuten)')).toBeTruthy();
   });
 });
 
@@ -349,7 +352,7 @@ describe('Raum als besetzt melden', () => {
     fireEvent.changeText(screen.getByLabelText('Raumkennung für die Besetzt-Meldung'), 'c.e.40');
     fireEvent.press(screen.getByRole('button', { name: 'Als besetzt melden' }));
 
-    expect(await screen.findByText('⏸ Besetzt-Meldung für C.E.40 · wartet auf Verbindung')).toBeTruthy();
+    expect(await screen.findByText('Besetzt-Meldung für C.E.40 · wartet auf Verbindung')).toBeTruthy();
     expect(leseWarteschlange(client)).toEqual([
       expect.objectContaining({ art: 'besetztMeldung', auftrag: expect.objectContaining({ nutzdaten: { roomId: 'C.E.40' } }) }),
     ]);

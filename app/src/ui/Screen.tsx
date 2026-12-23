@@ -14,6 +14,7 @@ export function Screen({
   scroll = false,
   center = false,
   tight = false,
+  ohneKopfzeile = false,
   hideScrollbar = false,
   refreshControl,
 }: {
@@ -22,12 +23,13 @@ export function Screen({
   center?: boolean;
   /** Vertikalen Rollbalken ausblenden — bei Listen mit umrandeten Karten, wo er sonst über den Rand läuft. */
   hideScrollbar?: boolean;
-  /**
-   * Für Ansichten mit eigener Kopfzeile direkt darüber (Stack-Header): kein
-   * zusätzlicher oberer Sicherheitsabstand — den trägt bereits die Kopfzeile,
-   * sonst entsteht ein Leerband unter dem Titel — und weniger Abstand nach oben.
-   */
+  /** Weniger Abstand nach oben und zwischen den Elementen. */
   tight?: boolean;
+  /**
+   * Für die Ansicht ohne Kopfzeile darüber: hält den oberen Sicherheitsabstand
+   * selbst ein. Sonst trägt ihn die Kopfzeile, und er stünde doppelt darunter.
+   */
+  ohneKopfzeile?: boolean;
   /** Ziehen zum Aktualisieren; wirkt nur mit `scroll`. */
   refreshControl?: ScrollViewProps['refreshControl'];
 }) {
@@ -37,7 +39,7 @@ export function Screen({
   return (
     <SafeAreaView
       style={[styles.safe, { backgroundColor: colors.background }]}
-      edges={tight ? ['left', 'right'] : ['top', 'left', 'right']}
+      edges={ohneKopfzeile ? ['top', 'left', 'right'] : ['left', 'right']}
     >
       {scroll ? (
         <ScrollView
@@ -61,5 +63,5 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { flexGrow: 1, padding: 16, gap: 16 },
   tight: { paddingTop: 8, gap: 10 },
-  center: { alignItems: 'center', justifyContent: 'center' },
+  center: { justifyContent: 'center' },
 });

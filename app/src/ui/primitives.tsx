@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 import {
-  ActivityIndicator, Platform, Pressable, StyleSheet, Text, View,
+  ActivityIndicator, Pressable, StyleSheet, Text, View,
   type PressableProps, type StyleProp, type ViewStyle,
 } from 'react-native';
 
-import { useTheme } from '@/theme';
-import { GlassSurface } from './GlassSurface';
+import { RADIUS, useTheme } from '@/theme';
+import { AppSymbol, type SymbolName } from './AppSymbol';
+import { Auswahlpunkt } from './Bedienelemente';
+import { GlassSurface, useLiquidGlassActive } from './GlassSurface';
 
 // Wiederkehrende Bedienelemente in einheitlicher Gestaltung (UX-F-130/F-140).
 // Bedienelemente halten die Mindestgröße 44×44 dp ein (UX-N-020). Farben kommen
@@ -48,7 +50,7 @@ export function AppButton({
         styles.button,
         highlighted
           ? { backgroundColor: colors.accent }
-          : { borderWidth: 1, borderColor: variant === 'destructive' ? colors.danger : colors.border },
+          : { borderWidth: 1, borderColor: variant === 'destructive' ? colors.danger : colors.text },
         pressed && styles.pressed,
         disabled && styles.disabled,
       ]}
@@ -62,7 +64,7 @@ export function AppButton({
 /**
  * Auswahl aus wenigen sich ausschließenden Optionen (z. B. Erscheinungsbild,
  * Sprache). Die aktive Option ist zusätzlich zur Farbe durch ihren
- * Barrierefreiheits-Zustand `selected` und ein vorangestelltes Häkchen
+ * Barrierefreiheits-Zustand `selected` und eine kräftige Unterkante
  * erkennbar (UX-F-070); jede Option ist ≥ 44 dp hoch (UX-N-020).
  */
 export function SegmentedControl<T extends string>({
@@ -77,13 +79,14 @@ export function SegmentedControl<T extends string>({
   onChange: (value: T) => void;
 }) {
   const { colors } = useTheme();
+  const glas = useLiquidGlassActive();
   return (
     <GlassSurface
       interactive
       bordered
       accessibilityRole="radiogroup"
       accessibilityLabel={label}
-      style={[styles.segmentGroup, Platform.OS === 'ios' && styles.segmentGroupIos]}
+      style={[styles.segmentGroup, glas && styles.segmentGroupIos]}
     >
       {options.map((option) => {
         const active = option.value === value;
@@ -96,17 +99,12 @@ export function SegmentedControl<T extends string>({
             onPress={() => onChange(option.value)}
             style={[
               styles.segment,
-              Platform.OS === 'ios' ? styles.segmentIos : { borderColor: colors.border },
+              glas ? styles.segmentIos : { borderColor: colors.border },
               active && { backgroundColor: colors.accent },
+              active && !glas && [styles.segmentAktiv, { borderBottomColor: colors.text }],
             ]}
           >
-            <Text
-              style={[
-                styles.segmentText,
-                { color: active ? colors.onAccent : colors.text },
-              ]}
-            >
-              {active ? '✓ ' : ''}
+            <Text style={[styles.segmentText, { color: active ? colors.onAccent : colors.text }]}>
               {option.label}
             </Text>
           </Pressable>
@@ -119,7 +117,7 @@ export function SegmentedControl<T extends string>({
 /**
  * Wie {@link SegmentedControl}, aber als senkrechte Liste — für mehr Optionen,
  * als nebeneinander lesbar sind (z. B. Wahl der Startansicht). Aktive Option
- * zusätzlich zur Farbe durch `selected` und ein Häkchen erkennbar (UX-F-070),
+ * zusätzlich zur Farbe durch `selected` und den gefüllten Punkt erkennbar (UX-F-070),
  * jede Zeile ≥ 44 dp (UX-N-020).
  */
 export function RadioList<T extends string>({
@@ -147,9 +145,7 @@ export function RadioList<T extends string>({
             onPress={() => onChange(option.value)}
             style={[styles.radioRow, { borderBottomColor: colors.border }]}
           >
-            <Text style={[styles.radioMark, { color: active ? colors.accent : colors.border }]}>
-              {active ? '●' : '○'}
-            </Text>
+            <Auswahlpunkt an={active} />
             <Text style={[styles.radioLabel, { color: colors.text }]}>{option.label}</Text>
           </Pressable>
         );
@@ -171,7 +167,7 @@ export function MessageView({
   busy,
   style,
 }: {
-  symbol?: string;
+  symbol?: SymbolName;
   title: string;
   body?: string;
   action?: ReactNode;
@@ -187,13 +183,7 @@ export function MessageView({
       {busy ? (
         <ActivityIndicator accessibilityLabel={title} color={colors.accent} />
       ) : symbol ? (
-        <Text
-          style={styles.symbol}
-          accessibilityElementsHidden
-          importantForAccessibility="no"
-        >
-          {symbol}
-        </Text>
+        <AppSymbol name={symbol} size={32} />
       ) : null}
       <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
       {body ? <Text style={[styles.body, { color: colors.textMuted }]}>{body}</Text> : null}
@@ -207,7 +197,7 @@ const styles = StyleSheet.create({
     minHeight: HIT,
     minWidth: HIT,
     paddingHorizontal: 20,
-    borderRadius: Platform.OS === 'ios' ? 14 : 10,
+    borderRadius: RADIUS.bedienelement,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -216,27 +206,25 @@ const styles = StyleSheet.create({
   buttonText: { fontSize: 16, fontWeight: '600' },
   segmentGroup: {
     flexDirection: 'row',
-    borderRadius: 10,
+    borderRadius: RADIUS.bedienelement,
     overflow: 'hidden',
   },
-  segmentGroupIos: {
-    borderRadius: 999,
-    padding: 3,
-    gap: 2,
-  },
+  segmentGroupIos: { borderRadius: 999, padding: 3, gap: 2 },
+  // Breite nach Textlänge: Bei gleichen Anteilen liefe „Systemsprache“ auf
+  // schmalen Geräten über.
   segment: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 'auto',
     minHeight: HIT,
-    paddingHorizontal: 12,
+    paddingHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'center',
     borderLeftWidth: StyleSheet.hairlineWidth,
   },
-  segmentIos: {
-    borderRadius: 999,
-    borderLeftWidth: 0,
-  },
-  segmentText: { fontSize: 15, fontWeight: '600', textAlign: 'center' },
+  segmentIos: { borderRadius: 999, borderLeftWidth: 0 },
+  segmentAktiv: { borderBottomWidth: 4, paddingTop: 4 },
+  segmentText: { fontSize: 15, fontWeight: '600', textAlign: 'center', flexShrink: 1 },
   radioGroup: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'transparent' },
   radioRow: {
     flexDirection: 'row',
@@ -246,11 +234,9 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  radioMark: { fontSize: 16, width: 20, textAlign: 'center' },
   radioLabel: { fontSize: 16, flex: 1 },
-  message: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 8 },
-  symbol: { fontSize: 32 },
-  title: { fontSize: 17, fontWeight: '600', textAlign: 'center' },
-  body: { fontSize: 15, textAlign: 'center' },
+  message: { flex: 1, alignItems: 'flex-start', justifyContent: 'center', paddingVertical: 24, gap: 8 },
+  title: { fontSize: 22, fontWeight: '700' },
+  body: { fontSize: 16, lineHeight: 23 },
   action: { marginTop: 12 },
 });

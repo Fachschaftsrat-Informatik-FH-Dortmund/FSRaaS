@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@/theme';
 import { AppButton, MessageView, SegmentedControl } from '@/ui/primitives';
 import { useAktualisieren } from '@/ui/aktualisieren';
+import { SymbolText } from '@/ui/AppSymbol';
+import { SchaltZeile } from '@/ui/Bedienelemente';
 import { AsyncStates, type QueryLike } from '@/ui/state/AsyncStates';
 import { useKuratierteRaeume, useLaufwege, useRaumuebersicht } from '../api';
 import {
@@ -26,7 +28,7 @@ import {
   zeitraumEnde,
   type DauerStunden,
 } from '../zeitraum';
-import { FreiBisText, Karte, Kennung, kombiniere, Merkmale, useZeitText, Zeile } from './bausteine';
+import { FreiBisText, Karte, Kopfzeile, kombiniere, Merkmale, useZeitText, Zeile } from './bausteine';
 import { BesetztHinweis } from './BesetztMeldung';
 import { ReferenzraumEingabe } from './Referenzraum';
 
@@ -97,8 +99,12 @@ export function FreieRaeumeSicht() {
       label={t('raum.oeffnen', { roomId: r.roomId })}
       onPress={() => router.push({ pathname: '/rooms/raum/[roomId]', params: { roomId: r.roomId } })}
     >
-      <Kennung roomId={r.roomId} />
-      {naehe?.naechstgelegen ? <Zeile text={t('raum.naehe.naechstgelegen')} /> : null}
+      <Kopfzeile roomId={r.roomId}>
+        <FreiBisText freiBis={r.freiBis} schliesszeit={r.freiBisSchliesszeit} bezug={start} />
+      </Kopfzeile>
+      {naehe?.naechstgelegen ? (
+        <SymbolText symbol="naechstgelegen" size={15}>{t('raum.naehe.naechstgelegen')}</SymbolText>
+      ) : null}
       {naehe ? (
         <Zeile
           text={
@@ -108,14 +114,19 @@ export function FreieRaeumeSicht() {
           }
         />
       ) : null}
-      <FreiBisText freiBis={r.freiBis} schliesszeit={r.freiBisSchliesszeit} bezug={start} />
       <BesetztHinweis anzahl={r.besetztMeldungen} />
       <Merkmale groesse={r.groesse} ekey={r.ekeyZugaenglich} />
     </Karte>
   );
 
+  // Bedienelemente und Ergebnis rollen gemeinsam: Fest stehend füllten sie das
+  // halbe Telefon.
   return (
-    <View style={styles.fill}>
+    <ScrollView
+      contentContainerStyle={styles.inhalt}
+      refreshControl={refreshControl}
+      keyboardShouldPersistTaps="handled"
+    >
       <View style={styles.steuerung}>
         <ReferenzraumEingabe referenz={referenz} onSetzen={setReferenz} onEntfernen={allgemeineSuche} />
         <Text style={[styles.label, { color: colors.textMuted }]}>{t('raum.freiSuche.beginnLabel')}</Text>
@@ -142,14 +153,11 @@ export function FreieRaeumeSicht() {
           value={filter.groesse}
           onChange={(groesse) => setFilter((f) => ({ ...f, groesse }))}
         />
-        <View style={styles.schalter}>
-          <Text style={[styles.schalterText, { color: colors.text }]}>{t('raum.freiSuche.nurEkey')}</Text>
-          <Switch
-            value={filter.nurEkey}
-            onValueChange={(nurEkey) => setFilter((f) => ({ ...f, nurEkey }))}
-            accessibilityLabel={t('raum.freiSuche.nurEkey')}
-          />
-        </View>
+        <SchaltZeile
+          label={t('raum.freiSuche.nurEkey')}
+          value={filter.nurEkey}
+          onValueChange={(nurEkey) => setFilter((f) => ({ ...f, nurEkey }))}
+        />
       </View>
 
       <AsyncStates
@@ -164,35 +172,29 @@ export function FreieRaeumeSicht() {
         {({ raeume, naehe }) => {
           if (naehe === null) {
             return (
-              <ScrollView refreshControl={refreshControl}>
-                <MessageView
-                  symbol="—"
-                  title={t('raum.naehe.keineDatenTitel', { roomId: referenz })}
-                  body={t('raum.naehe.keineDatenHinweis')}
-                  action={allgemeinKnopf}
-                />
-              </ScrollView>
+              <MessageView
+                title={t('raum.naehe.keineDatenTitel', { roomId: referenz })}
+                body={t('raum.naehe.keineDatenHinweis')}
+                action={allgemeinKnopf}
+              />
             );
           }
           if (naehe && naehe.raeume.length === 0) {
             return (
-              <ScrollView refreshControl={refreshControl}>
-                <MessageView
-                  symbol="—"
-                  title={t('raum.naehe.keinNaherTitel')}
-                  body={t('raum.naehe.keinNaherHinweis', { roomId: referenz })}
-                  action={
-                    <View style={styles.leerAktionen}>
-                      {allgemeinKnopf}
-                      {leerAktionen}
-                    </View>
-                  }
-                />
-              </ScrollView>
+              <MessageView
+                title={t('raum.naehe.keinNaherTitel')}
+                body={t('raum.naehe.keinNaherHinweis', { roomId: referenz })}
+                action={
+                  <View style={styles.leerAktionen}>
+                    {allgemeinKnopf}
+                    {leerAktionen}
+                  </View>
+                }
+              />
             );
           }
           return (
-            <ScrollView contentContainerStyle={styles.liste} refreshControl={refreshControl}>
+            <View style={styles.liste}>
               {zeitraumZeile}
               {naehe ? naehe.raeume.map((r) => karte(r, r)) : raeume.map((r) => karte(r))}
               {naehe && naehe.ohneFussweg > 0 ? (
@@ -202,22 +204,20 @@ export function FreieRaeumeSicht() {
                 </View>
               ) : null}
               {knopf}
-            </ScrollView>
+            </View>
           );
         }}
       </AsyncStates>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
+  inhalt: { flexGrow: 1 },
   steuerung: { gap: 8, paddingBottom: 8 },
   label: { fontSize: 13 },
   reihe: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  beginn: { fontSize: 16, fontWeight: '600', flexShrink: 1 },
-  schalter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
-  schalterText: { fontSize: 15, flex: 1 },
+  beginn: { flexGrow: 1, textAlign: 'center', fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'] },
   leerAktionen: { gap: 8 },
-  liste: { gap: 8, paddingBottom: 24 },
+  liste: { paddingBottom: 24 },
 });

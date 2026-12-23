@@ -11,11 +11,11 @@ import type { ColorValue } from 'react-native';
 type IoniconName = IoniconsIconName;
 
 export const symbole: Record<string, { aktiv: IoniconName; inaktiv: IoniconName }> = {
-  '(schedule)': { aktiv: 'calendar', inaktiv: 'calendar-outline' }, // Stundenplan (verschachtelter Stack seit Etappe 2b)
-  canteen: { aktiv: 'restaurant', inaktiv: 'restaurant-outline' }, // Mensa: Gabel & Messer
-  news: { aktiv: 'newspaper', inaktiv: 'newspaper-outline' }, // Aktuelles: Zeitung
-  rooms: { aktiv: 'search', inaktiv: 'search-outline' }, // Raumsuche: Lupe (ux-and-theming.md)
-  more: { aktiv: 'ellipsis-horizontal', inaktiv: 'ellipsis-horizontal-outline' }, // Mehr: ⋯
+  '(schedule)': { aktiv: 'calendar-sharp', inaktiv: 'calendar-outline' }, // Stundenplan (verschachtelter Stack seit Etappe 2b)
+  canteen: { aktiv: 'restaurant-sharp', inaktiv: 'restaurant-outline' }, // Mensa: Gabel & Messer
+  news: { aktiv: 'newspaper-sharp', inaktiv: 'newspaper-outline' }, // Aktuelles: Zeitung
+  rooms: { aktiv: 'search-sharp', inaktiv: 'search-outline' }, // Raumsuche: Lupe (ux-and-theming.md)
+  more: { aktiv: 'ellipsis-horizontal-sharp', inaktiv: 'ellipsis-horizontal-outline' }, // Mehr: ⋯
 };
 
 export function tabIcon(name: string) {

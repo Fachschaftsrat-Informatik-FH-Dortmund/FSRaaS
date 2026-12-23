@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@/theme';
+import { SymbolText } from '@/ui/AppSymbol';
 import { MessageView } from '@/ui/primitives';
 import type { QueryLike } from '@/ui/state/AsyncStates';
 import type { Raumgroesse } from '../api';
@@ -18,7 +19,7 @@ import { gleicherTag, kurzdatum, uhrzeit } from '../zeitraum';
  */
 export function RaumOffline() {
   const { t } = useTranslation();
-  return <MessageView symbol="⊘" title={t('raum.offlineTitel')} body={t('raum.offlineHinweis')} />;
+  return <MessageView symbol="offline" title={t('raum.offlineTitel')} body={t('raum.offlineHinweis')} />;
 }
 
 /** Zwei Abfragen als eine für `AsyncStates`; Daten erst, wenn beide vorliegen. */
@@ -62,37 +63,65 @@ export function FreiBisText({
 }) {
   const { t } = useTranslation();
   const zeitText = useZeitText();
-  if (!freiBis) return <Zeile text={t('raum.keinWeitererTermin')} />;
+  if (!freiBis) return <Zeile text={t('raum.keinWeitererTermin')} rechts />;
   const zeit = zeitText(freiBis, bezug);
-  return <Zeile text={schliesszeit ? t('raum.freiBisSchliesszeit', { zeit }) : t('raum.freiBis', { zeit })} />;
+  return <Zeile text={schliesszeit ? t('raum.freiBisSchliesszeit', { zeit }) : t('raum.freiBis', { zeit })} rechts />;
 }
 
 /** Größenklasse und E-Key-Kennzeichen eines kuratierten Raums. */
 export function Merkmale({ groesse, ekey }: { groesse?: Raumgroesse; ekey?: boolean }) {
   const { t } = useTranslation();
-  const teile: string[] = [];
-  if (groesse) teile.push(t('raum.groesseLabel', { groesse: t(`raum.groesse.${groesse}`) }));
-  if (ekey) teile.push(t('raum.ekey'));
-  if (teile.length === 0) return null;
-  return <Zeile text={teile.join(' · ')} gedaempft />;
+  const { colors } = useTheme();
+  if (!groesse && !ekey) return null;
+  return (
+    <View style={styles.merkmale}>
+      {groesse ? (
+        <Zeile text={t('raum.groesseLabel', { groesse: t(`raum.groesse.${groesse}`) })} gedaempft />
+      ) : null}
+      {ekey ? (
+        <SymbolText symbol="schluessel" color={colors.textMuted} size={14}>
+          {t('raum.ekey')}
+        </SymbolText>
+      ) : null}
+    </View>
+  );
 }
 
 export function Zustand({ belegt }: { belegt: boolean }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   return (
-    <Text style={[styles.zustand, { color: belegt ? colors.danger : colors.text }]}>
-      {belegt ? `${t('raum.symbolBelegt')} ${t('raum.belegt')}` : `${t('raum.symbolFrei')} ${t('raum.frei')}`}
+    <SymbolText
+      symbol={belegt ? 'belegt' : 'frei'}
+      color={belegt ? colors.danger : colors.text}
+      size={15}
+      textStyle={styles.zustand}
+    >
+      {t(belegt ? 'raum.belegt' : 'raum.frei')}
+    </SymbolText>
+  );
+}
+
+export function Zeile({ text, gedaempft = false, rechts = false }: { text: string; gedaempft?: boolean; rechts?: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <Text style={[styles.zeile, rechts && styles.rechts, { color: gedaempft ? colors.textMuted : colors.text }]}>
+      {text}
     </Text>
   );
 }
 
-export function Zeile({ text, gedaempft = false }: { text: string; gedaempft?: boolean }) {
-  const { colors } = useTheme();
-  return <Text style={[styles.zeile, { color: gedaempft ? colors.textMuted : colors.text }]}>{text}</Text>;
+/** Raumnummer groß links, Zustand und Zeit rechts. */
+export function Kopfzeile({ roomId, children }: { roomId: string; children?: ReactNode }) {
+  return (
+    <View style={styles.kopf}>
+      <Kennung roomId={roomId} />
+      <View style={styles.kopfRechts}>{children}</View>
+    </View>
+  );
 }
 
-/** Antippbare Karte eines Raums oder Termins, ≥ 44 dp hoch (UX-N-020). */
+/** Antippbare Zeile eines Raums oder Termins mit Trennlinie, ≥ 44 dp hoch (UX-N-020). */
 export function Karte({
   children,
   onPress,
@@ -103,7 +132,7 @@ export function Karte({
   label?: string;
 }) {
   const { colors } = useTheme();
-  const stil = [styles.karte, { borderColor: colors.border, backgroundColor: colors.surface }];
+  const stil = [styles.karte, { borderBottomColor: colors.border }];
   if (!onPress) return <View style={stil}>{children}</View>;
   return (
     <Pressable
@@ -123,9 +152,13 @@ export function Kennung({ roomId }: { roomId: string }) {
 }
 
 const styles = StyleSheet.create({
-  karte: { minHeight: 44, borderWidth: 1, borderRadius: 10, padding: 12, gap: 4 },
+  karte: { minHeight: 44, borderBottomWidth: 1, paddingVertical: 10, gap: 4 },
+  kopf: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  kopfRechts: { flex: 1, alignItems: 'flex-end', gap: 2 },
+  rechts: { textAlign: 'right', fontVariant: ['tabular-nums'] },
+  merkmale: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12 },
   gedrueckt: { opacity: 0.7 },
-  kennung: { fontSize: 17, fontWeight: '700' },
+  kennung: { fontSize: 22, fontWeight: '700', fontVariant: ['tabular-nums'] },
   zustand: { fontSize: 15, fontWeight: '600' },
   zeile: { fontSize: 15 },
 });

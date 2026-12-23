@@ -1,17 +1,17 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
-import { useTheme } from '@/theme';
 import { AppButton, MessageView, SegmentedControl } from '@/ui/primitives';
 import { useAktualisieren } from '@/ui/aktualisieren';
+import { Eingabefeld } from '@/ui/Bedienelemente';
 import { AsyncStates } from '@/ui/state/AsyncStates';
 import { useKuratierteRaeume, useRaumuebersicht, type Raum, type RaumStatus } from '../api';
 import { freiBisFuer } from '../freieRaeume';
 import { raumplanQuelleStand } from '../standAlter';
 import { filtereUebersicht, normalisiereKennung, type Zustandsfilter } from '../uebersicht';
-import { FreiBisText, Karte, Kennung, Merkmale, Zeile, Zustand, useZeitText } from './bausteine';
+import { FreiBisText, Karte, Kopfzeile, Merkmale, Zeile, Zustand, useZeitText } from './bausteine';
 import { BesetztHinweis } from './BesetztMeldung';
 
 // Raumübersicht (Requirements „Übersicht aller Räume mit Belegungszustand",
@@ -26,7 +26,6 @@ const ZUSTAENDE: Zustandsfilter[] = ['alle', 'frei', 'belegt'];
 
 export function UebersichtSicht() {
   const { t } = useTranslation();
-  const { colors } = useTheme();
   const router = useRouter();
   const [suche, setSuche] = useState('');
   const [zustand, setZustand] = useState<Zustandsfilter>('alle');
@@ -53,7 +52,7 @@ export function UebersichtSicht() {
     <View style={styles.fill}>
       <View style={styles.steuerung}>
         <View style={styles.reihe}>
-          <TextInput
+          <Eingabefeld
             value={suche}
             onChangeText={setSuche}
             onSubmitEditing={() => kennung && oeffne(kennung)}
@@ -61,9 +60,8 @@ export function UebersichtSicht() {
             autoCorrect={false}
             returnKeyType="search"
             placeholder={t('raum.uebersichtSicht.suchePlatzhalter')}
-            placeholderTextColor={colors.textMuted}
             accessibilityLabel={t('raum.uebersichtSicht.sucheLabel')}
-            style={[styles.eingabe, { color: colors.text, borderColor: colors.border }]}
+            style={styles.eingabe}
           />
           <AppButton
             variant="secondary"
@@ -96,7 +94,6 @@ export function UebersichtSicht() {
           if (raeume.length === 0) {
             return (
               <MessageView
-                symbol="—"
                 title={t('raum.uebersichtSicht.keinTrefferTitel')}
                 body={t('raum.uebersichtSicht.keinTrefferHinweis')}
                 action={<AppButton label={t('raum.uebersichtSicht.filterZuruecksetzen')} onPress={zuruecksetzen} />}
@@ -142,10 +139,12 @@ function RaumZeile({
 
   return (
     <Karte label={t('raum.oeffnen', { roomId: raum.roomId })} onPress={onPress}>
-      <View style={styles.kopf}>
-        <Kennung roomId={raum.roomId} />
+      <Kopfzeile roomId={raum.roomId}>
         <Zustand belegt={raum.zustand === 'belegt'} />
-      </View>
+        {frei && typeof frei === 'object' ? (
+          <FreiBisText freiBis={frei.freiBis} schliesszeit={frei.freiBisSchliesszeit} bezug={jetzt} />
+        ) : null}
+      </Kopfzeile>
       {termin ? (
         <>
           <Zeile
@@ -158,9 +157,6 @@ function RaumZeile({
           {termin.note ? <Zeile text={t('raum.notiz', { note: termin.note })} gedaempft /> : null}
         </>
       ) : null}
-      {frei && typeof frei === 'object' ? (
-        <FreiBisText freiBis={frei.freiBis} schliesszeit={frei.freiBisSchliesszeit} bezug={jetzt} />
-      ) : null}
       <BesetztHinweis anzahl={raum.besetztMeldungen} />
       <Merkmale groesse={raum.groesse} ekey={raum.ekeyZugaenglich} />
     </Karte>
@@ -170,8 +166,7 @@ function RaumZeile({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   steuerung: { gap: 8, paddingBottom: 8 },
-  reihe: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  eingabe: { flex: 1, minHeight: 44, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16 },
-  kopf: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  liste: { gap: 8, paddingBottom: 24 },
+  reihe: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  eingabe: { flexGrow: 1, flexShrink: 1, flexBasis: 180, minWidth: 0 },
+  liste: { paddingBottom: 24 },
 });

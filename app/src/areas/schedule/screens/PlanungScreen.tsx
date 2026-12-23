@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@react-native-vector-icons/ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useNavigation, usePreventRemove, type NavigationAction } from 'expo-router/react-navigation';
@@ -8,10 +8,12 @@ import type { TFunction } from 'i18next';
 
 import { useAuth } from '@/auth/AuthProvider';
 import { NurFuerBerechtigte } from '@/auth/NurFuerBerechtigte';
-import { useTheme } from '@/theme';
+import { RADIUS, useTheme } from '@/theme';
 import { SCHEDULE_NEUTRAL } from '@/theme/tokens';
+import { AppSymbol, SymbolText } from '@/ui/AppSymbol';
+import { Kaestchen } from '@/ui/Bedienelemente';
 import { ConfirmDialog } from '@/ui/ConfirmDialog';
-import { GlassSurface } from '@/ui/GlassSurface';
+import { GlassSurface, useLiquidGlassActive } from '@/ui/GlassSurface';
 import { AppButton, MessageView } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 import { AsyncStates } from '@/ui/state/AsyncStates';
@@ -529,7 +531,7 @@ export function PlanungScreen() {
     const konflikte = ergebnisse.filter((r) => r.konfliktMit.length > 0);
     if (konflikte.length > 0) {
       const liste = konflikte
-        .map((r) => `${r.reihe.modulName} ${r.reihe.art} ↔ ${r.konfliktMit.join(', ')}`)
+        .map((r) => `${r.reihe.modulName} ${r.reihe.art} × ${r.konfliktMit.join(', ')}`)
         .join('\n');
       setVorschlagHinweis({ text: t('schedule.planungVorschlagKonflikt', { liste }), zuEinstellungen: true });
     } else if (geaendert === 0) {
@@ -615,7 +617,6 @@ export function PlanungScreen() {
     return (
       <Screen center>
         <MessageView
-          symbol="—"
           title={t('schedule.gruppenkennungFehltTitel')}
           body={t('schedule.gruppenkennungFehlt')}
           action={
@@ -633,7 +634,6 @@ export function PlanungScreen() {
     return (
       <Screen center>
         <MessageView
-          symbol="—"
           title={t('schedule.planungLeerTitel')}
           body={t('schedule.planungLeerHinweis')}
           action={<AppButton label={t('schedule.weiterZurKursauswahl')} onPress={() => router.push('/kurse')} />}
@@ -707,7 +707,7 @@ export function PlanungScreen() {
         <View
           testID="planung-vorbelegt-hinweis"
           accessibilityLiveRegion="polite"
-          style={[styles.vorbelegtHinweis, { backgroundColor: colors.surface, borderColor: colors.border }]}
+          style={[styles.vorbelegtHinweis, { backgroundColor: colors.surface }]}
         >
           <Text style={[styles.vorbelegtText, { color: colors.text }]}>
             {t('schedule.planungVorbelegtHinweis', { count: vorbelegtHinweisAnzahl })}
@@ -718,20 +718,14 @@ export function PlanungScreen() {
             onPress={() => setVorbelegtHinweisAnzahl(0)}
             style={styles.vorbelegtSchliessen}
           >
-            <Text
-              style={[styles.vorbelegtSchliessenText, { color: colors.textMuted }]}
-              accessibilityElementsHidden
-              importantForAccessibility="no"
-            >
-              ✕
-            </Text>
+            <AppSymbol name="schliessen" color={colors.textMuted} />
           </Pressable>
         </View>
       ) : null}
 
       <ScrollView ref={scrollRef} contentContainerStyle={styles.liste}>
         {zeilenDesTages.length === 0 ? (
-          <MessageView symbol="—" title={t('schedule.planungTagLeerTitel')} style={styles.tagLeer} />
+          <MessageView title={t('schedule.planungTagLeerTitel')} style={styles.tagLeer} />
         ) : planungsEinstellungen.zeitachse ? (
           // Requirement „Zeitachse im Planungsmodus" (Change `planungsmodus-zeitachse`).
           <PlanungsZeitachse
@@ -919,7 +913,7 @@ function HervorhebungsSchalter({
               { borderColor: an ? colors.accent : colors.border, backgroundColor: an ? `${colors.accent}22` : undefined },
             ]}
           >
-            <Ionicons name={an ? 'checkbox' : 'square-outline'} size={16} color={an ? colors.accent : colors.textMuted} />
+            <Kaestchen an={an} size={16} />
             <Text style={{ color: colors.text, fontSize: 13 }}>{t(label)}</Text>
           </Pressable>
         );
@@ -951,18 +945,19 @@ function Werkzeugzeile({
 }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const knopf = (symbol: 'options-outline' | 'sparkles-outline' | 'people-outline', label: string, a11y: string, onPress: () => void) => (
+  const glas = useLiquidGlassActive();
+  const knopf = (symbol: 'options-sharp' | 'shuffle-sharp' | 'people-sharp', label: string, a11y: string, onPress: () => void) => (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={a11y}
       onPress={onPress}
       style={[
         styles.werkzeug,
-        Platform.OS === 'ios' ? styles.werkzeugIos : { borderColor: colors.border },
+        glas ? styles.werkzeugIos : { borderColor: colors.border },
       ]}
     >
-      <Ionicons name={symbol} size={16} color={colors.accent} />
-      <Text numberOfLines={1} style={{ color: colors.text, fontSize: 13, flexShrink: 1 }}>
+      <Ionicons name={symbol} size={16} color={colors.accentText} />
+      <Text style={{ color: colors.text, fontSize: 13, flexShrink: 1 }}>
         {label}
       </Text>
     </Pressable>
@@ -971,16 +966,16 @@ function Werkzeugzeile({
     <GlassSurface
       interactive
       fallbackBackground="transparent"
-      style={[styles.werkzeugZeile, Platform.OS === 'ios' && styles.werkzeugZeileIos]}
+      style={[styles.werkzeugZeile, glas && styles.werkzeugZeileIos]}
     >
       {knopf(
-        'options-outline',
+        'options-sharp',
         voreinstellung,
         t('schedule.planungEinstellungenOeffnen', { voreinstellung }),
         onEinstellungen,
       )}
-      {knopf('sparkles-outline', t('schedule.planungVorschlag'), t('schedule.planungVorschlag'), onVorschlag)}
-      {knopf('people-outline', t('schedule.planungNachGruppe'), t('schedule.planungNachGruppe'), onNachGruppe)}
+      {knopf('shuffle-sharp', t('schedule.planungVorschlag'), t('schedule.planungVorschlag'), onVorschlag)}
+      {knopf('people-sharp', t('schedule.planungNachGruppe'), t('schedule.planungNachGruppe'), onNachGruppe)}
       {/* Requirement „Zeitachse im Planungsmodus": Umschalter am Ende der
        * Zeile (Change `planungsmodus-zeitachse`, design.md Entscheidung 5).
        * Das Symbol zeigt die jeweils andere Darstellung. */}
@@ -991,20 +986,20 @@ function Werkzeugzeile({
         onPress={onZeitachse}
         style={[
           styles.zeitachseSchalter,
-          Platform.OS === 'ios' && styles.zeitachseSchalterIos,
-          { borderColor: zeitachse ? colors.accent : Platform.OS === 'ios' ? 'transparent' : colors.border },
+          glas && styles.zeitachseSchalterIos,
+          { borderColor: zeitachse ? colors.accent : glas ? 'transparent' : colors.border },
         ]}
       >
-        <Ionicons name={zeitachse ? 'list-outline' : 'time-outline'} size={20} color={colors.accent} />
+        <Ionicons name={zeitachse ? 'list-sharp' : 'time-sharp'} size={20} color={colors.accentText} />
       </Pressable>
     </GlassSurface>
   );
 }
 
 const STAND_SYMBOL = {
-  eingeplant: 'checkmark-circle',
-  mehrfach: 'checkmark-done-circle',
-  anderweitig: 'swap-horizontal',
+  eingeplant: 'checkmark-circle-sharp',
+  mehrfach: 'checkmark-done-circle-sharp',
+  anderweitig: 'swap-horizontal-sharp',
   offen: 'ellipse-outline',
 } as const satisfies Record<ZeilenStand['art'], string>;
 
@@ -1067,7 +1062,7 @@ function TerminZeile({
   // und verrutscht nicht (Issue #123).
   const zStand = zeilenStand(stand, gewaehlt);
   const konflikt = !gewaehlt && konfliktstufe === 'konflikt';
-  const standFarbe = gewaehlt ? colors.accent : colors.textMuted;
+  const standFarbe = gewaehlt ? colors.accentText : colors.textMuted;
   const zeitraum = `${formatZeit(termin.timeBeginMin)}–${formatZeit(termin.timeEndMin)}`;
   // Requirement „Kennzeichnung außerhalb des Zeitfensters": nur Kennzeichnung,
   // die Zeile bleibt wählbar.
@@ -1099,9 +1094,13 @@ function TerminZeile({
         // Requirement „Kennzeichnung gewählter Termine im Planungsmodus": eine
         // farbige Umrandung der gesamten Zeile, zusätzlich zum Symbol. Die
         // Breite ist immer 2 dp, nur die Farbe wechselt (Issue #123).
-        { borderColor: gewaehlt ? colors.accent : colors.border, backgroundColor: hintergrund },
+        {
+          borderColor: gewaehlt ? colors.accent : 'transparent',
+          borderBottomColor: gewaehlt ? colors.accent : colors.border,
+          backgroundColor: hintergrund,
+        },
         abgeblendet && styles.zeileAbgeblendet,
-        hervorgehoben && { borderColor: colors.text, borderWidth: 3 },
+        hervorgehoben && { borderColor: colors.text, borderBottomColor: colors.text, borderWidth: 3 },
       ]}
     >
       <Pressable
@@ -1111,13 +1110,11 @@ function TerminZeile({
         onPress={onUmschalten}
         style={styles.zeileInhalt}
       >
-        <Text style={{ color: gewaehlt ? colors.accent : colors.border, fontSize: 18, width: 24 }}>
-          {gewaehlt ? '☑' : '☐'}
-        </Text>
+        <Kaestchen an={gewaehlt} />
         <View style={styles.zeileText}>
           {/* Requirement „Unveränderte Modulnamen im Planungsmodus" (design.md
            * Entscheidung 5): Name des Termins, nicht der zusammengeführte. */}
-          <Text style={{ color: colors.text, fontWeight: '600' }}>{`${zeitraum} · ${termin.name}`}</Text>
+          <Text style={[styles.zeileTitel, { color: colors.text }]}>{`${zeitraum} · ${termin.name}`}</Text>
           <Text style={{ color: colors.textMuted, fontSize: 12 }}>
             {/* Requirement „Lehrende Person in der Terminzeile des Planungsmodus" */}
             {[termin.courseType, termin.roomId, termin.lecturerName || null].filter(Boolean).join(' · ')}
@@ -1147,21 +1144,25 @@ function TerminZeile({
           {/* Requirement „Unterscheidung abgeleiteter Angaben von Quelldaten":
            * die Schlüsse der App in einer eigenen, abgesetzten Zeile. */}
           <SchlussZeile>
-            <Ionicons name={STAND_SYMBOL[zStand.art]} size={14} color={standFarbe} />
-            <Text style={{ color: standFarbe, fontSize: 12 }}>{standText(zStand)}</Text>
+            <View style={styles.stand}>
+              <Ionicons name={STAND_SYMBOL[zStand.art]} size={14} color={standFarbe} />
+              <Text style={{ color: standFarbe, fontSize: 12 }}>{standText(zStand)}</Text>
+            </View>
             {konflikt ? (
-              <Text
-                style={{ color: einstellungen.hervorhebungKonflikte ? colors.danger : colors.textMuted, fontSize: 12 }}
+              <SymbolText
+                symbol={SCHLUSS_SYMBOL.konflikt}
+                color={einstellungen.hervorhebungKonflikte ? colors.danger : colors.textMuted}
+                size={12}
               >
-                {`· ${SCHLUSS_SYMBOL.konflikt} ${t('schedule.planungZeileKonflikt')}`}
-              </Text>
+                {t('schedule.planungZeileKonflikt')}
+              </SymbolText>
             ) : null}
             {/* Requirement „Automatischer Planungsvorschlag": umgelegte und neu
              * gesetzte Termine weist das System aus. */}
             {ausserhalbZeitfenster ? (
-              <Text style={{ color: colors.textMuted, fontSize: 12 }}>
-                {`· ${SCHLUSS_SYMBOL.ausserhalbZeitfenster} ${t('schedule.planungZeileAusserhalbZeitfenster')}`}
-              </Text>
+              <SymbolText symbol={SCHLUSS_SYMBOL.ausserhalbZeitfenster} color={colors.textMuted} size={12}>
+                {t('schedule.planungZeileAusserhalbZeitfenster')}
+              </SymbolText>
             ) : null}
             {gewaehlt && vomVorschlag ? (
               <Text style={{ color: colors.textMuted, fontSize: 12 }}>{`· ${t('schedule.planungVomVorschlag')}`}</Text>
@@ -1181,7 +1182,7 @@ function TerminZeile({
             onPress={onPinUmschalten}
             style={styles.pin}
           >
-            <Ionicons name={angepinnt ? 'pin' : 'pin-outline'} size={20} color={angepinnt ? colors.accent : colors.textMuted} />
+            <Ionicons name={angepinnt ? 'pin-sharp' : 'pin-outline'} size={20} color={angepinnt ? colors.accentText : colors.textMuted} />
           </Pressable>
         ) : null}
       </View>
@@ -1349,12 +1350,10 @@ function PlanungsKachel({
       ]}
     >
       <View style={styles.kachelKopf}>
-        <Text style={{ color: zustand.gewaehlt ? colors.accent : colors.border, fontSize: 14 }}>
-          {zustand.gewaehlt ? '☑' : '☐'}
-        </Text>
-        <Text style={{ color: colors.text, fontSize: 12, fontWeight: '600', flexShrink: 1 }}>{zeitraum}</Text>
-        {konflikt ? <Text style={{ color: colors.danger, fontSize: 12 }}>{SCHLUSS_SYMBOL.konflikt}</Text> : null}
-        {zustand.angepinnt ? <Ionicons name="pin" size={12} color={colors.accent} /> : null}
+        <Kaestchen an={zustand.gewaehlt} size={14} />
+        <Text style={[styles.kachelZeit, { color: colors.text }]}>{zeitraum}</Text>
+        {konflikt ? <AppSymbol name={SCHLUSS_SYMBOL.konflikt} size={12} color={colors.danger} /> : null}
+        {zustand.angepinnt ? <AppSymbol name="angeheftet" size={12} color={colors.accentText} /> : null}
       </View>
       <Text numberOfLines={2} style={{ color: colors.text, fontSize: 12 }}>
         {termin.name}
@@ -1394,7 +1393,7 @@ function AusstehendLeiste({
         onPress={onAnlegen}
         style={[styles.ausstehendPlus, { borderColor: colors.border }]}
       >
-        <Text style={{ color: colors.accent, fontSize: 20, fontWeight: '700' }}>+</Text>
+        <AppSymbol name="plus" size={22} color={colors.accentText} />
       </Pressable>
 
       {ausstehend.length === 0 ? (
@@ -1436,7 +1435,7 @@ function AusstehendLeiste({
                 style={[styles.ausstehendChip, { borderColor: colors.border }]}
               >
                 <Text style={{ color: colors.text, fontSize: 13 }}>{`${stand.modulName} ${stand.art}`}</Text>
-                {keineKonfliktfreieOption ? <Text style={{ color: colors.danger, fontSize: 13 }}>⚠</Text> : null}
+                {keineKonfliktfreieOption ? <AppSymbol name="warnung" size={14} color={colors.danger} /> : null}
               </Pressable>
             );
           })}
@@ -1447,12 +1446,14 @@ function AusstehendLeiste({
 }
 
 const styles = StyleSheet.create({
-  liste: { gap: 8, paddingVertical: 8 },
+  liste: { paddingVertical: 8 },
   tagLeer: { paddingVertical: 24 },
-  zeile: { flexDirection: 'row', alignItems: 'center', borderWidth: 2, borderRadius: 10, minHeight: 44 },
+  zeile: { flexDirection: 'row', alignItems: 'center', borderWidth: 2, borderRadius: RADIUS.flaeche, minHeight: 44 },
+  zeileTitel: { fontWeight: '600', fontVariant: ['tabular-nums'] },
+  stand: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   zeileAbgeblendet: { opacity: 0.55 },
   kennungen: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
-  kennung: { fontSize: 12, borderWidth: StyleSheet.hairlineWidth, borderRadius: 4, paddingHorizontal: 4 },
+  kennung: { fontSize: 12, borderWidth: StyleSheet.hairlineWidth, borderRadius: RADIUS.bedienelement, paddingHorizontal: 4 },
   kennungEigene: { fontWeight: '700', borderWidth: 1.5 },
   schalterZeile: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, paddingVertical: 6 },
   schalter: {
@@ -1461,32 +1462,30 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     borderWidth: 1,
-    borderRadius: 16,
+    borderRadius: RADIUS.bedienelement,
     paddingHorizontal: 10,
   },
-  werkzeugZeile: { flexDirection: 'row', gap: 6, paddingBottom: 6 },
+  werkzeugZeile: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingBottom: 6 },
   vorbelegtHinweis: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 10,
+    borderRadius: RADIUS.flaeche,
     paddingLeft: 12,
   },
   vorbelegtText: { flex: 1, fontSize: 13, paddingVertical: 8 },
   vorbelegtSchliessen: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  vorbelegtSchliessenText: { fontSize: 15 },
   werkzeugZeileIos: { borderRadius: 22, padding: 4, marginBottom: 6 },
   werkzeug: {
-    flex: 1,
+    flexGrow: 1,
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
     borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 6,
+    borderRadius: RADIUS.bedienelement,
+    paddingHorizontal: 10,
   },
   werkzeugIos: { borderWidth: 0, borderRadius: 18 },
   zeitachseSchalter: {
@@ -1495,16 +1494,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: RADIUS.bedienelement,
   },
   zeitachseSchalterIos: { borderRadius: 18 },
   achsenLuecke: { position: 'absolute', left: 0, right: 0, alignItems: 'center', justifyContent: 'center' },
   kachelPlatz: { position: 'absolute', padding: 2 },
-  kachel: { flex: 1, borderWidth: 2, borderRadius: 8, padding: 4, gap: 2, overflow: 'hidden' },
+  kachel: { flex: 1, borderWidth: 2, borderRadius: RADIUS.flaeche, padding: 4, gap: 2, overflow: 'hidden' },
+  kachelZeit: { fontSize: 12, fontWeight: '600', flexShrink: 1, fontVariant: ['tabular-nums'] },
   kachelKopf: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   pinFlaeche: { width: 44, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   pin: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  zeileInhalt: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8 },
+  zeileInhalt: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 4 },
   zeileText: { flex: 1, gap: 2 },
   // Requirement „Leiste der ausstehenden Veranstaltungen": feste Höhe,
   // unabhängig von Wochentag und Inhalt.
@@ -1524,7 +1524,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: RADIUS.bedienelement,
     paddingHorizontal: 10,
     paddingVertical: 6,
     gap: 6,

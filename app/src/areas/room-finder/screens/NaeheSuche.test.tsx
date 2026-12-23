@@ -107,7 +107,7 @@ describe('Nächstgelegenen freien Raum ermitteln', () => {
     sucheAb('C.E.44');
     expect(await screen.findByText('ca. 2 Min. Fußweg')).toBeTruthy();
     expect(kennungen()).toEqual(['B.1.01', 'A.1.01']);
-    expect(screen.getAllByText('★ Nächstgelegen')).toHaveLength(1);
+    expect(screen.getAllByText('Nächstgelegen')).toHaveLength(1);
     expect(screen.getByText('ca. 5 Min. Fußweg')).toBeTruthy();
   });
 
@@ -142,9 +142,9 @@ describe('Nähe-Suche nach Fußweg ordnen', () => {
     mockRaeume = [frei('A.1.01'), frei('B.1.01', 2)];
     await renderScreen();
     sucheAb('C.E.44');
-    await screen.findByText('★ Nächstgelegen');
+    await screen.findByText('Nächstgelegen');
     expect(kennungen()).toEqual(['B.1.01', 'A.1.01']);
-    expect(screen.getByText('⚑ 2× als besetzt gemeldet (letzte 90 Minuten)')).toBeTruthy();
+    expect(screen.getByText('2× als besetzt gemeldet (letzte 90 Minuten)')).toBeTruthy();
   });
 });
 
@@ -182,7 +182,7 @@ describe('Referenzraum entfernen', () => {
   it('Zur allgemeinen Suche zurück: alle freien Räume ohne Fußweg-Angabe', async () => {
     await renderScreen();
     sucheAb('C.E.44');
-    await screen.findByText('★ Nächstgelegen');
+    await screen.findByText('Nächstgelegen');
     fireEvent.press(screen.getByRole('button', { name: 'Referenzraum entfernen' }));
     expect(kennungen()).toEqual(['A.1.01', 'B.1.01', 'X.9.99']);
     expect(screen.queryByText(/Min\. Fußweg/)).toBeNull();
@@ -195,10 +195,10 @@ describe('Laufwege über das eigene Backend beziehen', () => {
     expect(abrufeLaufwege()).toBe(0);
 
     sucheAb('C.E.44');
-    await screen.findByText('★ Nächstgelegen');
+    await screen.findByText('Nächstgelegen');
     fireEvent.press(screen.getByRole('button', { name: 'Referenzraum entfernen' }));
     sucheAb('C.E.44');
-    await screen.findByText('★ Nächstgelegen');
+    await screen.findByText('Nächstgelegen');
     expect(abrufeLaufwege()).toBe(1);
 
     const abfrage = client.getQueryCache().find({ queryKey: ['laufwege'] })!;
@@ -213,7 +213,7 @@ describe('Laufwege über das eigene Backend beziehen', () => {
 
     mockLaufwegeFehler = false;
     fireEvent.press(wiederholen);
-    expect(await screen.findByText('★ Nächstgelegen')).toBeTruthy();
+    expect(await screen.findByText('Nächstgelegen')).toBeTruthy();
 
     // zweiter Durchgang: aus dem Fehler zurück zur allgemeinen Suche
     client.removeQueries({ queryKey: ['laufwege'] });

@@ -47,10 +47,10 @@ export function WeiterZugang() {
       accessibilityState={{ disabled: !aktion.freigegeben }}
       accessibilityLabel={t('schedule.weiterZumNaechstenSchritt')}
       onPress={aktion.weiter}
-      style={styles.zugang}
+      style={[styles.zugang, aktion.freigegeben && { backgroundColor: colors.accent }]}
       hitSlop={8}
     >
-      <Ionicons name="arrow-forward" size={22} color={aktion.freigegeben ? colors.accent : colors.textMuted} />
+      <Ionicons name="arrow-forward-sharp" size={22} color={aktion.freigegeben ? colors.onAccent : colors.textMuted} />
     </Pressable>
   );
 }

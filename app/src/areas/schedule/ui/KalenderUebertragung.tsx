@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { logError } from '@/errors/AppError';
 import { useTheme } from '@/theme';
+import { Auswahlpunkt, SchaltZeile } from '@/ui/Bedienelemente';
 import { AppButton } from '@/ui/primitives';
 import {
   kalenderZugriff,
@@ -174,11 +175,9 @@ export function KalenderUebertragung({
             accessibilityLabel={k.konto && k.konto !== k.name ? `${k.name}, ${k.konto}` : k.name}
             disabled={laeuft !== null}
             onPress={() => setZielId(k.id)}
-            style={styles.zeile}
+            style={[styles.zeile, { borderBottomColor: colors.border }]}
           >
-            <Text style={{ color: gewaehlt ? colors.accent : colors.textMuted, fontSize: 18 }}>
-              {gewaehlt ? '●' : '○'}
-            </Text>
+            <Auswahlpunkt an={gewaehlt} />
             <View style={styles.name}>
               <Text style={{ color: colors.text, fontSize: 16 }}>{k.name}</Text>
               {k.konto && k.konto !== k.name ? (
@@ -197,15 +196,12 @@ export function KalenderUebertragung({
               kalender: vorherige.kalender,
             })}
           </Text>
-          <View style={styles.zeile}>
-            <Text style={{ color: colors.text, flex: 1 }}>{t('schedule.export.kalender.ersetzen')}</Text>
-            <Switch
-              accessibilityLabel={t('schedule.export.kalender.ersetzen')}
-              value={ersetzen}
-              disabled={laeuft !== null}
-              onValueChange={setErsetzen}
-            />
-          </View>
+          <SchaltZeile
+            label={t('schedule.export.kalender.ersetzen')}
+            value={ersetzen}
+            disabled={laeuft !== null}
+            onValueChange={setErsetzen}
+          />
           {ersetzen ? (
             <Text style={{ color: colors.textMuted }}>{t('schedule.export.kalender.ersetzenHinweis')}</Text>
           ) : null}
@@ -226,6 +222,6 @@ export function KalenderUebertragung({
 const styles = StyleSheet.create({
   abschnitt: { gap: 12, marginTop: 8 },
   titel: { fontSize: 16, fontWeight: '600' },
-  zeile: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 12 },
+  zeile: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 12, borderBottomWidth: 1 },
   name: { flex: 1 },
 });

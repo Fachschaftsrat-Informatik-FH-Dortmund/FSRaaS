@@ -189,7 +189,7 @@ describe('Raum als besetzt melden', () => {
       }),
     ]);
     expect(post).not.toHaveBeenCalled();
-    expect(screen.getByText('⏸ Besetzt-Meldung für C.E.44 · wartet auf Verbindung')).toBeTruthy();
+    expect(screen.getByText('Besetzt-Meldung für C.E.44 · wartet auf Verbindung')).toBeTruthy();
   });
 
   it('online: mit Idempotenz-Schlüssel und Auslösezeitpunkt gesendet, danach als eigene Meldung sichtbar', async () => {
@@ -256,7 +256,7 @@ describe('Anzahl der Besetzt-Meldungen anzeigen', () => {
   it('Besetzt-Meldung erhöht die Anzeige: Anzahl gültiger Meldungen des Raums sichtbar', () => {
     mockUebersicht = mockQ({ raeume: [{ roomId: 'C.E.44', zustand: 'frei', besetztMeldungen: 2 }], standAlter });
     renderScreen();
-    expect(screen.getByText('⚑ 2× als besetzt gemeldet (letzte 90 Minuten)')).toBeTruthy();
+    expect(screen.getByText('2× als besetzt gemeldet (letzte 90 Minuten)')).toBeTruthy();
   });
 
   it('ohne gültige Meldung ein ausdrücklicher Hinweis', () => {

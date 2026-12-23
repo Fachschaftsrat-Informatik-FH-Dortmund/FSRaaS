@@ -274,7 +274,7 @@ describe('Detailansicht mit tagesaktueller Durchschnittsbewertung', () => {
     expect(await screen.findByLabelText('Bewertung: gut, 4 Bewertungen')).toBeTruthy();
     expect(screen.getByLabelText('Bewertung: sehr gut, 1 Bewertung')).toBeTruthy();
     expect(screen.getByText('Pommes')).toBeTruthy();
-    expect(screen.getByText(/Studierende 3,30 € · Mitarbeitende 5,40 € · Gäste 6,50 €/)).toBeTruthy();
+    expect(screen.getByLabelText('Studierende 3,30 € · Mitarbeitende 5,40 € · Gäste 6,50 €')).toBeTruthy();
     expect(screen.getByText('Schwein')).toBeTruthy();
     expect(screen.getByText('CO₂-Klasse C')).toBeTruthy();
   });
@@ -287,7 +287,7 @@ describe('Detailansicht mit tagesaktueller Durchschnittsbewertung', () => {
 
   it('zeigt ganz ohne Bewertungen den Leerzustand', async () => {
     await starte();
-    expect(await screen.findByText('Noch keine Bewertungen – sei die/der Erste!')).toBeTruthy();
+    expect(await screen.findByText('Noch keine Bewertungen.')).toBeTruthy();
   });
 
   it('behält bei gestörtem Abruf den Speiseplan und bietet Wiederholen an', async () => {

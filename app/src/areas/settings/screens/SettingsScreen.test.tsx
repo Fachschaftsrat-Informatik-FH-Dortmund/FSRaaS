@@ -241,3 +241,15 @@ describe('Alle lokalen Daten löschen', () => {
     expect(reloadAppAsync).not.toHaveBeenCalled();
   });
 });
+
+describe('Ganze Zeile eines Schalters bedienbar', () => {
+  it('ein Tipp auf die Beschriftung legt den Schalter um', () => {
+    render(<Harness />);
+    const beschriftung = i18n.t('settings.ticketBrightness');
+    const vorher = screen.getByLabelText(beschriftung).props.value;
+
+    fireEvent.press(screen.getByText(beschriftung));
+
+    expect(screen.getByLabelText(beschriftung).props.value).toBe(!vorher);
+  });
+});

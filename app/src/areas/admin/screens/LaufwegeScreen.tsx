@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppError } from '@/errors/AppError';
 import { useTheme } from '@/theme';
+import { Eingabefeld } from '@/ui/Bedienelemente';
 import { AppButton } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 import { AsyncStates } from '@/ui/state/AsyncStates';
 import { AdminGate } from '../ui/AdminGate';
 import { Meldung } from '../ui/Meldung';
+import { Spalte } from '../ui/Spalte';
 import { useEntfernenRueckfrage } from '../ui/useEntfernenRueckfrage';
 import { useAdminApi, type Laufweg } from '../api';
 import { parseDezimal, zahlText } from '../zahl';
@@ -24,6 +26,7 @@ export function LaufwegeScreen() {
   return (
     <AdminGate>
       <Screen scroll>
+        <Spalte>
         <AsyncStates
           query={laufwege}
           isEmpty={() => false}
@@ -31,6 +34,7 @@ export function LaufwegeScreen() {
         >
           {({ wege, etag }) => <Editor initial={wege} etag={etag} speichern={laufwegeSpeichern} />}
         </AsyncStates>
+        </Spalte>
       </Screen>
     </AdminGate>
   );
@@ -114,7 +118,7 @@ function Editor({
   return (
     <View style={styles.wrap}>
       {zeilen.map((z, i) => (
-        <View key={i} style={[styles.zeile, { borderColor: colors.border }]}>
+        <View key={i} style={[styles.zeile, { borderBottomColor: colors.border }]}>
           <Feld
             label={t('admin.laufwege.from')}
             value={z.vonRoomId}
@@ -135,7 +139,7 @@ function Editor({
             label={t('admin.remove')}
             variant="destructive"
             onPress={() =>
-              frage(z.vonRoomId || z.nachRoomId ? `${z.vonRoomId} → ${z.nachRoomId}` : '', () =>
+              frage(z.vonRoomId || z.nachRoomId ? `${z.vonRoomId} – ${z.nachRoomId}` : '', () =>
                 aendern((prev) => prev.filter((_, k) => k !== i)),
               )
             }
@@ -177,13 +181,12 @@ function Feld({
   return (
     <View style={styles.feld}>
       <Text style={[styles.feldLabel, { color: colors.textMuted }]}>{label}</Text>
-      <TextInput
+      <Eingabefeld
         value={value}
         onChangeText={onChange}
         autoCapitalize="characters"
         keyboardType={keyboard ?? 'default'}
         accessibilityLabel={label}
-        style={[styles.input, { color: colors.text, borderColor: colors.border }]}
       />
     </View>
   );
@@ -191,9 +194,8 @@ function Feld({
 
 const styles = StyleSheet.create({
   wrap: { gap: 12 },
-  zeile: { borderWidth: 1, borderRadius: 10, padding: 12, gap: 8 },
+  zeile: { borderBottomWidth: 1, paddingBottom: 16, gap: 8 },
   feld: { gap: 4 },
   feldLabel: { fontSize: 13 },
-  input: { minHeight: 44, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12 },
   warn: { fontSize: 14 },
 });

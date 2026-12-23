@@ -33,7 +33,7 @@ describe('Weiterführender Bedienweg in der Kopfzeile', () => {
 
     const zugang = screen.getByLabelText('Weiter zum nächsten Schritt');
     expect(zugang.props.accessibilityState?.disabled).toBe(false);
-    expect(screen.getByText('arrow-forward')).toBeTruthy();
+    expect(screen.getByText('arrow-forward-sharp')).toBeTruthy();
 
     fireEvent.press(zugang);
     expect(weiter).toHaveBeenCalledTimes(1);
@@ -86,9 +86,9 @@ describe('Symbol für das Zurücksetzen der Auswahl', () => {
     act(() => registriereModulauswahlAktion({ verwerfen: jest.fn() }));
 
     expect(screen.getByLabelText('Auswahl verwerfen')).toBeTruthy();
-    expect(screen.getByText('refresh')).toBeTruthy();
+    expect(screen.getByText('refresh-sharp')).toBeTruthy();
     // Nicht mehr das Kreuz, das ein Schließen bezeichnet.
-    expect(screen.queryByText('close')).toBeNull();
+    expect(screen.queryByText('close-sharp')).toBeNull();
   });
 
   it('unterscheidet sich vom Symbol des weiterführenden Wegs, der daneben steht', () => {
@@ -103,7 +103,7 @@ describe('Symbol für das Zurücksetzen der Auswahl', () => {
       registriereWeiterAktion({}, { freigegeben: true, weiter: jest.fn() });
     });
 
-    expect(screen.getByText('refresh')).toBeTruthy();
-    expect(screen.getByText('arrow-forward')).toBeTruthy();
+    expect(screen.getByText('refresh-sharp')).toBeTruthy();
+    expect(screen.getByText('arrow-forward-sharp')).toBeTruthy();
   });
 });

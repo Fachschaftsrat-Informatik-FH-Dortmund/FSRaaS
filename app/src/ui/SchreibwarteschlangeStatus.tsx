@@ -1,4 +1,4 @@
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
@@ -8,8 +8,9 @@ import {
   verwirf,
   type WarteschlangenEintrag,
 } from '@/state/schreibwarteschlange';
-import { useTheme } from '@/theme';
-import { GlassSurface } from './GlassSurface';
+import { RADIUS, useTheme } from '@/theme';
+import { SymbolText, type SymbolName } from './AppSymbol';
+import { GlassSurface, useLiquidGlassActive } from './GlassSurface';
 import { AppButton } from './primitives';
 
 // Sichtbarer Status der Offline-Schreib-Warteschlange (Capability
@@ -17,6 +18,12 @@ import { AppButton } from './primitives';
 // und „Manuelle Entscheidung bei dauerhaft fehlgeschlagenem Schreibvorgang").
 // Generisch: Der einbindende Bereich nennt seine Arten und beschreibt jeden
 // Eintrag in eigenen Worten. Ohne Einträge zeigt der Baustein nichts.
+
+const ZUSTAND_SYMBOL: Record<WarteschlangenEintrag['zustand'], SymbolName> = {
+  wartend: 'wartet',
+  laeuft: 'aktualisieren',
+  fehlgeschlagen: 'warnung',
+};
 
 export function SchreibwarteschlangeStatus({
   arten,
@@ -29,6 +36,7 @@ export function SchreibwarteschlangeStatus({
   const { colors } = useTheme();
   const client = useQueryClient();
   const eintraege = useSchreibwarteschlange(arten);
+  const glas = useLiquidGlassActive();
   if (eintraege.length === 0) return null;
 
   return (
@@ -36,14 +44,14 @@ export function SchreibwarteschlangeStatus({
       bordered
       accessibilityRole="summary"
       accessibilityLabel={t('warteschlange.titel')}
-      style={[styles.kasten, Platform.OS === 'ios' && styles.kastenIos]}
+      style={[styles.kasten, glas && styles.kastenIos]}
     >
       <Text style={[styles.titel, { color: colors.text }]}>{t('warteschlange.titel')}</Text>
       {eintraege.map((e) => (
         <View key={e.mutationId} style={styles.eintrag}>
-          <Text style={{ color: colors.text }}>
-            {`${t(`warteschlange.symbol.${e.zustand}`)} ${beschreibe(e)} · ${t(`warteschlange.zustand.${e.zustand}`)}`}
-          </Text>
+          <SymbolText symbol={ZUSTAND_SYMBOL[e.zustand]} size={14}>
+            {`${beschreibe(e)} · ${t(`warteschlange.zustand.${e.zustand}`)}`}
+          </SymbolText>
           {e.zustand === 'fehlgeschlagen' ? (
             <>
               <Text style={{ color: colors.textMuted }}>{t('warteschlange.fehlgeschlagenHinweis')}</Text>
@@ -68,7 +76,7 @@ export function SchreibwarteschlangeStatus({
 }
 
 const styles = StyleSheet.create({
-  kasten: { borderRadius: 10, padding: 12, gap: 8, marginBottom: 12 },
+  kasten: { borderRadius: RADIUS.flaeche, padding: 12, gap: 8, marginBottom: 12 },
   kastenIos: { borderRadius: 18 },
   titel: { fontSize: 15, fontWeight: '700' },
   eintrag: { gap: 4 },

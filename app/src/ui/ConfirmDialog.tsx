@@ -3,8 +3,8 @@ import {
   AccessibilityInfo, Modal, Platform, StyleSheet, Text, View, findNodeHandle,
 } from 'react-native';
 
-import { useTheme } from '@/theme';
-import { GlassSurface } from './GlassSurface';
+import { RADIUS, useTheme } from '@/theme';
+import { GlassSurface, useLiquidGlassActive } from './GlassSurface';
 import { AppButton } from './primitives';
 import { useReducedMotion } from './reducedMotion';
 
@@ -44,6 +44,7 @@ export function ConfirmDialog({
 }) {
   const { colors } = useTheme();
   const reducedMotion = useReducedMotion();
+  const glas = useLiquidGlassActive();
   const kopfRef = useRef<Text>(null);
 
   // Vorlesefokus auf die Frage (bzw. den Titel), sobald der Dialog steht
@@ -80,7 +81,7 @@ export function ConfirmDialog({
           testID="confirm-dialog"
           bordered
           accessibilityViewIsModal
-          style={[styles.karte, Platform.OS === 'ios' && styles.karteIos]}
+          style={[styles.karte, glas && styles.karteIos]}
         >
           {title ? (
             <Text ref={kopfRef} accessibilityRole="header" style={[styles.titel, { color: colors.text }]}>
@@ -114,7 +115,7 @@ const styles = StyleSheet.create({
   hintergrund: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   mitte: { flex: 1, justifyContent: 'center', padding: 24 },
   karte: {
-    borderRadius: 14,
+    borderRadius: RADIUS.flaeche,
     padding: 20,
     gap: 12,
     maxWidth: 480,
@@ -122,7 +123,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   karteIos: { borderRadius: 28 },
-  titel: { fontSize: 17, fontWeight: '600' },
+  titel: { fontSize: 18, fontWeight: '700' },
   frage: { fontSize: 16 },
   aktionen: { gap: 10, marginTop: 4 },
 });
