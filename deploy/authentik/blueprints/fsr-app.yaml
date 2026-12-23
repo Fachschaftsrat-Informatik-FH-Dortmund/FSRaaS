@@ -20,6 +20,8 @@ entries:
       name: fb4-app
       client_type: public          # App + Web-Verwaltung, PKCE
       client_id: fb4-app           # = Authentik__Audience im Backend
+      # Leer heißt „keine erlaubt": Ohne diese Zeile lehnt Authentik jede Anmeldung ab.
+      grant_types: [authorization_code, refresh_token]
       authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
       invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
       signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
