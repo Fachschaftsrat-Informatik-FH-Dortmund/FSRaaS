@@ -90,11 +90,27 @@ Das System muss eine Übersicht der verwendeten Open-Source-Bibliotheken mit Liz
 
 ### Requirement: Einstiegspunkt zur Kontolöschung
 
-Das System muss einen Einstiegspunkt zur Löschung des eigenen Kontos und aller serverseitig gespeicherten personenbezogenen Daten bereitstellen. Herkunft: NEU (vormals SET-F-090). Der Ablauf selbst ist Sache von Capability `identity-and-moderation` (IDENT-F-130).
+Das System muss in der App auf iOS und Android angemeldeten Personen einen Einstiegspunkt zur Löschung des eigenen Kontos und aller serverseitig gespeicherten personenbezogenen Daten bereitstellen, mit vorheriger Rückfrage. Herkunft: NEU (vormals SET-F-090). Der Ablauf selbst ist Sache von Capability `identity-and-moderation` (Requirement „Kontolöschung beim Identitätsanbieter"). Geändert 2026-12-23, Change `kontoloeschung`: Das Konto löscht die Person beim Identitätsanbieter, nicht das Backend.
 
 #### Scenario: Kontolöschung anstoßen
-- **WHEN** die Nutzerin den Einstiegspunkt zur Kontolöschung auslöst
-- **THEN** stößt das System den entsprechenden Vorgang über das eigene Backend an
+- **WHEN** die Nutzerin den Einstiegspunkt zur Kontolöschung auslöst und bestätigt
+- **THEN** stößt das System den Ablauf der Kontolöschung an
+
+#### Scenario: Rückfrage nennt die Folgen
+- **WHEN** die Nutzerin den Einstiegspunkt auslöst
+- **THEN** nennt die Rückfrage, dass Bewertungen anonym bestehen bleiben, das Hochschulkonto unberührt bleibt, Daten auf dem Gerät erhalten bleiben und eine neue Anmeldung folgt
+
+#### Scenario: Rückfrage abgebrochen
+- **WHEN** die Nutzerin die Rückfrage abbricht
+- **THEN** bleibt alles unverändert
+
+#### Scenario: Nicht angemeldet
+- **WHEN** niemand angemeldet ist
+- **THEN** erscheint der Einstiegspunkt nicht
+
+#### Scenario: Ohne Verbindung
+- **WHEN** die Nutzerin die Kontolöschung ohne Verbindung bestätigt
+- **THEN** lehnt das System sie ab, statt sie einzureihen
 
 ### Requirement: Wahl der Oberflächensprache
 
@@ -202,7 +218,7 @@ Solange die Nutzerin keine Preisgruppe gewählt hat, muss das System Studierende
 
 ## Erläuterungen
 
-**Umsetzungsstand (Roadmap-Schritt 2, ergänzt Schritt 4).** Umgesetzt sind „Wahl des Erscheinungsbilds", „Wahl der Oberflächensprache"/„Systemsprache als Voreinstellung" und „Wahl der Startansicht" aus Schritt 2 sowie „Auswahl der angezeigten Mensen" und „Reihenfolge der angezeigten Mensen festlegen" aus Schritt 4; alle wirken sofort, ohne separaten Speichern-Schritt. Der Stundenplan-Schalter ist mit Schritt 5, die Ticket-Helligkeit mit Schritt 8 umgesetzt; Links und Downloads, Datenschutz, Version, Bibliotheken und „Alle lokalen Daten löschen" seit dem 2026-12-22 (Change `einstellungen-infos-und-loeschen`). Offen sind der Rückmeldeweg an den FSR, der Einstiegspunkt zur Kontolöschung und Push (zweite Ausbaustufe). „Benachrichtigung über verfügbare Lieblingsgerichte ein-/ausschalten" ist mit den Bewertungen aus Schritt 9 umgesetzt (2026-12-22). „Wahl der eigenen Preisgruppe"/„Studierende als Voreinstellung der Preisgruppe" wurden mit dem Abschluss von Roadmap-Schritt 4 am 2026-09-04 umgesetzt (Segmentregler im Einstellungsbildschirm, Schlüssel `priceGroup`).
+**Umsetzungsstand (Roadmap-Schritt 2, ergänzt Schritt 4).** Umgesetzt sind „Wahl des Erscheinungsbilds", „Wahl der Oberflächensprache"/„Systemsprache als Voreinstellung" und „Wahl der Startansicht" aus Schritt 2 sowie „Auswahl der angezeigten Mensen" und „Reihenfolge der angezeigten Mensen festlegen" aus Schritt 4; alle wirken sofort, ohne separaten Speichern-Schritt. Der Stundenplan-Schalter ist mit Schritt 5, die Ticket-Helligkeit mit Schritt 8 umgesetzt; Links und Downloads, Datenschutz, Version, Bibliotheken und „Alle lokalen Daten löschen" seit dem 2026-12-22 (Change `einstellungen-infos-und-loeschen`). Der Einstiegspunkt zur Kontolöschung ist seit dem 2026-12-23 umgesetzt (Change `kontoloeschung`). Offen sind der Rückmeldeweg an den FSR und Push (zweite Ausbaustufe). „Benachrichtigung über verfügbare Lieblingsgerichte ein-/ausschalten" ist mit den Bewertungen aus Schritt 9 umgesetzt (2026-12-22). „Wahl der eigenen Preisgruppe"/„Studierende als Voreinstellung der Preisgruppe" wurden mit dem Abschluss von Roadmap-Schritt 4 am 2026-09-04 umgesetzt (Segmentregler im Einstellungsbildschirm, Schlüssel `priceGroup`).
 
 `implemented_in` (Konvention, kein von OpenSpec erzwungenes Feld): `app/src/theme` (Erscheinungsbild, Schlüssel `appearanceMode`), `app/src/i18n` (Sprachwahl, Schlüssel `uiLanguage`), `app/src/navigation` (Startansicht-Wahl, Schlüssel `startView`), `app/src/areas/settings` (Einstellungsbildschirm: Erscheinungsbild, Sprache, Startansicht, Preisgruppe, Mensen-Auswahl-Einstieg, Datenschutz, Version, Bibliotheken, Löschen aller lokalen Daten), `app/src/areas/more` (Links und Downloads), `app/src/areas/canteen` (Auswahl/Reihenfolge der Mensen, Preisgruppen-Speicher `priceGroup`).
 
@@ -221,7 +237,7 @@ Einstellungsschlüssel: siehe Capability `data-and-storage` Abschnitt 3, ergänz
 
 ## Externe Schnittstellen
 
-Nutzt INT-005 (Push-Benachrichtigungen) für das Opt-in. Die Kontolöschung löst serverseitig einen Vorgang gemäß Capability `identity-and-moderation` (IDENT-F-130) über das eigene Backend INT-008 aus. Keine Endpunktdetails hier — siehe Capability `integrations`.
+Nutzt INT-005 (Push-Benachrichtigungen) für das Opt-in. Die Kontolöschung trennt über das eigene Backend INT-008 die Bewertungen vom Konto und führt dann auf die Löschseite des Identitätsanbieters INT-012 (Capability `identity-and-moderation`, Requirement „Kontolöschung beim Identitätsanbieter"). Keine Endpunktdetails hier — siehe Capability `integrations`.
 
 ## UI-Flows & Zustände
 
@@ -232,14 +248,14 @@ Nutzt INT-005 (Push-Benachrichtigungen) für das Opt-in. Die Kontolöschung lös
 
 ## Offline-Verhalten
 
-Alle lokalen Einstellungen sind offline änderbar. Die Kontolöschung erfordert Netzzugriff; ohne Verbindung wird die Anfrage in die Offline-Warteschlange eingereiht (analog Capability `data-and-storage` Abschnitt 5).
+Alle lokalen Einstellungen sind offline änderbar. Die Kontolöschung erfordert Netzzugriff; ohne Verbindung wird sie abgelehnt, nicht eingereiht (Capability `architecture`, Requirement „Ablehnung bei zustandsabhängigen Schreibvorgängen").
 
 ## Fehlerfälle
 
 | Fall | Reaktion |
 |---|---|
 | Push-Aktivierung ohne erteilte Systemberechtigung für Benachrichtigungen | Hinweis auf fehlende Systemberechtigung mit Verweis auf die Systemeinstellungen |
-| Kontolöschung schlägt serverseitig fehl | Fehlermeldung mit Wiederholen-Option, lokale Daten bleiben bis zum bestätigten Erfolg unverändert |
+| Kontolöschung schlägt serverseitig fehl | Fehlermeldung mit Wiederholen-Option, die Anmeldung bleibt bestehen |
 
 ## Nicht-funktionale Anforderungen
 
@@ -254,4 +270,4 @@ Keine über Capability `non-functional` hinausgehenden Anforderungen.
 ## Offene Fragen
 
 - Ob die News-Benachrichtigungsregeln (Capability `news`, Positiv-/Sperrliste) aus den Einstellungen heraus bearbeitbar sind oder ob von hier nur ein Verweis in den News-Bereich führt — Arbeitsziel ist die Bearbeitung im News-Bereich mit Einstiegspunkt hier; die Regeln liegen fachlich und datenseitig bei Capability `news` und Capability `data-and-storage` (DATA-F-180).
-- Technische Orchestrierung der Kontolöschung über mehrere Backend-Ressourcen hinweg (Bewertungen, E-Key, Push-Kennung) — das Ergebnis ist bereits generisch festgelegt (Capability `identity-and-moderation`, IDENT-F-130: alle personenbezogenen Daten der Person löschen, entkoppelte Bewertungsinhalte ausgenommen), offen ist nur die Umsetzung im Backend.
+- Geklärt 2026-12-23: Die Kontolöschung räumt Backend-Daten über einen gemeinsamen Endpunkt auf. Bisher betrifft das nur Bewertungen; Fotos, Helfer-Anmeldungen, E-Key und Push-Kennung erweitern ihn, sobald es sie gibt.

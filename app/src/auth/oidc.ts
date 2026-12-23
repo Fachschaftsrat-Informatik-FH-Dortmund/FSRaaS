@@ -19,6 +19,13 @@ const SCOPES = ['openid', 'profile', 'email', 'offline_access'];
 
 export const redirectUri = AuthSession.makeRedirectUri({ scheme: 'fb4', path: 'auth' });
 
+/** Meldungsschlüssel, an dem Aufrufer einen Abbruch durch die Person erkennen. */
+export const ANMELDUNG_ABGEBROCHEN = 'admin.signInCancelled';
+
+/** Pfad der Löschseite und ihre Rückleitung (INT-012). */
+const LOESCHSEITE = '/if/flow/fb4-konto-loeschen/';
+const GELOESCHT = 'konto=geloescht';
+
 export interface OidcTokens {
   accessToken: string;
   refreshToken?: string;
@@ -46,18 +53,22 @@ function toTokens(res: AuthSession.TokenResponse): OidcTokens {
   };
 }
 
-/** Interaktive Anmeldung (öffnet den Systembrowser). */
-export async function signInInteractive(): Promise<OidcTokens> {
+/**
+ * Interaktive Anmeldung (öffnet den Systembrowser). `erneut` verlangt sie auch
+ * dann, wenn im Browser noch eine Sitzung besteht.
+ */
+export async function signInInteractive({ erneut = false }: { erneut?: boolean } = {}): Promise<OidcTokens> {
   const d = await discovery();
   const request = new AuthSession.AuthRequest({
     clientId: config.authClientId,
     redirectUri,
     scopes: SCOPES,
     usePKCE: true,
+    ...(erneut ? { prompt: AuthSession.Prompt.Login } : {}),
   });
   const result = await request.promptAsync(d);
   if (result.type === 'dismiss' || result.type === 'cancel') {
-    throw new AppError({ kind: 'auth', message: 'admin.signInCancelled', retryable: true });
+    throw new AppError({ kind: 'auth', message: ANMELDUNG_ABGEBROCHEN, retryable: true });
   }
   if (result.type !== 'success' || !result.params.code) {
     throw new AppError({ kind: 'auth', message: 'admin.signInFailed', retryable: true });
@@ -91,4 +102,14 @@ export async function endSession(idToken: string | undefined): Promise<void> {
   });
   if (idToken) params.set('id_token_hint', idToken);
   await WebBrowser.openAuthSessionAsync(`${d.endSessionEndpoint}?${params.toString()}`, redirectUri);
+}
+
+/**
+ * Öffnet die Seite, auf der die angemeldete Person ihr Konto selbst löscht.
+ * `true` nur, wenn die Seite nach der Löschung in die App zurückgeleitet hat.
+ */
+export async function oeffneKontoLoeschseite(): Promise<boolean> {
+  const seite = new URL(LOESCHSEITE, config.authIssuer).toString();
+  const ergebnis = await WebBrowser.openAuthSessionAsync(seite, redirectUri);
+  return ergebnis.type === 'success' && (ergebnis.url.split('?')[1] ?? '').split('#')[0]!.split('&').includes(GELOESCHT);
 }
