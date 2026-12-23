@@ -23,3 +23,11 @@ Das System darf im Leerzustand des Mensaplans nur dann von „heute" sprechen, w
 #### Scenario: Leerzustand an einem anderen Tag
 - **WHEN** die Nutzerin zu einem anderen als dem aktuellen Tag geblättert hat und für ihn kein Angebot vorliegt
 - **THEN** spricht der Leerzustand von „an diesem Tag"
+
+### Requirement: Eindeutige Zuordnung der Mensen zur Schnittstelle
+
+Das System muss jeder gepflegten Mensa des Ausgangsbestands eine eigene Kennung der Mensa-Schnittstelle zuordnen und ihren Namen in richtiger deutscher Schreibweise führen. Herkunft: Recherche: mensa.fb4.it, Abgleich der Standortliste, 2026-12-23. Soest trug die Kennung der Galerie (451 statt 482) und zeigte deshalb deren Speiseplan; fünf Namen standen ohne Umlaute im Bestand.
+
+#### Scenario: Ausgangsbestand
+- **WHEN** das System den Ausgangsbestand der Mensen anlegt
+- **THEN** kommt jede Kennung der Schnittstelle darin höchstens einmal vor
