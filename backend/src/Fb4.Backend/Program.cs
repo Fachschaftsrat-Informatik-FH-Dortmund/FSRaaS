@@ -130,6 +130,7 @@ v1.MapAnnahmeEndpoints();
 v1.MapPruefungsplanEndpoints();
 v1.MapBesetztMeldungEndpoints();
 v1.MapBewertungEndpoints();
+v1.MapKontoEndpoints();
 v1.MapVerwaltungEndpoints();
 
 // Web-Export der Verwaltungsoberfläche unter /admin (ADR 0018).

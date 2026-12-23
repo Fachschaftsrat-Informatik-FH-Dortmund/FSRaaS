@@ -18,7 +18,7 @@ info:
   # unabhängig vom Wire-Versionssegment /v1 in der Server-URL unten. Ein Anstieg hier
   # begleitet jede inhaltliche Änderung dieses Vertrags; /v1 ändert sich nur bei einer
   # brechenden Schnittstellenänderung. Siehe decisions/0016-api-versionierung-und-deprecation.md.
-  version: 0.16.0
+  version: 0.18.0
   description: |
     Schreibpfade, Zwischenspeicher und Stammdaten der FB4-App.
     Aufgabenschnitt und Prinzipien: specs/platform/backend-and-api.md.
@@ -44,6 +44,8 @@ tags:
     description: Studiengänge, Termine und Prüfungen (SCHED, INT-001, INT-002)
   - name: bewertung
     description: Mensa-Bewertungen (RATE)
+  - name: konto
+    description: Eigenes Konto (IDENT)
   - name: stammdaten
     description: Ferngepflegte Stammdaten (API-F-230)
   - name: annahme
@@ -1060,6 +1062,23 @@ paths:
         mit dieser Kennung gibt; die Bewertung eines anderen Kontos bleibt unberührt.
       responses:
         "204": { description: Keine eigene Bewertung mit dieser Kennung mehr vorhanden }
+        "401": { $ref: "#/components/responses/Unauthentifiziert" }
+        "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
+        default: { $ref: "#/components/responses/Fehler" }
+
+  # --------------------------------------------------------------------- Konto
+  /konto/daten:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+    delete:
+      tags: [konto]
+      summary: Eigene Daten vom Konto trennen
+      description: |
+        Requirement „Trennen der Bewertungen vom Konto". Entfernt den Kontobezug aller
+        eigenen Bewertungen; sie zählen anonym weiter. Das Konto selbst löscht die
+        Person beim Identitätsanbieter. Wiederholbar.
+      responses:
+        "204": { description: Keine Bewertung trägt mehr einen Bezug zu diesem Konto }
         "401": { $ref: "#/components/responses/Unauthentifiziert" }
         "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
         default: { $ref: "#/components/responses/Fehler" }

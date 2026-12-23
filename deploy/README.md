@@ -289,6 +289,24 @@ in Authentik:
 Das Konto sieht ausschließlich erfundene Stundenplan-, Prüfungs- und Raumdaten.
 Trägt es versehentlich weitere Gruppen, gelten diese im Backend nicht. Nach der
 Prüfung das Konto deaktivieren und vor der nächsten Einreichung wieder freigeben.
+Die Prüfenden können das Konto in der App auch löschen (Abschnitt 2.12). Fehlt es
+danach, mit denselben Zugangsdaten und derselben Gruppe neu anlegen.
+
+### 2.12 Authentik: Löschseite für Konten
+
+„Konto löschen" in der App öffnet `/if/flow/fb4-konto-loeschen/` in Authentik. Dort
+löscht jede Person ihr eigenes Konto; das Backend hat dafür kein Recht.
+
+1. [`authentik/blueprints/fsr-kontoloeschung.yaml`](authentik/blueprints/fsr-kontoloeschung.yaml)
+   in den nach `/blueprints/custom` gemounteten Ordner legen. Authentik wendet sie
+   automatisch an; unter *System → Blueprints* muss sie als erfolgreich stehen.
+2. **Mit einem Testkonto** prüfen, nie mit dem eigenen: in der App anmelden, ein
+   Gericht bewerten, das Konto löschen. Danach muss die App von selbst zurückkehren
+   und „Dein Konto ist gelöscht" melden, und unter *Verzeichnis → Benutzer* darf das
+   Konto fehlen.
+
+Konten mit Administratorrecht in Authentik weist die Seite ab. Ohne diese Einrichtung
+endet „Konto löschen" auf einer Fehlerseite, die Bewertungen sind dann schon anonym.
 
 ---
 

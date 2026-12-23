@@ -1042,6 +1042,19 @@
       "hintergrundaufgabe": "Background check"
     }
   },
+  "kontoLoeschen": {
+    "aktion": "Delete account",
+    "frage": "Your account in this app will be deleted permanently.\n• Your ratings still count anonymously. You can no longer change or delete them afterwards.\n• Your university account is kept.\n• Timetable and semester ticket stay on this device.\nFirst you sign in again, then you confirm the deletion in the browser.",
+    "frageVerwaltung": "Your account has an administration role. Changes you made in the administration stay logged with your username for up to twelve months.",
+    "weiter": "Continue to deletion",
+    "laeuft": "Deletion in progress. Follow the steps in the browser.",
+    "geloescht": "Your account has been deleted.",
+    "anderesKonto": "You signed in with a different account than the one in the app. Nothing was deleted.",
+    "fehler": "Your account was not deleted. {{grund}}",
+    "besteht": "Your account still exists because you did not confirm the deletion in the browser. Your previous ratings are already anonymous, though.",
+    "erneut": "Delete again",
+    "unklar": "It was not possible to check whether your account has been deleted. If you confirmed the deletion in the browser, it is deleted. Otherwise it still exists, and your previous ratings are anonymous."
+  },
   "bewertung": {
     "stufe": {
       "1": "bad",
