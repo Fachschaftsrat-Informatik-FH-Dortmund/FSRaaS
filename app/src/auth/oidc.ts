@@ -6,6 +6,7 @@
 
 import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
+import { Platform } from 'react-native';
 
 import { config } from '@/config';
 import { AppError } from '@/errors/AppError';
@@ -17,7 +18,18 @@ WebBrowser.maybeCompleteAuthSession();
 // und würde bei fehlender Definition ein `invalid_scope` auslösen.
 const SCOPES = ['openid', 'profile', 'email', 'offline_access'];
 
-export const redirectUri = AuthSession.makeRedirectUri({ scheme: 'fb4', path: 'auth' });
+/**
+ * Im Web muss der Rücksprung auf der ausgelieferten Oberfläche selbst landen: Nur
+ * dort läuft `maybeCompleteAuthSession`. Der Schrägstrich am Ende gehört dazu, die
+ * Weiterleitung von `/admin` auf `/admin/` würde den Anmeldecode verwerfen.
+ */
+function webRedirectUri(): string {
+  const origin = globalThis.location?.origin;
+  return origin ? `${origin}${process.env.EXPO_BASE_URL ?? ''}/` : '';
+}
+
+export const redirectUri =
+  Platform.OS === 'web' ? webRedirectUri() : AuthSession.makeRedirectUri({ scheme: 'fb4', path: 'auth' });
 
 /** Meldungsschlüssel, an dem Aufrufer einen Abbruch durch die Person erkennen. */
 export const ANMELDUNG_ABGEBROCHEN = 'admin.signInCancelled';
@@ -41,7 +53,9 @@ async function discovery(): Promise<AuthSession.DiscoveryDocument> {
   if (!isConfigured()) {
     throw new AppError({ kind: 'auth', message: 'admin.authNotConfigured', retryable: false });
   }
-  return AuthSession.fetchDiscoveryAsync(config.authIssuer);
+  // expo-auth-session hängt „/.well-known/…" an. Der Issuer endet bei Authentik auf
+  // einen Schrägstrich, und den doppelten beantwortet Authentik mit 404.
+  return AuthSession.fetchDiscoveryAsync(config.authIssuer.replace(/\/+$/, ''));
 }
 
 function toTokens(res: AuthSession.TokenResponse): OidcTokens {
