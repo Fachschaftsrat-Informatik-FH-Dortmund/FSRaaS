@@ -32,16 +32,16 @@ describe('Kriterienrangfolge für die Planung', () => {
   it('Voreinstellung wählen: bietet die fünf Voreinstellungen samt Reihenfolge an und speichert die Wahl', async () => {
     await renderScreen();
     for (const name of [
-      'Zeit an der Uni —',
-      'Fahrten zur Uni —',
-      'Ausgeglichene Woche —',
-      'Abstand zwischen Lerneinheiten —',
-      'Vorbereitungszeit —',
+      'Zeit an der Uni:',
+      'Fahrten zur Uni:',
+      'Ausgeglichene Woche:',
+      'Abstand zwischen Lerneinheiten:',
+      'Vorbereitungszeit:',
     ]) {
       expect(screen.getByLabelText(new RegExp(`^${name}`))).toBeTruthy();
     }
     expect(
-      screen.getByLabelText('Fahrten zur Uni — wenigste Uni-Tage, dann kürzeste Anwesenheit').props.accessibilityState,
+      screen.getByLabelText('Fahrten zur Uni: wenigste Uni-Tage, dann kürzeste Anwesenheit').props.accessibilityState,
     ).toMatchObject({ selected: true });
 
     fireEvent.press(screen.getByLabelText(/^Ausgeglichene Woche/));
@@ -62,7 +62,7 @@ describe('Kriterienrangfolge für die Planung', () => {
     expect(ansage).toHaveBeenCalledWith('Anwesenheitszeit steht jetzt an Stelle 1');
     // Keine Voreinstellung passt mehr: keine ist gewählt, ein Hinweis nennt die eigene Rangfolge.
     expect(
-      screen.getByLabelText('Fahrten zur Uni — wenigste Uni-Tage, dann kürzeste Anwesenheit').props.accessibilityState,
+      screen.getByLabelText('Fahrten zur Uni: wenigste Uni-Tage, dann kürzeste Anwesenheit').props.accessibilityState,
     ).toMatchObject({ selected: false });
     expect(screen.getByText(/eigene Rangfolge eingestellt/)).toBeTruthy();
     await waitFor(async () =>

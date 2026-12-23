@@ -101,7 +101,7 @@ describe('Meldungsredaktion für FSR-News', () => {
 
   it('Leerzustand nennt den nächsten Schritt', () => {
     renderMit(<MeldungenScreen />);
-    expect(screen.getByText(/über „Neue Meldung“ die erste anlegen/)).toBeTruthy();
+    expect(screen.getByText(/Lege über „Neue Meldung“ den ersten an/)).toBeTruthy();
   });
 
   it('Meldung anlegen: als Entwurf speichern sendet Titel und Text', async () => {

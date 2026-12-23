@@ -58,7 +58,7 @@ describe('MENSA-F-075 Hinweis auf den Ausgangsbestand', () => {
   it('zeigt den Hinweis, wenn die Liste aus dem Anwendungspaket stammt', () => {
     mockMensen = { ...mockMensen, istAusgangsbestand: true };
     renderScreen();
-    expect(screen.getByText(/Ausgangsbestand/)).toBeTruthy();
+    expect(screen.getByText(/mitgelieferte Liste/)).toBeTruthy();
   });
 });
 

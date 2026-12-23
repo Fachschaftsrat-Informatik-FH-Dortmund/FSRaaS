@@ -486,8 +486,8 @@ describe('Anzeige des laufenden und nächsten Termins', () => {
     ]);
     await zeige();
 
-    expect(screen.getByText('Jetzt: Datenbanken — noch 1 Stunde')).toBeTruthy();
-    expect(screen.getByText('Danach: Softwaretechnik — in 2 h 30 min')).toBeTruthy();
+    expect(screen.getByText('Jetzt: Datenbanken, noch 1 Stunde')).toBeTruthy();
+    expect(screen.getByText('Danach: Softwaretechnik, in 2 h 30 min')).toBeTruthy();
   });
 
   it('weist eine Zeitspanne von mehr als einer Stunde in Stunden und Minuten aus', async () => {
@@ -497,7 +497,7 @@ describe('Anzeige des laufenden und nächsten Termins', () => {
     await seed([offiziell({ id: 'spaeter', name: 'Softwaretechnik', timeBeginMin: 840, timeEndMin: 900 })]);
     await zeige();
 
-    expect(screen.getByText('Danach: Softwaretechnik — in 3 h 20 min')).toBeTruthy();
+    expect(screen.getByText('Danach: Softwaretechnik, in 3 h 20 min')).toBeTruthy();
     jest.setSystemTime(MITTWOCH);
   });
 });
@@ -871,7 +871,7 @@ describe('Einblenden aller Veranstaltungen gewählter Module', () => {
 
     fireEvent.press(screen.getByLabelText(/10:00–11:30 · Mathematik für Informatik 3.*Alternative/));
 
-    expect(screen.getByText(/„Mathematik für Informatik 3“ übernehmen — anstelle des eigenen Termins oder zusätzlich\?/)).toBeTruthy();
+    expect(screen.getByText(/„Mathematik für Informatik 3“ anstelle des eigenen Termins übernehmen oder zusätzlich\?/)).toBeTruthy();
     fireEvent.press(screen.getByText('Zusätzlich zum eigenen Termin'));
 
     await waitFor(async () => expect(await readScheduleEntries()).toHaveLength(2));
@@ -1139,8 +1139,8 @@ describe('Hinweis auf gesetzlichen Feiertag', () => {
     ]);
     await zeige();
 
-    expect(screen.getByLabelText(/Rechnernetze.*Fronleichnam — entfällt voraussichtlich/)).toBeTruthy();
-    expect(screen.getByLabelText(/Lerngruppe.*Fronleichnam — entfällt voraussichtlich/)).toBeTruthy();
+    expect(screen.getByLabelText(/Rechnernetze.*Fronleichnam, entfällt voraussichtlich/)).toBeTruthy();
+    expect(screen.getByLabelText(/Lerngruppe.*Fronleichnam, entfällt voraussichtlich/)).toBeTruthy();
   });
 
   // Szenario „Feiertag unabhängig vom Raumplan-Stand": Die App führt keinen
@@ -1152,7 +1152,7 @@ describe('Hinweis auf gesetzlichen Feiertag', () => {
     await seed([offiziell({ id: 'ohne', name: 'Sonderveranstaltung', weekday: 'Thu', courseId: '' })]);
     await zeige();
 
-    expect(screen.getByLabelText(/Sonderveranstaltung.*Fronleichnam — entfällt voraussichtlich/)).toBeTruthy();
+    expect(screen.getByLabelText(/Sonderveranstaltung.*Fronleichnam, entfällt voraussichtlich/)).toBeTruthy();
   });
 
   it('Termin an einem gewöhnlichen Tag: kein Feiertags-Hinweis', async () => {
@@ -1182,7 +1182,7 @@ describe('Geltungsbereich des eigenen Namens', () => {
     __resetModulnamenForTest();
     await zeige();
 
-    expect(screen.getByText('Jetzt: Datenbanken — noch 1 Stunde')).toBeTruthy();
+    expect(screen.getByText('Jetzt: Datenbanken, noch 1 Stunde')).toBeTruthy();
   });
 
   it('wirkt nicht auf eigene Termine', async () => {
