@@ -196,7 +196,7 @@ describe('Letzter Stand des Lehrangebots bei Ausfall', () => {
     };
     renderScreen();
     expect(screen.getByText('Bachelor Informatik (StgPO 2019), VR Praktische Inf.')).toBeTruthy();
-    expect(screen.getByText(/du siehst den zuletzt geladenen Stand — Stand/)).toBeTruthy();
+    expect(screen.getByText(/du siehst den zuletzt geladenen Stand \(Stand /)).toBeTruthy();
     expect(screen.queryByText(MELDUNG)).toBeNull();
   });
 
@@ -207,7 +207,7 @@ describe('Letzter Stand des Lehrangebots bei Ausfall', () => {
       query: qr(STUDIENGAENGE),
     };
     renderScreen();
-    expect(screen.getByText(/du siehst den zuletzt geladenen Stand — Stand/)).toBeTruthy();
+    expect(screen.getByText(/du siehst den zuletzt geladenen Stand \(Stand /)).toBeTruthy();
   });
 
   it('Kein Stand vorhanden: zeigt die nicht erreichbare Quelle mit Wiederholen statt eines Leerzustands', () => {

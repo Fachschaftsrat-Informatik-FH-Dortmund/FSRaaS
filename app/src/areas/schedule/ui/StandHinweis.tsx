@@ -16,7 +16,7 @@ export function StandHinweis({ zeitpunkt }: { zeitpunkt: number | null | undefin
   return (
     <View style={[styles.hinweis, { backgroundColor: colors.banner }]}>
       <Text style={[styles.hinweisText, { color: colors.onBanner }]}>
-        {`${t('schedule.studiengaengeAltHinweis')} — ${t('dataAge.prefix')} ${t(alter.key, { count: alter.count })}`}
+        {`${t('schedule.studiengaengeAltHinweis')} (${t('dataAge.prefix')} ${t(alter.key, { count: alter.count })})`}
       </Text>
     </View>
   );

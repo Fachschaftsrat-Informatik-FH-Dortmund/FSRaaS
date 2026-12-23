@@ -102,7 +102,7 @@ describe('MENSA-F-175 Hinweis auf die ausschließlich lokale Verarbeitung', () =
     renderScreen();
     await waitFor(() =>
       expect(
-        screen.getByText(/ausschließlich auf diesem Gerät verarbeitet und nie an das Backend/),
+        screen.getByText(/ausschließlich auf diesem Gerät verarbeitet und nie an einen Server/),
       ).toBeTruthy(),
     );
   });

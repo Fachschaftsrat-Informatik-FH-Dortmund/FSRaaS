@@ -405,7 +405,7 @@ describe('Letzter Stand des Lehrangebots bei Ausfall', () => {
   it('nennt in der Modulauswahl das Alter nicht auffrischbarer Termine', () => {
     mockTermineQuery = { ...mockTermineQuery, veraltetSeit: Date.now() - 2 * 86_400_000 };
     renderScreen();
-    expect(screen.getByText(/du siehst den zuletzt geladenen Stand — Stand/)).toBeTruthy();
+    expect(screen.getByText(/du siehst den zuletzt geladenen Stand \(Stand /)).toBeTruthy();
     expect(screen.getByLabelText('Softwaretechnik 1')).toBeTruthy();
   });
 });

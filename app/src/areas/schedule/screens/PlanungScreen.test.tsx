@@ -317,7 +317,7 @@ describe('Ausdrückliches Sichern der Planung', () => {
     fireEvent.press(screen.getByLabelText(/10:00–11:30 Mathematik für Informatik 3 Ü/));
 
     expect(mockMehrereUebernehmen).not.toHaveBeenCalled();
-    expect(screen.getByLabelText('Planung sichern — ungesicherte Änderungen vorhanden')).toBeTruthy();
+    expect(screen.getByLabelText('Planung sichern, ungesicherte Änderungen vorhanden')).toBeTruthy();
   });
 
   it('übernimmt beim Sichern sämtliche getroffenen Entscheidungen gemeinsam in den persönlichen Plan', async () => {
@@ -325,7 +325,7 @@ describe('Ausdrückliches Sichern der Planung', () => {
     fireEvent.press(screen.getByLabelText('Dienstag'));
     fireEvent.press(screen.getByLabelText(/10:00–11:30 Mathematik für Informatik 3 Ü/));
 
-    fireEvent.press(screen.getByLabelText('Planung sichern — ungesicherte Änderungen vorhanden'));
+    fireEvent.press(screen.getByLabelText('Planung sichern, ungesicherte Änderungen vorhanden'));
 
     expect(mockMehrereUebernehmen).toHaveBeenCalledTimes(1);
     const [hinzuzufuegen] = mockMehrereUebernehmen.mock.calls[0]!;
@@ -348,10 +348,10 @@ describe('Ausdrückliches Sichern der Planung', () => {
     renderScreen();
     fireEvent.press(screen.getByLabelText('Dienstag'));
     fireEvent.press(screen.getByLabelText(/10:00–11:30 Mathematik für Informatik 3 Ü/));
-    expect(screen.getByLabelText('Planung sichern — ungesicherte Änderungen vorhanden')).toBeTruthy();
+    expect(screen.getByLabelText('Planung sichern, ungesicherte Änderungen vorhanden')).toBeTruthy();
 
     mockRegistrierungen.length = 0;
-    fireEvent.press(screen.getByLabelText('Planung sichern — ungesicherte Änderungen vorhanden'));
+    fireEvent.press(screen.getByLabelText('Planung sichern, ungesicherte Änderungen vorhanden'));
 
     // Ab hier verändert der Bildschirm die Kopfzeile nur noch ein einziges Mal:
     // hin zu `null`. Keine weitere Anmeldung einer Aktion.
@@ -382,7 +382,7 @@ describe('Ausdrückliches Sichern der Planung', () => {
     renderScreen();
 
     expect(screen.getByLabelText('Planung sichern')).toBeTruthy();
-    expect(screen.queryByLabelText('Planung sichern — ungesicherte Änderungen vorhanden')).toBeNull();
+    expect(screen.queryByLabelText('Planung sichern, ungesicherte Änderungen vorhanden')).toBeNull();
   });
 });
 
@@ -404,7 +404,7 @@ describe('Farbautomatik im Planungsmodus', () => {
     fireEvent.press(screen.getByLabelText('Dienstag'));
     fireEvent.press(screen.getByLabelText(/10:00–11:30 Mathematik für Informatik 3 Ü/));
 
-    fireEvent.press(screen.getByLabelText('Planung sichern — ungesicherte Änderungen vorhanden'));
+    fireEvent.press(screen.getByLabelText('Planung sichern, ungesicherte Änderungen vorhanden'));
 
     await waitFor(() => expect(mockMehrereUebernehmen).toHaveBeenCalledTimes(1));
     const [hinzuzufuegen] = mockMehrereUebernehmen.mock.calls[0]!;
@@ -498,7 +498,7 @@ describe('Verwerfen der Auswahl im Planungsmodus', () => {
     renderScreen();
     fireEvent.press(screen.getByLabelText('Dienstag'));
     fireEvent.press(screen.getByLabelText(/10:00–11:30 Mathematik für Informatik 3 Ü/));
-    expect(screen.getByLabelText('Planung sichern — ungesicherte Änderungen vorhanden')).toBeTruthy();
+    expect(screen.getByLabelText('Planung sichern, ungesicherte Änderungen vorhanden')).toBeTruthy();
 
     fireEvent.press(screen.getByLabelText('Auswahl verwerfen'));
     fireEvent.press(screen.getByText('Verwerfen'));
@@ -515,7 +515,7 @@ describe('Verwerfen der Auswahl im Planungsmodus', () => {
     fireEvent.press(screen.getByLabelText('Auswahl verwerfen'));
     fireEvent.press(screen.getByText('Abbrechen'));
 
-    expect(screen.getByLabelText('Planung sichern — ungesicherte Änderungen vorhanden')).toBeTruthy();
+    expect(screen.getByLabelText('Planung sichern, ungesicherte Änderungen vorhanden')).toBeTruthy();
     expect(
       screen.getByLabelText(/10:00–11:30 Mathematik für Informatik 3 Ü/).props.accessibilityState.checked,
     ).toBe(true);
@@ -595,7 +595,7 @@ describe('Kennzeichnung gewählter Termine im Planungsmodus', () => {
     expect(errorSpy.mock.calls.some((aufruf) => String(aufruf[0]).includes('same key'))).toBe(false);
     errorSpy.mockRestore();
 
-    fireEvent.press(screen.getByLabelText('Planung sichern — ungesicherte Änderungen vorhanden'));
+    fireEvent.press(screen.getByLabelText('Planung sichern, ungesicherte Änderungen vorhanden'));
     const [hinzuzufuegen] = mockMehrereUebernehmen.mock.calls[0]!;
     expect(hinzuzufuegen).toHaveLength(1);
   });
@@ -767,7 +767,7 @@ describe('Einstellbare farbliche Hervorhebung im Planungsmodus', () => {
 describe('Kein Rückweg in den Planungsmodus nach dem Sichern', () => {
   it('kehrt nach dem Sichern auf die vorhandene Wochenansicht zurück, statt eine neue aufzulegen', async () => {
     renderScreen();
-    fireEvent.press(screen.getByLabelText('Planung sichern — ungesicherte Änderungen vorhanden'));
+    fireEvent.press(screen.getByLabelText('Planung sichern, ungesicherte Änderungen vorhanden'));
 
     await waitFor(() => expect(mockRouter.dismissTo).toHaveBeenCalledWith('/'));
     expect(mockRouter.replace).not.toHaveBeenCalled();
@@ -811,7 +811,7 @@ describe('Bewusste Übernahme trotz Konflikt', () => {
     fireEvent.press(screen.getByLabelText('Dienstag'));
     fireEvent.press(screen.getByLabelText(/10:00–11:30 Mathematik für Informatik 3 Ü/));
 
-    fireEvent.press(screen.getByLabelText('Planung sichern — ungesicherte Änderungen vorhanden'));
+    fireEvent.press(screen.getByLabelText('Planung sichern, ungesicherte Änderungen vorhanden'));
 
     const [hinzuzufuegen, , aktualisierungen] = mockMehrereUebernehmen.mock.calls[0]!;
     const neuerEintrag = hinzuzufuegen.find((e: any) => e.courseType === 'Ü');
@@ -1012,7 +1012,7 @@ describe('Anpinnen eines Termins', () => {
     fireEvent.press(screen.getByLabelText('Vorschlag'));
     expect(gewaehlt(uebungZehn())).toBe(true);
 
-    fireEvent.press(screen.getByLabelText('Planung sichern — ungesicherte Änderungen vorhanden'));
+    fireEvent.press(screen.getByLabelText('Planung sichern, ungesicherte Änderungen vorhanden'));
     const [hinzuzufuegen] = mockMehrereUebernehmen.mock.calls[0]!;
     expect(hinzuzufuegen.find((e: { courseType: string }) => e.courseType === 'Ü')).toMatchObject({
       timeBeginMin: 600,
@@ -1027,7 +1027,7 @@ describe('Anpinnen eines Termins', () => {
     fireEvent.press(screen.getByLabelText('Termin anpinnen'));
     expect(mockMehrereUebernehmen).not.toHaveBeenCalled();
 
-    fireEvent.press(screen.getByLabelText('Planung sichern — ungesicherte Änderungen vorhanden'));
+    fireEvent.press(screen.getByLabelText('Planung sichern, ungesicherte Änderungen vorhanden'));
     const [, entfernen, aktualisierungen] = mockMehrereUebernehmen.mock.calls[0]!;
     expect(entfernen).toEqual([]);
     expect(aktualisierungen).toEqual([{ id: 'bestehend-ue', patch: { angepinnt: true } }]);
@@ -1054,7 +1054,7 @@ describe('Rücknahme einer übernommenen Optimierung', () => {
     expect(gewaehlt(uebungZwoelf())).toBe(true);
     expect(gewaehlt(uebungZehn())).toBe(false);
 
-    fireEvent.press(screen.getByLabelText('Planung sichern — ungesicherte Änderungen vorhanden'));
+    fireEvent.press(screen.getByLabelText('Planung sichern, ungesicherte Änderungen vorhanden'));
     const [hinzuzufuegen, entfernen] = mockMehrereUebernehmen.mock.calls[0]!;
     expect(entfernen).toEqual(['bestehend-ue']);
     expect(hinzuzufuegen).toEqual([expect.objectContaining({ courseType: 'Ü', timeBeginMin: 720 })]);
@@ -1234,7 +1234,7 @@ describe('Hinweis auf automatisch vorbelegte Termine', () => {
 
 const eigenerTerminAm = (over: Record<string, unknown> = {}) => ({ ...eigenerTerminAmDienstag(570, 630), ...over });
 const sichernMitAenderungen = () =>
-  fireEvent.press(screen.getByLabelText('Planung sichern — ungesicherte Änderungen vorhanden'));
+  fireEvent.press(screen.getByLabelText('Planung sichern, ungesicherte Änderungen vorhanden'));
 
 describe('Ausdrückliches Sichern der Planung', () => {
   beforeEach(() => __resetPlanungsEinstellungenForTest());

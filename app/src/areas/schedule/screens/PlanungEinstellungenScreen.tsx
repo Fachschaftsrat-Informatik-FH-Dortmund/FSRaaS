@@ -123,7 +123,7 @@ export function PlanungEinstellungenScreen() {
         }}
         options={VOREINSTELLUNGS_REIHENFOLGE.map((v) => ({
           value: v,
-          label: `${t(`schedule.planungVoreinstellung.${v}`)} — ${t(`schedule.planungVoreinstellungReihenfolge.${v}`)}`,
+          label: `${t(`schedule.planungVoreinstellung.${v}`)}: ${t(`schedule.planungVoreinstellungReihenfolge.${v}`)}`,
         }))}
       />
       {voreinstellung === null ? (

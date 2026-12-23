@@ -17,13 +17,13 @@ const TEXT = {
     channel: 'Lieblingsgerichte',
     einesHeute: (g: string, m: string) => `${g} heute in ${m}`,
     mehrereHeute: (n: number) => `${n} Lieblingsgerichte heute`,
-    zeile: (g: string, m: string) => `${g} — ${m}`,
+    zeile: (g: string, m: string) => `${g}, ${m}`,
   },
   en: {
     channel: 'Favourite dishes',
     einesHeute: (g: string, m: string) => `${g} today at ${m}`,
     mehrereHeute: (n: number) => `${n} favourite dishes today`,
-    zeile: (g: string, m: string) => `${g} — ${m}`,
+    zeile: (g: string, m: string) => `${g}, ${m}`,
   },
 } as const;
 
