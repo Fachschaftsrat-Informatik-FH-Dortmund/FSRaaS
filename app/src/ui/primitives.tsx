@@ -6,7 +6,7 @@ import {
 
 import { RADIUS, useTheme } from '@/theme';
 import { AppSymbol, type SymbolName } from './AppSymbol';
-import { Auswahlpunkt } from './Bedienelemente';
+import { AuswahlKante, Auswahlpunkt } from './Bedienelemente';
 import { GlassSurface, useLiquidGlassActive } from './GlassSurface';
 
 // Wiederkehrende Bedienelemente in einheitlicher Gestaltung (UX-F-130/F-140).
@@ -101,12 +101,12 @@ export function SegmentedControl<T extends string>({
               styles.segment,
               glas ? styles.segmentIos : { borderColor: colors.border },
               active && { backgroundColor: colors.accent },
-              active && !glas && [styles.segmentAktiv, { borderBottomColor: colors.text }],
             ]}
           >
             <Text style={[styles.segmentText, { color: active ? colors.onAccent : colors.text }]}>
               {option.label}
             </Text>
+            {active && !glas ? <AuswahlKante /> : null}
           </Pressable>
         );
       })}
@@ -223,7 +223,6 @@ const styles = StyleSheet.create({
     borderLeftWidth: StyleSheet.hairlineWidth,
   },
   segmentIos: { borderRadius: 999, borderLeftWidth: 0 },
-  segmentAktiv: { borderBottomWidth: 4, paddingTop: 4 },
   segmentText: { fontSize: 15, fontWeight: '600', textAlign: 'center', flexShrink: 1 },
   radioGroup: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'transparent' },
   radioRow: {

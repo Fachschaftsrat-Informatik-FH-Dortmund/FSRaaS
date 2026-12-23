@@ -1,7 +1,7 @@
-import { render, screen, fireEvent } from '@testing-library/react-native';
+import { render, screen, fireEvent, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
-import { AppButton, MessageView } from './primitives';
+import { AppButton, MessageView, SegmentedControl } from './primitives';
 
 // Gemeinsame Bedienelemente: einheitliche Fehler- und Ladeanzeige über alle
 // Ansichten (UX-F-130 / UX-F-140), Mindestgröße 44×44 dp (UX-N-020) und
@@ -74,5 +74,17 @@ describe('UX-F-070 Bedeutung nicht allein über Farbe', () => {
     render(<AppButton label="Senden" onPress={() => {}} disabled />);
     const button = screen.getByRole('button', { name: 'Senden' });
     expect(button.props.accessibilityState?.disabled).toBe(true);
+  });
+});
+
+describe('UX-F-070 Auswahl im Umschalter nie allein über Farbe', () => {
+  const optionen = [{ value: 'a', label: 'Eins' }, { value: 'b', label: 'Zwei' }];
+  const kanten = (name: string) => within(screen.getByRole('radio', { name })).queryAllByTestId('auswahl-kante').length;
+
+  it('die Kante wandert mit der Auswahl', () => {
+    const { rerender } = render(<SegmentedControl label="Wahl" options={optionen} value="a" onChange={() => {}} />);
+    expect([kanten('Eins'), kanten('Zwei')]).toEqual([1, 0]);
+    rerender(<SegmentedControl label="Wahl" options={optionen} value="b" onChange={() => {}} />);
+    expect([kanten('Eins'), kanten('Zwei')]).toEqual([0, 1]);
   });
 });

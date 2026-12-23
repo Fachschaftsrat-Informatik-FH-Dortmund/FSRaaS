@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet } from 'react-native';
 
 import { useTheme } from '@/theme';
+import { AuswahlKante } from '@/ui/Bedienelemente';
 import { GlassSurface, useLiquidGlassActive } from '@/ui/GlassSurface';
 import type { Weekday } from '../typen';
 
@@ -49,11 +50,12 @@ export function WochentagsLeiste({
             style={[
               styles.eintrag,
               glas ? styles.eintragIos : { borderColor: colors.border },
-              aktiv && styles.eintragAktiv,
-              aktiv && { backgroundColor: colors.accent, borderColor: colors.accent, borderBottomColor: colors.text },
+              aktiv && { backgroundColor: colors.accent, borderColor: colors.accent },
+              aktiv && glas && [styles.eintragAktivIos, { borderBottomColor: colors.text }],
             ]}
           >
             {inhalt}
+            {aktiv && !glas ? <AuswahlKante /> : null}
           </Pressable>
         );
       })}
@@ -75,6 +77,6 @@ const styles = StyleSheet.create({
   eintragIos: { borderWidth: 0, borderRadius: 12 },
   // UX-F-070: Der gewählte Tag ist zusätzlich zur Farbfläche an der dickeren
   // unteren Kante erkennbar — die Auswahl hängt nicht allein an der Farbe.
-  // Der Innenabstand gleicht die dickere Kante aus, damit der Text mittig bleibt.
-  eintragAktiv: { borderBottomWidth: 4, paddingBottom: StyleSheet.hairlineWidth },
+  // Auf Liquid Glass folgt sie als Rahmen der Rundung, sonst zeichnet sie `AuswahlKante`.
+  eintragAktivIos: { borderBottomWidth: 4, paddingBottom: StyleSheet.hairlineWidth },
 });

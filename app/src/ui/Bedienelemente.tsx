@@ -146,7 +146,18 @@ export function Abschnittstitel({
   );
 }
 
+/**
+ * Kräftige Unterkante eines gewählten Feldes. Als eigene Fläche statt als
+ * Rahmen: Android zeichnet eine geänderte Rahmenbreite erst beim nächsten
+ * Öffnen der Ansicht neu, die Kante fehlte nach dem Antippen.
+ */
+export function AuswahlKante() {
+  const { colors } = useTheme();
+  return <View testID="auswahl-kante" pointerEvents="none" style={[styles.auswahlKante, { backgroundColor: colors.text }]} />;
+}
+
 const styles = StyleSheet.create({
+  auswahlKante: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 4 },
   kaestchen: { borderWidth: 2, borderRadius: RADIUS.flaeche, alignItems: 'center', justifyContent: 'center' },
   punkt: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   punktKern: { width: 10, height: 10, borderRadius: 5 },
