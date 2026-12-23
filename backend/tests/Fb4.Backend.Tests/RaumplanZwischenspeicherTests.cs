@@ -1,110 +1,22 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text;
 using Fb4.Backend.Contract.Generated;
 using Fb4.Backend.Domain;
 using Fb4.Backend.Infrastructure;
 using Fb4.Backend.Infrastructure.Raumplan;
 using Fb4.Backend.Tests.Infrastruktur;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace Fb4.Backend.Tests;
 
 /// <summary>
-/// Requirement „Raumtermine über Platzhalter-Aufruf beziehen" (Capability
-/// <c>backend-and-api</c>) und Requirement „Raum als belegt kennzeichnen"
+/// Auflösung der Räume eines Termins, Requirements „Raumtermine des Abrufdienstes
+/// annehmen" (Capability <c>backend-and-api</c>) und „Raum als belegt kennzeichnen"
 /// (Capability <c>room-finder</c>, Pseudoraum).
 /// </summary>
-public class RaumtermineUeberPlatzhalterAufrufBeziehen
+public class RaumtermineDesAbrufdienstesAnnehmenRaumaufloesung
 {
-    // Mittwoch, 2026-06-10, 10:00 Ortszeit (08:00 UTC).
-    static readonly DateTimeOffset Jetzt = new(2026, 6, 10, 8, 0, 0, TimeSpan.Zero);
-
-    static long Unix(int tag, int stunde, int minute = 0) =>
-        new DateTimeOffset(2026, 6, tag, stunde, minute, 0, TimeSpan.FromHours(2)).ToUnixTimeSeconds();
-
-    static string Termin(string roomId, string name, long beginn, long ende, string eventType = "Course",
-        string weekday = "Wed", string timeBegin = "1000", string timeEnd = "1130", string courseOfStudy = "INF") =>
-        $$"""
-        {"id":{{beginn % 100000}},"name":"{{name}}","roomId":"{{roomId}}","eventType":"{{eventType}}",
-         "timestampBegin":{{beginn}},"timestampEnd":{{ende}},"weekday":"{{weekday}}",
-         "timeBegin":{{timeBegin}},"timeEnd":"{{timeEnd}}","studentSet":"*","courseOfStudy":"{{courseOfStudy}}",
-         "lecturerId":"abc","note":"","description":"gebucht von Erika Mustermann"}
-        """;
-
-    static string Liste(params string[] termine) => "[" + string.Join(",", termine) + "]";
-
-    // Ein Termin heute und einer in drei Wochen: deckt mehr als das Standardfenster ab.
-    static readonly string Gueltig = Liste(
-        Termin("A.E.01", "Datenbanken", Unix(10, 10), Unix(10, 11, 30)),
-        Termin("*", "Fortgeschrittenes Projektmanagement [StgPO: WIM-18] (in Raum C.E.44)", Unix(10, 9), Unix(10, 12)),
-        Termin("B.1.01", "Mathematik", Unix(30, 8), Unix(30, 10), weekday: "Tue", timeBegin: "800", timeEnd: "1000"));
-
-    sealed class Stub(string raeume, string termine) : HttpMessageHandler
-    {
-        public List<Uri> Anfragen { get; } = [];
-        public string Termine { get; set; } = termine;
-        public bool Fehler { get; set; }
-
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
-        {
-            Anfragen.Add(r.RequestUri!);
-            if (Fehler) throw new HttpRequestException("Stub: nicht erreichbar");
-            var rumpf = r.RequestUri!.AbsolutePath.Contains("AllEvents") ? Termine : raeume;
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(rumpf, Encoding.UTF8, "application/json"),
-            });
-        }
-    }
-
-    sealed class FesteZeit(DateTimeOffset jetzt) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => jetzt;
-    }
-
-    static (Fb4DbContext Db, Stub Quelle, RaumplanAbruf Abruf) Aufbau(string? termine = null)
-    {
-        var db = new Fb4DbContext(new DbContextOptionsBuilder<Fb4DbContext>()
-            .UseInMemoryDatabase("raumplan-" + Guid.NewGuid().ToString("N")).Options);
-        var quelle = new Stub("""["A.E.01","B.1.01","C.E.44","Online","*"]""", termine ?? Gueltig);
-        var client = new FbwsRaumplanClient(new HttpClient(quelle) { BaseAddress = new Uri("https://fbws.test.invalid/rest/") });
-        return (db, quelle, new RaumplanAbruf(db, client, new FesteZeit(Jetzt), NullLogger<RaumplanAbruf>.Instance));
-    }
-
-    [Fact]
-    public async Task Periodischer_Abruf_setzt_From_und_To_ausdruecklich()
-    {
-        var (db, quelle, abruf) = Aufbau();
-
-        await abruf.AusfuehrenAsync(default);
-
-        var anfrage = Assert.Single(quelle.Anfragen, u => u.AbsolutePath.Contains("AllEvents"));
-        Assert.Contains("Room/*/AllEvents", Uri.UnescapeDataString(anfrage.AbsolutePath));
-        var (von, bis) = RaumplanAbruf.ZeitraumAb(Jetzt);
-        Assert.Contains($"From={von.ToUnixTimeSeconds()}", anfrage.Query);
-        Assert.Contains($"To={bis.ToUnixTimeSeconds()}", anfrage.Query);
-        Assert.Equal(new DateTimeOffset(2026, 6, 10, 0, 0, 0, TimeSpan.FromHours(2)), von);
-        Assert.Equal(TimeSpan.FromDays(28), bis - von);
-        Assert.Equal(4, await db.RaumplanRaeume.CountAsync());
-        Assert.Equal(3, await db.RaumplanTermine.CountAsync());
-        Assert.Equal(Jetzt, (await db.RaumplanStand.SingleAsync()).AbgerufenAm);
-    }
-
-    [Fact]
-    public async Task Raum_aus_dem_Namensfeld()
-    {
-        var (db, _, abruf) = Aufbau();
-
-        await abruf.AusfuehrenAsync(default);
-
-        var eintrag = await db.RaumplanTermine.SingleAsync(x => x.RoomIdQuelle == "*");
-        Assert.Equal("C.E.44", eintrag.RoomId);
-    }
-
     [Theory]
     [InlineData("IT-Landschaft – Planung und Umsetzung (von 09:00-16:30 Uhr, in den Räumen C.3.34 und C.3.32)", new[] { "C.3.34", "C.3.32" })]
     [InlineData("IT-Recht (in Raum A.2.02, 9:15-16:15 Uhr) [StgPO: INF-DS-19]", new[] { "A.2.02" })]
@@ -120,76 +32,6 @@ public class RaumtermineUeberPlatzhalterAufrufBeziehen
     {
         Assert.Equal(["A.E.01"], RaumAufloesung.RaeumeFuer("A.E.01", "Übung (in Raum C.E.44)"));
     }
-
-    [Fact]
-    public async Task Antwort_deckt_den_Zeitraum_nicht_ab()
-    {
-        var (db, quelle, abruf) = Aufbau();
-        await abruf.AusfuehrenAsync(default);
-
-        // Ignoriertes From/To: nur Termine zwischen Folgetag und +7 Tagen.
-        quelle.Termine = Liste(Termin("A.E.01", "Datenbanken", Unix(12, 10), Unix(12, 12)));
-        await Assert.ThrowsAsync<InvalidDataException>(() => abruf.AusfuehrenAsync(default));
-
-        Assert.Equal(3, await db.RaumplanTermine.CountAsync());
-        var stand = await db.RaumplanStand.SingleAsync();
-        Assert.False(stand.LetzterVersuchErfolgreich);
-        Assert.Equal(Jetzt, stand.AbgerufenAm);
-    }
-
-    [Fact]
-    public async Task Leere_Antwort_bei_gefuelltem_Zwischenspeicher()
-    {
-        var (db, quelle, abruf) = Aufbau();
-        await abruf.AusfuehrenAsync(default);
-
-        quelle.Termine = "[]";
-        await Assert.ThrowsAsync<InvalidDataException>(() => abruf.AusfuehrenAsync(default));
-
-        Assert.Equal(3, await db.RaumplanTermine.CountAsync());
-    }
-
-    [Fact]
-    public async Task Termin_ohne_auswertbare_Zeitangabe()
-    {
-        var kaputt = Termin("A.E.01", "Ohne Zeit", 0, 0);
-        var (db, _, abruf) = Aufbau(Gueltig.TrimEnd(']') + "," + kaputt + "]");
-
-        await abruf.AusfuehrenAsync(default);
-
-        Assert.Equal(3, await db.RaumplanTermine.CountAsync());
-        Assert.DoesNotContain(await db.RaumplanTermine.ToListAsync(), x => x.Name == "Ohne Zeit");
-    }
-
-    [Fact]
-    public async Task Quelle_nicht_erreichbar_behaelt_den_Bestand()
-    {
-        var (db, quelle, abruf) = Aufbau();
-        await abruf.AusfuehrenAsync(default);
-
-        quelle.Fehler = true;
-        await Assert.ThrowsAsync<HttpRequestException>(() => abruf.AusfuehrenAsync(default));
-
-        Assert.Equal(3, await db.RaumplanTermine.CountAsync());
-        Assert.False((await db.RaumplanStand.SingleAsync()).LetzterVersuchErfolgreich);
-    }
-
-    [Fact]
-    public async Task Buchungsvermerk_wird_nicht_gespeichert()
-    {
-        var (db, _, abruf) = Aufbau();
-        await abruf.AusfuehrenAsync(default);
-
-        Assert.DoesNotContain(await db.RaumplanTermine.ToListAsync(),
-            x => (x.Note ?? "").Contains("Mustermann") || x.Name.Contains("Mustermann"));
-    }
-
-    [Fact]
-    public void Uhrzeiten_werden_auf_vier_Stellen_aufgefuellt()
-    {
-        Assert.Equal("0800", RaumAufloesung.Uhrzeit("800"));
-        Assert.Equal("1130", RaumAufloesung.Uhrzeit("1130"));
-    }
 }
 
 /// <summary>
@@ -203,41 +45,37 @@ public class UebersichtAllerRaeumeImRaumplanZwischenspeicher
     static readonly DateTimeOffset Abruf = new(2026, 6, 10, 7, 30, 0, TimeSpan.Zero);
     static readonly DateTimeOffset T = new(2026, 6, 10, 8, 15, 0, TimeSpan.Zero);
 
-    static async Task Befuellen(TestAppFactory factory, bool letzterVersuchErfolgreich = true)
+    static async Task Befuellen(TestAppFactory factory, TimeSpan? alter = null)
     {
+        factory.Uhr.Jetzt = Abruf + (alter ?? TimeSpan.FromMinutes(45));
         using var scope = factory.NewScope();
         var db = scope.ServiceProvider.GetRequiredService<Fb4DbContext>();
-        db.RaumplanStand.Add(new RaumplanStand
-        {
-            AbgerufenAm = Abruf,
-            LetzterVersuchAm = Abruf,
-            LetzterVersuchErfolgreich = letzterVersuchErfolgreich,
-        });
+        db.RaumplanStand.Add(new RaumplanStand { AbgerufenAm = Abruf });
         db.RaumplanRaeume.AddRange(
             new RaumplanRaum { RoomId = "A.E.01" },
             new RaumplanRaum { RoomId = "Z.9.99" });
         db.RaumplanTermine.AddRange(
             new RaumplanTerminEintrag
             {
-                RoomId = "A.E.01", RoomIdQuelle = "A.E.01", Name = "Datenbanken", EventType = "Course",
+                RoomId = "A.E.01", Name = "Datenbanken", StudentSet = "A-P", Lehrende = "Prof. Beispiel",
                 Beginn = T.AddMinutes(-15), Ende = T.AddMinutes(75), Weekday = "Wed",
-                TimeBegin = "1000", TimeEnd = "1130", CourseOfStudy = "INF", Note = "Bitte Laptop mitbringen",
+                TimeBegin = "1000", TimeEnd = "1130", Note = "Bitte Laptop mitbringen",
             },
             new RaumplanTerminEintrag
             {
-                RoomId = "C.E.44", RoomIdQuelle = "*", Name = "Prüfung 42012 Programmieren", EventType = "Event",
+                RoomId = "C.E.44", Name = "Prüfung 42012 Programmieren",
                 Beginn = T.AddMinutes(-30), Ende = T.AddMinutes(60), Weekday = "Wed",
                 TimeBegin = "0945", TimeEnd = "1115",
             },
             new RaumplanTerminEintrag
             {
-                RoomId = "Z.9.99", RoomIdQuelle = "Z.9.99", Name = "Später", EventType = "Course",
+                RoomId = "Z.9.99", Name = "Später",
                 Beginn = T.AddHours(3), Ende = T.AddHours(4), Weekday = "Wed",
-                TimeBegin = "1315", TimeEnd = "1415", CourseOfStudy = "WI",
+                TimeBegin = "1315", TimeEnd = "1415",
             },
             new RaumplanTerminEintrag
             {
-                RoomId = "*", RoomIdQuelle = "*", Name = "Ohne Raum", EventType = "Course",
+                RoomId = "*", Name = "Ohne Raum",
                 Beginn = T.AddMinutes(-10), Ende = T.AddMinutes(10), Weekday = "Wed",
                 TimeBegin = "1000", TimeEnd = "1020",
             });
@@ -316,10 +154,10 @@ public class UebersichtAllerRaeumeImRaumplanZwischenspeicher
     }
 
     [Fact]
-    public async Task Letzter_Abruf_fehlgeschlagen()
+    public async Task Lieferung_bleibt_aus()
     {
         using var factory = new TestAppFactory();
-        await Befuellen(factory, letzterVersuchErfolgreich: false);
+        await Befuellen(factory, TimeSpan.FromHours(4));
 
         var antwort = await factory.CreateClientBerechtigt().GetFromJsonAsync<Uebersicht>($"/v1/raeume/uebersicht?zeitpunkt={Zeitpunkt}");
 
@@ -336,11 +174,10 @@ public class UebersichtAllerRaeumeImRaumplanZwischenspeicher
         var client = factory.CreateClientBerechtigt();
 
         var alle = await client.GetFromJsonAsync<TermineAntwort>("/v1/raumplan/termine");
-        var nurInf = await client.GetFromJsonAsync<TermineAntwort>("/v1/raumplan/termine?studiengang=INF");
 
         Assert.Equal(["A.E.01", "C.E.44", "Z.9.99"], alle!.Termine.Select(t => t.RoomId));
         Assert.All(alle.Termine, t => Assert.Equal(4, t.Beginn.Length));
-        Assert.Equal("A.E.01", Assert.Single(nurInf!.Termine).RoomId);
+        Assert.Equal("Prof. Beispiel", alle.Termine[0].Lehrende);
         Assert.Equal(Abruf, alle.StandAlter.AbgerufenAm);
     }
 }
@@ -355,10 +192,9 @@ public class TagesbelegungEinesRaumsAusDemRaumplanZwischenspeicher
     // 2026-06-10 ist ein Mittwoch; Berlin liegt im Juni bei UTC+2.
     static readonly DateTimeOffset Abruf = new(2026, 6, 10, 5, 0, 0, TimeSpan.Zero);
 
-    static RaumplanTerminEintrag Eintrag(string roomId, string name, DateTimeOffset beginn, DateTimeOffset ende,
-        string quelle = "") => new()
+    static RaumplanTerminEintrag Eintrag(string roomId, string name, DateTimeOffset beginn, DateTimeOffset ende) => new()
     {
-        RoomId = roomId, RoomIdQuelle = quelle == "" ? roomId : quelle, Name = name, EventType = "Course",
+        RoomId = roomId, Name = name,
         Beginn = beginn, Ende = ende, Weekday = "Wed", TimeBegin = "0000", TimeEnd = "0000",
     };
 
@@ -366,10 +202,7 @@ public class TagesbelegungEinesRaumsAusDemRaumplanZwischenspeicher
     {
         using var scope = factory.NewScope();
         var db = scope.ServiceProvider.GetRequiredService<Fb4DbContext>();
-        db.RaumplanStand.Add(new RaumplanStand
-        {
-            AbgerufenAm = Abruf, LetzterVersuchAm = Abruf, LetzterVersuchErfolgreich = true,
-        });
+        db.RaumplanStand.Add(new RaumplanStand { AbgerufenAm = Abruf });
         db.RaumplanRaeume.Add(new RaumplanRaum { RoomId = "Z.9.99" });
         db.RaumplanTermine.AddRange(
             // Reihenfolge absichtlich vertauscht: die Antwort sortiert nach Beginn.
@@ -379,7 +212,7 @@ public class TagesbelegungEinesRaumsAusDemRaumplanZwischenspeicher
             Eintrag("A.E.01", "Über Mitternacht", new(2026, 6, 9, 21, 30, 0, TimeSpan.Zero), new(2026, 6, 9, 22, 30, 0, TimeSpan.Zero)),
             // 01:00 UTC am 10. ist 03:00 Ortszeit am 10. — gehört dazu; 22:30 UTC am 10. ist 00:30 am 11. — nicht.
             Eintrag("A.E.01", "Nächster Tag", new(2026, 6, 10, 22, 30, 0, TimeSpan.Zero), new(2026, 6, 10, 23, 30, 0, TimeSpan.Zero)),
-            Eintrag("C.E.44", "Aus dem Namensfeld", new(2026, 6, 10, 8, 0, 0, TimeSpan.Zero), new(2026, 6, 10, 9, 0, 0, TimeSpan.Zero), quelle: "*"));
+            Eintrag("C.E.44", "Aus dem Namensfeld", new(2026, 6, 10, 8, 0, 0, TimeSpan.Zero), new(2026, 6, 10, 9, 0, 0, TimeSpan.Zero)));
         await db.SaveChangesAsync();
     }
 

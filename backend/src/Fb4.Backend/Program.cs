@@ -1,11 +1,13 @@
 using System.Reflection;
 using Fb4.Backend.Endpoints;
 using Fb4.Backend.Infrastructure;
+using Fb4.Backend.Infrastructure.Annahme;
 using Fb4.Backend.Infrastructure.Audit;
 using Fb4.Backend.Infrastructure.Auth;
 using Fb4.Backend.Infrastructure.BesetztMeldungen;
 using Fb4.Backend.Infrastructure.Mensa;
 using Fb4.Backend.Infrastructure.Raumplan;
+using Fb4.Backend.Infrastructure.Stundenplan;
 using Microsoft.EntityFrameworkCore;
 
 var appVersion = Assembly.GetExecutingAssembly()
@@ -46,17 +48,6 @@ builder.Services.AddHttpClient<FsrMensaClient>(c =>
     .AddHttpMessageHandler<AntwortGueltigkeitHandler>()
     .AddStandardResilienceHandler();
 
-// Raumplan INT-009 (FBWS): Zielsystem aus der Konfiguration, nur https,
-// Standard-Resilienz wie bei der Mensa (API-N-120). Der Abruf-Job legt den
-// Bestand im eigenen Zwischenspeicher ab (Requirement „Raumtermine über
-// Platzhalter-Aufruf beziehen").
-builder.Services.AddHttpClient<FbwsRaumplanClient>(c =>
-{
-    c.BaseAddress = RaumplanQuelleOptions.BasisadresseAus(builder.Configuration);
-    c.DefaultRequestHeaders.UserAgent.ParseAdd(RaumplanQuelleOptions.UserAgent);
-})
-    .AddStandardResilienceHandler();
-
 // PostgreSQL über EF Core (ADR 0011, backend-and-api.md Abschnitt 8).
 // Ohne Verbindungszeichenfolge bleibt der Context nicht konfiguriert — das
 // Gerüst startet trotzdem, damit /health auch ohne Datenbank antwortet.
@@ -68,15 +59,15 @@ if (!string.IsNullOrWhiteSpace(connectionString))
     builder.Services.AddScoped<MeldungenStore>();
     builder.Services.AddScoped<AuditLog>();
     builder.Services.AddScoped<MensaQuelle>();
-    builder.Services.AddScoped<RaumplanAbruf>();
-    builder.Services.AddScoped<PruefungsbestandAbruf>();
+    builder.Services.AddScoped<RaumplanAnnahme>();
+    builder.Services.AddScoped<PruefungsbestandAbleitung>();
+    builder.Services.AddScoped<StundenplanAnnahme>();
 
     // Reihenfolge zählt: der Host wartet StartAsync des DbInitializers vollständig
     // ab (Migration + Seed), bevor die periodischen Jobs ihren ersten Durchlauf beginnen.
     builder.Services.AddHostedService<DbInitializer>();
     builder.Services.AddHostedService<VerwaltungsprotokollAufraeumJob>();
-    builder.Services.AddHostedService<RaumplanAbrufJob>();
-    builder.Services.AddHostedService<PruefungsbestandAbrufJob>();
+    builder.Services.AddHostedService<AnnahmeUeberwachungJob>();
     builder.Services.AddHostedService<BesetztMeldungAufraeumJob>();
 }
 else
@@ -113,6 +104,7 @@ app.UseStatusCodePages();
 app.UseExceptionHandler();
 
 app.UseAuthentication();
+app.UseBeispieldatenFuerTestkonto();
 app.UseAuthorization();
 app.UseRateLimiter();
 app.UseLeseCache();
@@ -133,6 +125,8 @@ v1.MapStammdatenEndpoints();
 v1.MapMensaEndpoints();
 v1.MapRaumplanEndpoints();
 v1.MapMeldungenEndpoints();
+v1.MapStundenplanEndpoints();
+v1.MapAnnahmeEndpoints();
 v1.MapPruefungsplanEndpoints();
 v1.MapBesetztMeldungEndpoints();
 v1.MapBewertungEndpoints();

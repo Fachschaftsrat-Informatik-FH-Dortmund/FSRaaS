@@ -136,6 +136,7 @@ Authentik__ModerationGruppe=Moderation
 Authentik__StudierendeGruppe=FB4-Studierende
 Authentik__ManagementApiBaseUrl=https://auth.fsrfb4.de/api/v3/
 Authentik__ManagementApiToken=<Authentik-Dienstkonto-Token>
+Annahme__SchluesselSha256=<Hash des Abrufschlüssels aus 2.10>
 ```
 
 `ConnectionStrings__Fb4` behält den Schlüssel `Fb4` (der Backend-Code liest
@@ -261,6 +262,58 @@ Das Zugriffsprotokoll von nginx darf Abrufe dieser Daten nicht festhalten. `depl
 ändert die nginx-Konfiguration nicht: Auf einem bestehenden Server den `map`-Block und
 die `access_log`-Zeile aus `nginx-fsrfb4aas.conf` von Hand übernehmen, dann
 `sudo nginx -t && sudo systemctl reload nginx`.
+
+### 2.10 Schlüssel des Abrufdienstes (ADR 0022)
+
+Stundenplan- und Raumdaten holt das Backend nicht selbst: Ein Abrufdienst liefert
+sie über `PUT /v1/annahme/stundenplan` und `PUT /v1/annahme/raumplan` (stündlich,
+je höchstens 10 MB) und weist sich mit dem Kopf `X-Abruf-Schluessel` aus. Der
+Schlüssel berechtigt nur zum Liefern. Einrichtung und Betrieb des Dienstes:
+[`abrufdienst/README.md`](abrufdienst/README.md).
+
+```bash
+# 1. Schlüssel erzeugen (256 Bit Zufall)
+KEY=$(openssl rand -hex 32)
+# 2. Hash bilden — printf, nicht echo: ein Zeilenumbruch ergäbe einen anderen Hash
+printf %s "$KEY" | sha256sum | cut -d' ' -f1
+# 3. Schlüssel einmal anzeigen, um ihn weiterzugeben
+echo "$KEY"; unset KEY
+```
+
+| Was | Wohin |
+|---|---|
+| **Hash** (Schritt 2) | `Annahme__SchluesselSha256` in `/etc/fsrfb4aas/fsrfb4aas.env`, dann `sudo systemctl restart fsrfb4aas` |
+| **Schlüssel** (Schritt 3) | nur in die Konfiguration des Abrufdienstes, zusätzlich ins Vaultwarden-Depot; nie auf den Backend-Server, nie ins Repo |
+
+**Wechsel:** neuen Schlüssel erzeugen, Hash im Backend ersetzen und Dienst neu
+starten, dann den Schlüssel im Abrufdienst ersetzen. Dazwischen wird jede
+Lieferung mit 401 abgewiesen; der letzte Stand bleibt ausgeliefert, und die
+nächste Lieferung holt ihn nach.
+
+**Überwachung:** Ist die letzte Lieferung älter als drei Stunden, weisen die
+Antworten die Quelle als nicht erreichbar aus. Nach 24 Stunden steht in `/health`
+der Job `annahme-ueberwachung` auf `"succeeded": false` und im Journal ein Fehler.
+
+nginx lässt Rümpfe bis 10 MB zu (`client_max_body_size 10m` in
+`nginx-fsrfb4aas.conf`). Meldet der Abrufdienst 413, fehlt die Zeile auf dem
+Server — `deploy.yml` ändert die nginx-Konfiguration nicht.
+
+### 2.11 Testkonto für die Store-Prüfung (ADR 0022)
+
+Apple und Google prüfen auch, was hinter der Anmeldung liegt. Vor der Einreichung
+in Authentik:
+
+1. Gruppe `Store-Pruefung` anlegen (`Authentik__TestkontoGruppe`).
+2. Ein eigenes Authentik-Konto anlegen und **nur** dieser Gruppe zuweisen. Es darf
+   keine zweite Stufe der Anmeldung verlangen, sonst kommen die Prüfenden nicht hinein.
+3. Benutzername und Passwort nur in App Store Connect und in der Play Console
+   hinterlegen, nie im Repo.
+
+Das Konto sieht ausschließlich erfundene Stundenplan-, Prüfungs- und Raumdaten.
+Trägt es versehentlich weitere Gruppen, gelten diese im Backend nicht. Nach der
+Prüfung das Konto deaktivieren und vor der nächsten Einreichung wieder freigeben.
+Die Prüfenden können das Konto in der App auch löschen (Abschnitt 2.12). Fehlt es
+danach, mit denselben Zugangsdaten und derselben Gruppe neu anlegen.
 
 ### 2.12 Authentik: Löschseite für Konten
 
@@ -463,10 +516,11 @@ geteilten Geheimnisse rotieren:**
 |---|---|
 | DB-Passwort | `sudo -u postgres psql -c "ALTER ROLE fsrfb4aas WITH PASSWORD '…';"` → `/etc/fsrfb4aas/fsrfb4aas.env` → `sudo systemctl restart fsrfb4aas` |
 | Authentik-Management-Token | in Authentik neu ausstellen → `.env` → Neustart |
+| Schlüssel des Abrufdienstes | Abschnitt 2.10, „Wechsel" |
 | Deploy-Schlüsselpaar | neues Paar; `authorized_keys` von `deploy-fsrfb4aas` ersetzen; GitHub-Secret `SSH_PRIVATE_KEY` ersetzen |
 | Hetzner-Konsole / Storage-Box | in der Hetzner-Oberfläche |
 
-Beim jährlichen FSR-Technik-Wechsel ohnehin alle vier.
+Beim jährlichen FSR-Technik-Wechsel ohnehin alle fünf.
 
 ---
 

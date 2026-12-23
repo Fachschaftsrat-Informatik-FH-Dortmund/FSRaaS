@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using Fb4.Backend.Infrastructure.Annahme;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 
@@ -28,6 +30,12 @@ public static class AuthSetup
     /// Claim <c>sub</c>, damit nichts ohne Konto gespeichert wird.
     /// </summary>
     public const string KontoPolicy = "konto";
+
+    /// <summary>
+    /// Rolle des Testkontos der Store-Prüfung. Bewusst keine Richtlinie: Sie öffnet
+    /// keinen Endpunkt, siehe <see cref="Beispieldaten"/>.
+    /// </summary>
+    public const string TestkontoRolle = "testkonto";
 
     public static IServiceCollection AddFb4Authentication(this IServiceCollection services, IConfiguration config)
     {
@@ -80,14 +88,20 @@ public static class AuthSetup
                         return Task.CompletedTask;
                     },
                 };
-            });
+            })
+            // Zweites Verfahren allein für die Annahme-Endpunkte (ADR 0022).
+            .AddScheme<AuthenticationSchemeOptions, AnnahmeSchluessel>(AnnahmeSchluessel.Schema, null);
 
         services.AddAuthorizationBuilder()
             .AddPolicy(RedaktionPolicy, p => p.RequireRole(RedaktionPolicy))
             .AddPolicy(ModerationPolicy, p => p.RequireRole(ModerationPolicy))
             .AddPolicy(Fb4AngehoerigePolicy, p => p.RequireRole(Fb4AngehoerigePolicy))
             .AddPolicy(KontoPolicy, p => p.RequireAuthenticatedUser()
-                .RequireAssertion(c => !string.IsNullOrEmpty(c.User.FindFirst("sub")?.Value)));
+                .RequireAssertion(c => !string.IsNullOrEmpty(c.User.FindFirst("sub")?.Value)))
+            // Nennt genau dieses Verfahren: Ein JWT-Konto zählt hier nicht.
+            .AddPolicy(AnnahmeSchluessel.Schema, p => p
+                .AddAuthenticationSchemes(AnnahmeSchluessel.Schema)
+                .RequireAuthenticatedUser());
 
         return services;
     }
@@ -101,6 +115,14 @@ public static class AuthSetup
         if (principal?.Identity is not ClaimsIdentity identity) return;
 
         var groups = identity.FindAll(options.GroupsClaim).Select(c => c.Value).ToHashSet(StringComparer.Ordinal);
+
+        // Vor allen anderen Gruppen: Das Testkonto darf auch dann keine echten Daten
+        // erreichen, wenn es versehentlich eine weitere Gruppe trägt.
+        if (groups.Contains(options.TestkontoGruppe))
+        {
+            identity.AddClaim(new Claim(ClaimTypes.Role, TestkontoRolle));
+            return;
+        }
 
         if (groups.Contains(options.RedaktionGruppe) && !identity.HasClaim(ClaimTypes.Role, RedaktionPolicy))
             identity.AddClaim(new Claim(ClaimTypes.Role, RedaktionPolicy));

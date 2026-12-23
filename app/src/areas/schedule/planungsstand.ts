@@ -89,9 +89,8 @@ function gruppiereNachArt(termine: readonly OfficialTermin[]): Map<CourseType, O
  * beim Öffnen des Planungsmodus als gewählt vorbelegt. Bietet eine
  * Veranstaltungsart mehrere Slots, wird keiner vorbelegt — auch wenn die
  * Gruppenkennung genau einen einschließt (design.md, Entscheidung 1): Die
- * Gruppenkennung kann aus einer Handeingabe oder aus INT-019, einem
- * undokumentierten Endpunkt ohne SLA, stammen und ist keine Tatsache über den
- * Stundenplan der Nutzerin. Ein einziger Slot ist es.
+ * Gruppenkennung ist eine Angabe der Nutzerin und keine Tatsache über ihren
+ * Stundenplan. Ein einziger Slot ist es.
  */
 export function vorbelegteSlots(module: readonly Modul[]): OfficialTermin[] {
   const ergebnis: OfficialTermin[] = [];

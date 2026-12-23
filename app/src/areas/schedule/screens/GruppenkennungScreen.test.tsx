@@ -20,12 +20,6 @@ jest.mock('expo-router', () => ({
 
 let mockEinrichtung: any;
 const mockSetGruppenkennung = jest.fn();
-const mockVorschlagSetzen = jest.fn();
-const mockVorschlagBestaetigen = jest.fn();
-const mockVorschlagVerwerfen = jest.fn();
-
-let mockMatrikelnummer: string | null;
-const mockSetMatrikelnummer = jest.fn();
 
 jest.mock('../einrichtung', () => ({
   GRUPPENKENNUNG_MUSTER: /^[A-Z][0-9]+$/,
@@ -33,26 +27,15 @@ jest.mock('../einrichtung', () => ({
     einrichtung: mockEinrichtung,
     loaded: true,
     setGruppenkennung: mockSetGruppenkennung,
-    gruppenkennungVorschlagSetzen: mockVorschlagSetzen,
-    gruppenkennungVorschlagBestaetigen: mockVorschlagBestaetigen,
-    gruppenkennungVorschlagVerwerfen: mockVorschlagVerwerfen,
-  }),
-  useMatrikelnummer: () => ({
-    matrikelnummer: mockMatrikelnummer,
-    loaded: true,
-    setMatrikelnummer: mockSetMatrikelnummer,
   }),
 }));
 
 let mockStudiengaengeHook: any;
 let mockTermineQuery: any;
-let mockErmittelnHook: any;
-const mockErmittelnMutate = jest.fn();
 
 jest.mock('../api', () => ({
   useStudiengaenge: () => mockStudiengaengeHook,
   useTermineFuerEndpunkte: () => mockTermineQuery,
-  useGruppenkennungErmitteln: () => ({ mutate: mockErmittelnMutate, ...mockErmittelnHook }),
 }));
 
 const STUDIENGAENGE = [
@@ -94,11 +77,9 @@ beforeEach(() => {
   jest.clearAllMocks();
   __resetWeiterAktionForTest();
   mockParams = {};
-  mockEinrichtung = { endpunkte: ['INPBPI'], gruppenkennung: null, gruppenkennungVorschlag: null };
-  mockMatrikelnummer = null;
+  mockEinrichtung = { endpunkte: ['INPBPI'], gruppenkennung: null };
   mockStudiengaengeHook = {
     studiengaenge: STUDIENGAENGE,
-    istRueckfall: false,
     zustand: {
       data: STUDIENGAENGE,
       isPending: false,
@@ -111,7 +92,6 @@ beforeEach(() => {
     },
   };
   mockTermineQuery = termineQueryMit([]);
-  mockErmittelnHook = { isPending: false, isError: false, isSuccess: false, data: undefined };
 });
 
 afterEach(cleanup);
@@ -128,23 +108,15 @@ const renderScreen = () =>
 // Kopfzeilen-Symbol daran hängt, prüft `WeiterZugang.test.tsx`.
 const weiterAktion = __leseWeiterAktionForTest;
 
-describe('Gruppenkennung ohne Matrikelnummer', () => {
-  it('Einrichtung ohne Matrikelnummer: schließt den Schritt durch Eingabe der vollständigen Kennung in das Textfeld ab', () => {
+describe('Eingabe der Gruppenkennung von Hand', () => {
+  it('Kennung eingeben: schließt den Schritt durch Eingabe der vollständigen Kennung ab, ohne eine Matrikelnummer zu erfragen', () => {
     renderScreen();
+    expect(screen.UNSAFE_getAllByType(TextInput).map((n) => n.props.accessibilityLabel)).toEqual([
+      'Gruppenkennung manuell eingeben',
+    ]);
+    expect(screen.queryByText(/Matrikelnummer/)).toBeNull();
     fireEvent.changeText(screen.getByLabelText('Gruppenkennung manuell eingeben'), 'C8');
     expect(mockSetGruppenkennung).toHaveBeenCalledWith('C8');
-    expect(mockMatrikelnummer).toBeNull();
-  });
-
-  it('Voreingestellter Weg: die Matrikelnummer steht an erster Stelle, das manuelle Feld unmittelbar darunter — kein Umschalter', () => {
-    renderScreen();
-    const eingabefelder = screen.UNSAFE_getAllByType(TextInput).map((n) => n.props.accessibilityLabel);
-    const posMatrikelnummer = eingabefelder.indexOf('Matrikelnummer');
-    const posManuell = eingabefelder.indexOf('Gruppenkennung manuell eingeben');
-    expect(posMatrikelnummer).toBeGreaterThan(-1);
-    expect(posManuell).toBe(posMatrikelnummer + 1); // unmittelbar darunter, kein Umschalter dazwischen
-    expect(screen.queryByLabelText('Über Matrikelnummer')).toBeNull(); // kein Tab-Umschalter im Baum
-    expect(screen.queryByLabelText('Manuell')).toBeNull();
   });
 
   it('Kleinschreibung eingegeben: übernimmt "c8" als "C8", ohne die Eingabe zurückzuweisen', () => {
@@ -241,61 +213,12 @@ describe('Rückmeldung während der Eingabe der Gruppenkennung', () => {
   });
 });
 
-describe('SCHED-F-690 Ermittlung der Gruppenkennung aus der Matrikelnummer', () => {
-  beforeEach(() => {
-    mockMatrikelnummer = '1234567';
-  });
-
-  it('ruft die Ermittlung auf und legt eine gefundene Kennung als Vorschlag ab', () => {
-    mockErmittelnMutate.mockImplementation((_wert, opts) => opts.onSuccess('O7'));
-    renderScreen();
-    fireEvent.press(screen.getByText('Gruppenkennung ermitteln'));
-    expect(mockErmittelnMutate).toHaveBeenCalledWith('1234567', expect.any(Object));
-    expect(mockVorschlagSetzen).toHaveBeenCalledWith('O7');
-  });
-
-  it('zeigt einen ruhigen Hinweis, wenn keine Kennung hinterlegt ist, statt eines Fehlers', () => {
-    mockErmittelnHook = { isPending: false, isError: false, isSuccess: true, data: null };
-    renderScreen();
-    expect(screen.getByText(/keine Gruppe hinterlegt/)).toBeTruthy();
-  });
-
-  it('bietet bei einem Abruffehler eine Wiederholen-Option an, die manuelle Angabe bleibt möglich', () => {
-    mockErmittelnHook = { isPending: false, isError: true, isSuccess: false, data: undefined };
-    renderScreen();
-    expect(screen.getByText('Die Gruppenkennung konnte nicht ermittelt werden.')).toBeTruthy();
-    expect(screen.getByText('Erneut versuchen')).toBeTruthy();
-    expect(screen.getByLabelText('Gruppenkennung manuell eingeben')).toBeTruthy();
-  });
-});
-
-describe('SCHED-F-700 Ermittelte Gruppenkennung erst nach Bestätigung übernehmen', () => {
-  beforeEach(() => {
-    mockEinrichtung.gruppenkennungVorschlag = 'O7';
-  });
-
-  it('übernimmt den Vorschlag erst nach ausdrücklicher Bestätigung', () => {
-    renderScreen();
-    expect(screen.getByText(/Gefunden: O7/)).toBeTruthy();
-    expect(mockSetGruppenkennung).not.toHaveBeenCalled();
-    fireEvent.press(screen.getByText('Übernehmen'));
-    expect(mockVorschlagBestaetigen).toHaveBeenCalled();
-  });
-
-  it('verwirft eine abgelehnte Kennung, ohne den Modus zu wechseln (es gibt keinen mehr)', () => {
-    renderScreen();
-    fireEvent.press(screen.getByText('Das bin nicht ich'));
-    expect(mockVorschlagVerwerfen).toHaveBeenCalled();
-  });
-});
-
 describe('Fehlerzustand bei nicht abrufbarem Bestand des Lehrangebots', () => {
   it('Gruppenkennung ohne Terminbestand: keine Trefferzahl, Fehlerzustand mit Wiederholen, Eingabe bleibt möglich', () => {
     mockParams = { module: 'mathe' };
-    mockEinrichtung = { endpunkte: ['INPBPI'], gruppenkennung: 'C8', gruppenkennungVorschlag: null };
+    mockEinrichtung = { endpunkte: ['INPBPI'], gruppenkennung: 'C8' };
     mockStudiengaengeHook = {
       studiengaenge: [],
-      istRueckfall: false,
       zustand: {
         ...mockStudiengaengeHook.zustand,
         data: undefined,
@@ -308,5 +231,19 @@ describe('Fehlerzustand bei nicht abrufbarem Bestand des Lehrangebots', () => {
     expect(screen.getByRole('button', { name: 'Erneut versuchen' })).toBeTruthy();
     expect(screen.queryByText(/von 0/)).toBeNull();
     expect(screen.getByLabelText('Gruppenkennung manuell eingeben')).toBeTruthy();
+  });
+});
+
+describe('Einrichtung des Stundenplans nur nach Anmeldung', () => {
+  it('bleibt ohne Anmeldung und ohne Terminbestand nutzbar, ohne Trefferzahl, Ladeanzeige und Fehler', () => {
+    mockParams = { module: '46813|4' };
+    mockEinrichtung.gruppenkennung = 'C8';
+    mockTermineQuery = { ...termineQueryMit([]), alleGeladen: false };
+    renderScreen();
+
+    expect(screen.getByLabelText('Gruppenkennung manuell eingeben')).toBeTruthy();
+    expect(screen.queryByText(/Terminen betreffen dich/)).toBeNull();
+    expect(screen.queryByText('Wird geladen …')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).toBeNull();
   });
 });

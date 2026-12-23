@@ -18,7 +18,7 @@ info:
   # unabhängig vom Wire-Versionssegment /v1 in der Server-URL unten. Ein Anstieg hier
   # begleitet jede inhaltliche Änderung dieses Vertrags; /v1 ändert sich nur bei einer
   # brechenden Schnittstellenänderung. Siehe decisions/0016-api-versionierung-und-deprecation.md.
-  version: 0.17.0
+  version: 0.18.0
   description: |
     Schreibpfade, Zwischenspeicher und Stammdaten der FB4-App.
     Aufgabenschnitt und Prinzipien: specs/platform/backend-and-api.md.
@@ -41,13 +41,15 @@ tags:
   - name: news
     description: Meldungen und Redaktion (NEWS, ADMIN, INT-003/INT-010)
   - name: stundenplan
-    description: Rückfalldaten für den Stundenplan (SCHED, INT-001)
+    description: Studiengänge, Termine und Prüfungen (SCHED, INT-001, INT-002)
   - name: bewertung
     description: Mensa-Bewertungen (RATE)
   - name: konto
     description: Eigenes Konto (IDENT)
   - name: stammdaten
     description: Ferngepflegte Stammdaten (API-F-230)
+  - name: annahme
+    description: Lieferungen des Abrufdienstes in der Hochschule (ADR 0022)
   - name: verwaltung
     description: Rollen und Protokoll (ADMIN)
 
@@ -528,11 +530,6 @@ paths:
         ausschließlich gerätegespeicherten Stundenplan ab (SCHED-F-410), sodass
         API-F-100 ohne Ausnahme gewahrt bleibt.
       parameters:
-        - name: studiengang
-          in: query
-          required: false
-          description: Optionaler Filter auf einen Studiengang-Kurznamen (INT-001).
-          schema: { type: string }
         - $ref: "#/components/parameters/IfNoneMatch"
       responses:
         "200":
@@ -753,10 +750,11 @@ paths:
       - $ref: "#/components/parameters/ClientVersion"
     get:
       tags: [stundenplan]
-      summary: Rückfallliste der Studiengänge
+      summary: Studiengänge und übrige Endpunkte des Lehrangebots
       description: |
-        Erfüllt API-F-240 und SCHED-F-254. Wird nur verwendet, wenn INT-001 nicht
-        erreichbar ist; im Regelfall spricht die App INT-001 unmittelbar an (ARCH-F-020).
+        Requirement „Stundenplandaten annehmen und ausliefern". Bestand aus INT-001,
+        geliefert vom Abrufdienst. 503 `stundenplan_nicht_verfuegbar`, solange noch
+        keine Lieferung einging.
       parameters:
         - $ref: "#/components/parameters/IfNoneMatch"
       responses:
@@ -764,16 +762,62 @@ paths:
           headers:
             ETag: { $ref: "#/components/headers/LeseETag" }
             Cache-Control: { $ref: "#/components/headers/ImmerNachfragen" }
-          description: Studiengänge mit Fachsemestern
+          description: Bestand mit Stand-Alter
           content:
             application/json:
               schema:
-                type: array
-                items: { $ref: "#/components/schemas/Studiengang" }
+                type: object
+                required: [studiengaenge, standAlter]
+                properties:
+                  studiengaenge:
+                    type: array
+                    items: { $ref: "#/components/schemas/Studiengang" }
+                  standAlter: { $ref: "#/components/schemas/StandAlter" }
         "304": { $ref: "#/components/responses/NichtGeaendert" }
         "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
         "401": { $ref: "#/components/responses/Unauthentifiziert" }
         "403": { $ref: "#/components/responses/NichtBerechtigt" }
+        "503": { $ref: "#/components/responses/Fehler" }
+        default: { $ref: "#/components/responses/Fehler" }
+
+  /stundenplan/studiengaenge/{kurzname}/termine:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+    get:
+      tags: [stundenplan]
+      summary: Alle Termine eines Studiengangs
+      description: |
+        Requirement „Stundenplandaten annehmen und ausliefern". Termine aller
+        Fachsemester und Gruppen aus INT-002; die Gruppenauswahl trifft die App.
+        404 `studiengang_unbekannt`, 503 `stundenplan_nicht_verfuegbar`.
+      parameters:
+        - name: kurzname
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          headers:
+            ETag: { $ref: "#/components/headers/LeseETag" }
+            Cache-Control: { $ref: "#/components/headers/ImmerNachfragen" }
+          description: Bestand mit Stand-Alter
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [termine, standAlter]
+                properties:
+                  termine:
+                    type: array
+                    items: { $ref: "#/components/schemas/Stundenplantermin" }
+                  standAlter: { $ref: "#/components/schemas/StandAlter" }
+        "304": { $ref: "#/components/responses/NichtGeaendert" }
+        "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
+        "401": { $ref: "#/components/responses/Unauthentifiziert" }
+        "403": { $ref: "#/components/responses/NichtBerechtigt" }
+        "404": { $ref: "#/components/responses/Fehler" }
+        "503": { $ref: "#/components/responses/Fehler" }
         default: { $ref: "#/components/responses/Fehler" }
 
   /stundenplan/pruefungsplan:
@@ -1232,6 +1276,84 @@ paths:
               schema: { $ref: "#/components/schemas/Fehler" }
         default: { $ref: "#/components/responses/Fehler" }
 
+  # ------------------------------------------------------------------- Annahme
+  /annahme/stundenplan:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+    put:
+      tags: [annahme]
+      summary: Stundenplanbestand ersetzen
+      description: |
+        Requirement „Stundenplandaten annehmen und ausliefern". Immer der
+        vollständige Bestand aller Studiengänge; Teillieferungen gibt es nicht.
+      security:
+        - abrufdienst: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StundenplanLieferung" }
+      responses:
+        "204": { description: Übernommen, der bisherige Bestand ist ersetzt }
+        "400": { $ref: "#/components/responses/Fehler" }
+        "401":
+          description: Schlüssel fehlt oder ist falsch (`schluessel_ungueltig`)
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Fehler" }
+        "413":
+          description: Lieferung größer als 10 MB (`lieferung_zu_gross`)
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Fehler" }
+        "422":
+          description: |
+            Lieferung unplausibel (`lieferung_unplausibel`); der bisherige Bestand bleibt.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Fehler" }
+        "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
+        default: { $ref: "#/components/responses/Fehler" }
+
+  /annahme/raumplan:
+    parameters:
+      - $ref: "#/components/parameters/ClientVersion"
+    put:
+      tags: [annahme]
+      summary: Raumplanbestand ersetzen
+      description: |
+        Requirement „Raumtermine des Abrufdienstes annehmen". Immer der vollständige
+        Zeitraum von mindestens 183 Tagen ab dem laufenden Tag. Aus derselben Lieferung
+        entsteht der Prüfungsbestand.
+      security:
+        - abrufdienst: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RaumplanLieferung" }
+      responses:
+        "204": { description: Übernommen, der bisherige Bestand ist ersetzt }
+        "400": { $ref: "#/components/responses/Fehler" }
+        "401":
+          description: Schlüssel fehlt oder ist falsch (`schluessel_ungueltig`)
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Fehler" }
+        "413":
+          description: Lieferung größer als 10 MB (`lieferung_zu_gross`)
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Fehler" }
+        "422":
+          description: |
+            Lieferung unplausibel (`lieferung_unplausibel`); der bisherige Bestand bleibt.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Fehler" }
+        "429": { $ref: "#/components/responses/ZuVieleAnfragen" }
+        default: { $ref: "#/components/responses/Fehler" }
+
 components:
   securitySchemes:
     authentik:
@@ -1241,6 +1363,14 @@ components:
         OpenID Connect gegen die eigenbetriebene Authentik-Instanz (INT-012).
         Rollen kommen als Gruppen-Claim; das Backend wertet sie aus (API-F-250).
         Siehe decisions/0010-authentik-als-identitaetsanbieter.md.
+
+    abrufdienst:
+      type: apiKey
+      in: header
+      name: X-Abruf-Schluessel
+      description: |
+        Schlüssel des Abrufdienstes. Er öffnet nur die Endpunkte unter `/annahme` und
+        gewährt kein Lesen. Das Backend kennt nur seinen SHA-256-Hash.
 
   headers:
     LeseETag:
@@ -1716,7 +1846,9 @@ components:
         art:
           type: string
           enum: [lehrveranstaltung, pruefung, sonstiges]
-          description: Beide Arten machen den Raum belegt (RAUM-F-030).
+          description: |
+            Alle Arten machen den Raum belegt (RAUM-F-030). Abgeleitet: `pruefung` am
+            Namen, `lehrveranstaltung` an einer genannten Gruppe, sonst `sonstiges`.
         note:
           type: [string, "null"]
           description: Freitext aus INT-009, sofern gesetzt (RAUM-F-220).
@@ -1781,7 +1913,7 @@ components:
         ende: { type: string, description: "HHmm, linksseitig auf vier Stellen aufgefüllt" }
         bezeichnung: { type: string }
         studentSet: { type: [string, "null"] }
-        lecturerId: { type: [string, "null"] }
+        lehrende: { type: [string, "null"] }
         note: { type: [string, "null"] }
 
     Pruefungstermin:
@@ -1921,9 +2053,83 @@ components:
       properties:
         kurzname: { type: string }
         name: { type: string }
+        po:
+          type: [string, "null"]
+          description: Prüfungsordnung, z. B. `2019`; null bei Angeboten ohne eine.
         fachsemester:
           type: array
-          items: { type: integer }
+          description: Wie in INT-001, `*` steht für „alle Fachsemester".
+          items: { type: string }
+
+    Stundenplantermin:
+      type: object
+      description: |
+        Wöchentlicher Termin aus INT-002, auf die Felder reduziert, die der
+        Stundenplan verwendet.
+      required: [name, courseType, studentSet, weekday, timeBegin, timeEnd]
+      properties:
+        courseId: { type: [string, "null"], description: Modulnummer }
+        name: { type: string }
+        courseType: { type: string, description: "Offene Werteliste, z. B. V, Ü, P" }
+        studentSet: { type: string }
+        weekday: { type: string, enum: [Mon, Tue, Wed, Thu, Fri, Sat, Sun] }
+        timeBegin: { type: string, pattern: "^[0-9]{4}$", description: HHmm }
+        timeEnd: { type: string, pattern: "^[0-9]{4}$", description: HHmm }
+        roomId: { type: [string, "null"] }
+        lecturerName: { type: [string, "null"] }
+        grade: { type: [string, "null"], description: Fachsemester }
+        examinationReg: { type: [string, "null"] }
+        note: { type: [string, "null"] }
+        gueltigVon: { type: [string, "null"], format: date-time }
+        gueltigBis: { type: [string, "null"], format: date-time }
+
+    StundenplanLieferung:
+      type: object
+      required: [abgerufenAm, studiengaenge]
+      properties:
+        abgerufenAm: { type: string, format: date-time }
+        studiengaenge:
+          type: array
+          items: { $ref: "#/components/schemas/StudiengangLieferung" }
+
+    StudiengangLieferung:
+      type: object
+      required: [studiengang, termine]
+      properties:
+        studiengang: { $ref: "#/components/schemas/Studiengang" }
+        termine:
+          type: array
+          items: { $ref: "#/components/schemas/Stundenplantermin" }
+
+    RaumplanLieferung:
+      type: object
+      required: [abgerufenAm, von, bis, raeume, termine]
+      properties:
+        abgerufenAm: { type: string, format: date-time }
+        von: { type: string, format: date, description: Erster gelieferter Tag }
+        bis: { type: string, format: date, description: Letzter gelieferter Tag }
+        raeume:
+          type: array
+          description: Alle abgefragten Räume, auch die ohne Termin.
+          items: { type: string }
+        termine:
+          type: array
+          items: { $ref: "#/components/schemas/RaumplanLieferungTermin" }
+
+    RaumplanLieferungTermin:
+      type: object
+      required: [roomId, datum, beginn, ende, bezeichnung]
+      properties:
+        roomId:
+          type: string
+          description: Raumkennung; `*`, wenn nur die Bezeichnung den Raum nennt.
+        datum: { type: string, format: date }
+        beginn: { type: string, pattern: "^[0-9]{2}:[0-9]{2}$", description: Ortszeit Europe/Berlin }
+        ende: { type: string, pattern: "^[0-9]{2}:[0-9]{2}$", description: Ortszeit Europe/Berlin }
+        bezeichnung: { type: string }
+        studentSet: { type: [string, "null"] }
+        lehrende: { type: [string, "null"] }
+        note: { type: [string, "null"] }
 
     Bewertungsuebersicht:
       type: object

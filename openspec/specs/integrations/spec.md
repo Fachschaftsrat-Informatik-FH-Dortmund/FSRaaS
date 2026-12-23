@@ -48,8 +48,10 @@ Die Antwort ist ein JSON-**Objekt** (Map von Schlüssel auf Studiengangsdatensat
 
 **Status:** Seit spätestens 2026-11-27 ausgefallen, Zugang offen.
 
+**Bezug seit 2026-12-22 (ADR 0022).** Die oben beschriebene Schnittstelle gibt es nicht mehr. Der Nachfolger ist nur im Netz der Hochschule erreichbar; ihn ruft allein der Abrufdienst ab und liefert den Bestand an das eigene Backend (`PUT /annahme/…`, `api-contract.yaml`). Weder App noch Backend sprechen den FBWS selbst an.
+
 #### Scenario: Studiengangsliste erfolgreich geladen
-- **WHEN** die App den Endpunkt über HTTPS mit `Accept=application/json` abruft
+- **WHEN** der Abrufdienst den Endpunkt über HTTPS mit `Accept=application/json` abruft
 - **THEN** liefert das System eine ausgewertete Liste der Studiengänge mit Kurzname und Fachsemestern, Einträge mit `grades: null` verworfen
 
 #### Scenario: Prüfungsordnung ausgewertet
@@ -148,8 +150,10 @@ Die Werte sind identisch mit denen der regulären Veranstaltungen desselben Seme
 
 Quelle: `alte apps/fb4_app-main/fb4_app-main/lib/areas/schedule/repositories/schedule_repository.dart`, Modell `alte apps/fb4_app-main/fb4_app-main/lib/areas/schedule/models/schedule_item.dart`
 
+**Bezug seit 2026-12-22 (ADR 0022).** Die oben beschriebene Schnittstelle gibt es nicht mehr. Der Nachfolger ist nur im Netz der Hochschule erreichbar; ihn ruft allein der Abrufdienst ab und liefert den Bestand an das eigene Backend (`PUT /annahme/…`, `api-contract.yaml`). Weder App noch Backend sprechen den FBWS selbst an.
+
 #### Scenario: Termine für Studiengang/Semester geladen
-- **WHEN** die App `{sname}/{grade}/Events` mit `studentSet=*` abruft
+- **WHEN** der Abrufdienst `{sname}/{grade}/Events` mit `studentSet=*` abruft
 - **THEN** liefert das System alle 26 dokumentierten Felder je Termin, `timeBegin`/`timeEnd` mit führenden Nullen normalisiert
 
 #### Scenario: Wahlpflichtangebot über WFPB
@@ -157,11 +161,11 @@ Quelle: `alte apps/fb4_app-main/fb4_app-main/lib/areas/schedule/repositories/sch
 - **THEN** liefert das System die vollständige aktuelle Liste der Bachelor-Wahlpflichtmodule, ohne zusätzlichen Abruf über andere Fachsemester
 
 #### Scenario: Alle Fachsemester eines Endpunkts in einem Abruf
-- **WHEN** die App `{sname}/*/Events` für einen Bachelor-Endpunkt abruft
+- **WHEN** der Abrufdienst `{sname}/*/Events` für einen Bachelor-Endpunkt abruft
 - **THEN** liefert das System die Termine sämtlicher Fachsemester dieses Endpunkts, jeder Termin mit seinem eigenen `grade`-Wert
 
 #### Scenario: Endpunkt ohne Fachsemesterstaffelung
-- **WHEN** die App einen Endpunkt abruft, dessen INT-001-`grades` nur `*` enthält
+- **WHEN** der Abrufdienst einen Endpunkt abruft, dessen INT-001-`grades` nur `*` enthält
 - **THEN** tragen sämtliche gelieferten Termine `grade: 0`, und die App gliedert sie nicht nach Fachsemester
 
 ### Requirement: INT-003 — News-Feed
@@ -470,6 +474,8 @@ Die übrigen Felder (`name`, `roomId`, `weekday`, `timeBegin`/`timeEnd` im Forma
 **Befund 2026-11-27: nicht mehr öffentlich abrufbar.** `Room/*/AllEvents` antwortete mit **301** auf `/fbws/timetable/…`, dort mit **401**. Am 2026-12-03 abweichend beobachtet: `Room/`, `Room/{roomId}/Events` und `Room/*/AllEvents` (auch mit `From`/`To`) antworten mit **301** auf `https://www.fh-dortmund.de/`, dort **200** mit HTML. Der Statuscode allein zeigt den Ausfall damit nicht; ein Abruf muss eine Antwort, die keine JSON-Liste ist, als Fehler werten. Der Fachbereich hat den Dienst hinter einen Authentifizierungs-Proxy mit Anmeldung über das Entra ID der Hochschule gelegt. Ein Zugang über eine Entra-Anwendungsberechtigung ist bei der Hochschul-IT angefragt; die Antwort steht aus. Die Angabe „Authentifizierung: Keine" gilt nicht mehr.
 
 **Status:** Seit spätestens 2026-11-27 ausgefallen, Zugang offen. Davor bestätigt und produktiv erprobt, Verhalten am 2026-09-07 im Spike vermessen.
+
+**Bezug seit 2026-12-22 (ADR 0022).** Die oben beschriebene Schnittstelle gibt es nicht mehr. Der Nachfolger ist nur im Netz der Hochschule erreichbar; ihn ruft allein der Abrufdienst ab und liefert den Bestand an das eigene Backend (`PUT /annahme/…`, `api-contract.yaml`). Weder App noch Backend sprechen den FBWS selbst an.
 
 #### Scenario: Alle Raumtermine in einem Aufruf
 - **WHEN** der Platzhalter-Aufruf `Room/*/AllEvents` mit `From` und `To` genutzt wird
@@ -782,47 +788,6 @@ Quelle: `specs/decisions/0014-selbstbetriebene-fehlertelemetrie.md`
 - **WHEN** die GlitchTip-Instanz nicht erreichbar ist
 - **THEN** bleibt jede fachliche App-Funktion unbeeinträchtigt; nur die Fehlerübermittlung entfällt
 
-### Requirement: INT-019 — FBWS Gruppenkennung zur Matrikelnummer
-
-Das System muss zu einer eingegebenen Matrikelnummer die vom Fachbereich zugeteilte Gruppenkennung (`studentSet`) abrufen können, damit die Nutzerin ihre Kennung nicht kennen oder von Hand eintippen muss. Herkunft: Recherche: ws.inf.fh-dortmund.de, 2026-09-04.
-
-**Aufruf**
-```
-GET https://ws.inf.fh-dortmund.de/timetable/current/rest/Student/{matrikelnummer}/Set?Accept=application/json
-```
-`{matrikelnummer}` ist die Matrikelnummer der Nutzerin. **Der Kopf `Accept: application/json` oder der gleichnamige Abfrageparameter ist zwingend** — ohne ihn antwortet der Dienst mit `501 Not Implemented`. Beide Pfadpräfixe (`/fbws/` und `/timetable/`) liefern dasselbe Ergebnis; für die Neuentwicklung gilt wie bei INT-001/INT-002 einheitlich `/timetable/`.
-
-**Antwortstruktur**
-Der Endpunkt kennt **drei** Antwortgestalten, alle mit Status 200:
-
-| Fall | Antwort | Auswertung |
-|---|---|---|
-| Kennung hinterlegt | Objekt mit `fhDoStudentSet` als **Zeichenkette**, z. B. `{"fhDoStudentSet":"O7"}` | Kennung übernehmen (nach Bestätigung) |
-| Keine Kennung hinterlegt | Objekt mit `fhDoStudentSet` als **`false`**, also `{"fhDoStudentSet":false}` | Wie „nicht gefunden" behandeln |
-| Kein Datensatz | leere **Liste** `[]` | Wie „nicht gefunden" behandeln |
-
-Alle drei liefern Status 200; der Unterschied steckt allein in der Gestalt. Ein Client muss daher **auf eine nicht-leere Zeichenkette prüfen**, nicht auf Vorhandensein des Feldes und nicht auf Wahrheitswert — `false` und `undefined` sind beide falsy, aber nur ein String ist eine Kennung. Stillschweigendes Durchreichen eines leeren Werts ist unzulässig (Capability `security-and-privacy`).
-
-**Authentifizierung:** Keine. **Eigentümer/Betreiber:** Fachbereich Informatik, FH Dortmund (dieselbe FBWS-Infrastruktur wie INT-001/INT-002/INT-009). **Verfügbarkeit:** Nicht dokumentiert, kein bekanntes SLA.
-
-**Cache-Regel (Vorschlag):** Nicht zwischenspeichern. Der Abruf erfolgt einmalig bei der Einrichtung; das Ergebnis wird als Gruppenkennung gespeichert, nicht die Antwort selbst.
-
-**Risiko und Datenschutz.** Der Endpunkt ist unauthentifiziert und beantwortet **jede** übergebene Matrikelnummer. Daraus folgen zwei Dinge: (1) **Der Endpunkt taugt nicht zur Prüfung der Matrikelnummer.** Mehrere offensichtlich ungültige Nummern lieferten am 2026-09-04 plausibel aussehende Kennungen (`0000000` → `B3`, `9999999` → `A9`), während zwei benachbarte, plausibel gebildete Nummern `false` ergaben. Eine erfolgreiche Antwort belegt also **nicht**, dass die eingegebene Nummer die eigene ist — die App legt die ermittelte Kennung deshalb der Nutzerin zur Bestätigung vor. (2) **Personenbeziehbare Zuordnung ohne Zugangsschutz.** Wer eine Matrikelnummer kennt, erfährt die zugehörige Gruppe — eine Eigenschaft des Hochschulsystems, nicht dieser App. Für die App gilt: Die Matrikelnummer wird ausschließlich für den Abruf der **eigenen** Kennung verwendet, verlässt das Gerät nur an diesen Endpunkt und niemals an das eigene Backend; es findet kein Durchprobieren und keine Abfrage fremder Nummern statt.
-
-**Ersatzoption:** Manuelle Eingabe der Gruppenkennung — bleibt ohnehin als gleichwertiger Weg bestehen, da nicht jede Person ihre Matrikelnummer eingeben möchte.
-
-**Status:** Bestätigt, live erprobt am 2026-09-04.
-
-Quelle: Hinweis des Nutzers (studierende Person) mit Beispielaufruf, 2026-09-04; live nachgeprüft am selben Tag gegen beide Pfadpräfixe sowie gegen eine unbekannte und eine ungültige Nummer.
-
-#### Scenario: Antwort ohne hinterlegte Kennung
-- **WHEN** der Endpunkt `{"fhDoStudentSet":false}` oder eine leere Liste liefert
-- **THEN** behandelt das System dies als „nicht gefunden", nicht als Fehler
-
-#### Scenario: Kennung zur Bestätigung vorgelegt
-- **WHEN** der Endpunkt eine nicht-leere Zeichenkette als Kennung liefert
-- **THEN** legt die App sie der Nutzerin zur Bestätigung vor, statt sie stillschweigend zu übernehmen
-
 ### Requirement: INT-020 — Mensa-API des FSR (mensa.fb4.it)
 
 **Status: bestätigt, live erprobt.** Das System muss Speisepläne, Öffnungszeiten, Schließtage, Mensa-Stammdaten und das Verzeichnis der Kennzeichnungen über die vom FSR betriebene Mensa-API laden. Ersetzt INT-015. Herkunft: Recherche: `mensa.fb4.it` (OpenAPI 3.1 unter `/openapi.json`, Fassung 0.2.0; live abgefragt, Feldstruktur und Öffnungsangaben verifiziert, Legende nach ihrer Erweiterung um `labelEn`/`noteEn` am 2026-09-24 erneut geprüft), 2026-09-22.
@@ -903,6 +868,62 @@ Quelle: `https://mensa.fb4.it/openapi.json` (Fassung 0.2.0), Repository `Fachsch
 - **WHEN** `GET /health` den Zustand `ok` meldet, der gemeldete Stand der Daten aber älter ist als deren Gültigkeitsdauer
 - **THEN** wertet das System den gemeldeten Stand aus und nicht den Zustand allein
 
+### Requirement: INT-021 — FBWS-Web-API (Stundenplan und Räume)
+
+Das System muss Studiengänge, Termine und Raumbelegung des Fachbereichs über die JSON-Schnittstelle der Stundenplan-Website beziehen. Sie löst INT-001, INT-002 und INT-009 als Quelle ab; nur der Abrufdienst (Capability `fetch-service`) spricht sie an. Herkunft: Recherche: Anleitung des Fachbereichs und eigene Abrufe aus dem Hochschulnetz, 2026-12-22.
+
+**Aufruf**
+```
+GET https://ws.inf.fh-dortmund.de/fbws/timetable                                       Sitzung
+GET .../fbws/timetable/api/courses                                                     Studiengänge
+GET .../fbws/timetable/api/courses/{key}/{grade}/events?set=*                          Wochenplan
+GET .../fbws/rooms/api/{raum}/events?from=JJJJ-MM-TT&to=JJJJ-MM-TT                      Raumtermine
+```
+
+**Sitzung.** Die Seite `/fbws/timetable` setzt ein Cookie, das 12 Stunden gilt. Die übrigen Aufrufe verlangen es zusammen mit demselben `User-Agent`, sonst antworten sie mit 401 `session.required`.
+
+**Grenzen.** 300 Aufrufe je Minute und IP-Adresse, darüber 429 `rate_limited`. Raumtermine höchstens 31 Tage je Aufruf. Kein CORS.
+
+**Studiengänge.** Liste aus `key`, `name`, `po` (Zeichenkette, `null` oder `"NULL"`), `grades` (Zahlen, oder `"*"` für alle Fachsemester) und `variants`.
+
+**Wochenplan.** Objekt mit `events`. `set=*` liefert alle Gruppen.
+
+| Feld | Bedeutung |
+|---|---|
+| `courseId` | Modulnummer |
+| `name`, `courseType`, `studentSet`, `note` | wie INT-002 |
+| `weekday` | `Mon` bis `Sun` |
+| `timeBegin`, `timeEnd` | `HHMM`, ohne führende Null (`920`) |
+| `roomId`, `roomName` | `A.3.03` und `EFS42 A.3.03`; `roomId` `*` ohne feste Zuordnung |
+| `lecturerName`, `lecturerSurname` | Lehrende |
+| `grade`, `examinationReg` | Fachsemester (Zahl), Prüfungsordnung |
+| `dateBegin`, `dateEnd` | Gültigkeitszeitraum in Unix-Sekunden |
+| `periods` | bei Blockveranstaltungen Zeiträume `{begin, end}`; nicht ausgewertet |
+
+**Raumtermine.** `{raum}` ist `roomName` mit Bindestrich statt Leerzeichen, etwa `EFS42-A.3.03`. Antwort `{room, events}`. `room` nennt `name` und `building`. Jeder Termin trägt `date` (`JJJJ-MM-TT`), `time_begin` und `time_end` (`HH:MM`), `name`, `type`, `course_type`, `group`, `lecturer` und `note`. Es sind Einzeltermine; Feiertage, Verlegungen und Ausfälle sind berücksichtigt. Zusammengelegte Veranstaltungen stehen in einem Termin, `name` und `group` dann mit ` | ` getrennt.
+
+**Fehler.** `{"detail": {"code", "message", "params"}}`. Ausgewertet werden `session.required` (401), `rate_limited` (429) und `room.not_found` (404).
+
+**Nicht belegt.** Eine Liste aller Räume gibt es nicht. Offen ist, wie Prüfungen gekennzeichnet sind und ob Termine ohne feste Raumzuordnung bei den im Namen genannten Räumen erscheinen.
+
+**Authentifizierung:** keine, aber nur aus dem Hochschulnetz. **Eigentümer/Betreiber:** Fachbereich Informatik, FH Dortmund. **Verfügbarkeit:** nicht zugesagt.
+
+**Cache-Regel:** stündlicher Abruf, letzter Stand im Backend.
+
+**Risiko:** mittel; ohne Versionierung, unbekannte Felder sind zu ignorieren.
+
+#### Scenario: Aufruf ohne Sitzung
+- **WHEN** ein Endpunkt ohne gültiges Cookie aufgerufen wird
+- **THEN** antwortet die Quelle mit 401 und dem Code `session.required`
+
+#### Scenario: Studiengang ohne Prüfungsordnung
+- **WHEN** `po` den Wert `null` oder `"NULL"` trägt
+- **THEN** gilt der Studiengang als Angebot ohne Prüfungsordnung
+
+#### Scenario: Zeitraum länger als 31 Tage
+- **WHEN** Raumtermine für mehr als 31 Tage benötigt werden
+- **THEN** sind sie in mehreren Aufrufen abzurufen
+
 ### Requirement: INT-012 — Löschseite für das eigene Konto
 
 Das System muss für die Kontolöschung die Löschseite der Authentik-Instanz im Systembrowser öffnen. Herkunft: NEU, Change `kontoloeschung`, 2026-12-23.
@@ -922,6 +943,14 @@ Das System muss für die Kontolöschung die Löschseite der Authentik-Instanz im
 - **THEN** ruft sie sie auf derselben Instanz auf, gegen die sie anmeldet
 
 ## Entfallene Anforderungen (historisch)
+
+### Ehemals INT-019 — FBWS Gruppenkennung zur Matrikelnummer
+
+Status: entfallen (entschieden 2026-12-22, ADR 0022).
+
+**Grund.** Der Aufruf ist von außerhalb der Hochschule nicht mehr möglich; über das eigene Backend würden Matrikelnummern verarbeitet.
+
+**Ersetzt durch:** Eingabe der Gruppenkennung von Hand (Capability `schedule`).
 
 ### Ehemals INT-013 — Prüfungsplan (Intranet-Excel)
 
@@ -983,15 +1012,15 @@ Quelle: `resources/pplan.xlsx`, `resources/pplan(1).xlsx` bis `resources/pplan(4
 
 | ID | System | Status | Risiko | Abhängige Feature-Capabilities |
 |---|---|---|---|---|
-| INT-001 | FBWS Studiengänge (`/timetable/`) | ausgefallen seit 2026-11-27, Zugang offen | mittel | schedule, room-finder |
-| INT-002 | FBWS Termine (`/timetable/`) | ausgefallen seit 2026-11-27, Zugang offen | mittel | schedule, room-finder |
+| INT-001 | FBWS Studiengänge | nur noch über den Abrufdienst (ADR 0022) | mittel | schedule, room-finder |
+| INT-002 | FBWS Termine | nur noch über den Abrufdienst (ADR 0022) | mittel | schedule, room-finder |
 | INT-003 | News-Feed (hemacode.de) | aktiv, Ablöserisiko | hoch | news |
 | INT-004 | Mensa-Speisepläne (hemacode.de) | **abgelöst durch INT-015** (seither weiter durch INT-020) | – | – |
 | INT-005 | Push-Benachrichtigungen (Android: UnifiedPush, iOS: FCM) | aktiv | mittel | news, settings |
 | INT-006 | HISinOne (Notenübersicht) | offen | offen / hoch am Altverfahren | grades |
 | INT-007 | BookStack (FSR-Wiki) | Kernzugriff bestätigt, Berechtigungsmodell offen | mittel | wiki |
 | INT-008 | Eigenes Backend | Betreiber geklärt (FSR FB4, Hetzner-VPS), Vorgänger `app.fsrfb4.de` abzulösen | eigener Verantwortungsbereich | canteen-ratings, events, event-volunteers, news, canteen, room-finder, e-key, admin |
-| INT-009 | FBWS Raumplan (Wildcard `Room/*/AllEvents`) | ausgefallen seit 2026-11-27, Zugang offen | mittel | room-finder |
+| INT-009 | FBWS Raumplan | nur noch über den Abrufdienst (ADR 0022) | mittel | room-finder |
 | INT-010 | Fachbereichs-Aktuelles (aktuelles-ni) | geklärt: HTML-Auswertung | mittel | news |
 | INT-011 | FSR-Event-Kalender (ICS) | Dienst geklärt (Google Calendar) | gering bis mittel | events |
 | INT-012 | Authentik (Identitätsanbieter) | in Betrieb, FH-Federation eingerichtet | gering bis mittel | canteen-ratings, e-key, admin |
@@ -1001,5 +1030,6 @@ Quelle: `resources/pplan.xlsx`, `resources/pplan(1).xlsx` bis `resources/pplan(4
 | INT-016 | Nachrichten des Fachbereichs Wirtschaft (FB9) | bestätigt, nicht im Umfang | mittel | – |
 | INT-017 | HIS-Portal (Semesterticket-Bezug) | Verfahren bekannt, Nutzung ausgeschlossen | hoch | semester-ticket |
 | INT-018 | GlitchTip (Fehlertelemetrie) | geplant | gering | – |
-| INT-019 | FBWS Gruppenkennung zur Matrikelnummer | bestätigt, live erprobt | mittel (unauthentifiziert, personenbeziehbar) | schedule |
+| ~~INT-019~~ | ~~FBWS Gruppenkennung zur Matrikelnummer~~ | entfallen 2026-12-22 (ADR 0022) | – | – |
 | INT-020 | Mensa-API des FSR (`mensa.fb4.it`) | bestätigt, live erprobt | eigener Verantwortungsbereich | canteen, canteen-ratings |
+| INT-021 | FBWS-Web-API (Stundenplan und Räume) | bestätigt, nur aus dem Hochschulnetz | mittel | fetch-service |

@@ -7,7 +7,7 @@
 // Entscheidung 1). Ein Endpunkt, den keine Regel trifft, landet sichtbar im
 // Auffangkorb statt zu verschwinden. Reine Funktionen ohne React.
 
-import type { FbwsStudiengang } from './fbwsClient';
+import type { FbwsStudiengang } from './typen';
 
 export type EndpunktGruppenSchluessel =
   | 'bachelor'
@@ -47,9 +47,9 @@ export interface EndpunktGruppe {
 const MUSTER_PO_AUS_NAME = /StgPO\s*(\d{4})/;
 
 /**
- * design.md Entscheidung 2: `po` ist der Vorzugsweg; fehlt es (Rückfallliste
- * des eigenen Backends, INT-008, liefert kein `po`), wird die Prüfungsordnung
- * aus dem Klarnamen gelesen (`Bachelor Informatik (StgPO 2019), …`).
+ * design.md Entscheidung 2: `po` ist der Vorzugsweg; fehlt es, wird die
+ * Prüfungsordnung aus dem Klarnamen gelesen
+ * (`Bachelor Informatik (StgPO 2019), …`).
  */
 function leitePruefungsordnungAb(s: FbwsStudiengang): string | null {
   if (s.po !== null) return s.po;

@@ -278,7 +278,6 @@ Solange die Offline-Warteschlange Einträge enthält, muss das System der Nutzer
 |---|---|---|---|---|---|
 | Stundenplan der Nutzerin | lokal, Gerät | nein | dauerhaft, bis manuell geändert | Bearbeitung im Stundenplan; „Alle lokalen Daten löschen“ | ja (Kursauswahl, optionale Gruppenkennung) |
 | Letzte Übertragung in den Gerätekalender (Kalendername, Zeitpunkt; je Eintrag Kennung, Titel, Ort und Beginn) | lokal, Gerät | nein | bis zur nächsten Übertragung | nächste Übertragung; „Alle lokalen Daten löschen“. Die übertragenen Einträge selbst liegen im Kalender des Geräts und bleiben dort | ja (Kursauswahl) |
-| Matrikelnummer (Ermittlung der Gruppenkennung) | lokal, Gerät | nein | dauerhaft, bis geändert oder entfernt | Eingabe entfernen; „Alle lokalen Daten löschen“ | ja (Matrikelnummer); ausschließlich geräteseitig, geht an kein anderes Ziel als das Hochschulsystem zur Gruppenermittlung, insbesondere nicht an das eigene Backend |
 | Semesterticket-Bild | lokal, Gerät | ja, verpflichtend | dauerhaft, bis neues Ticket hinterlegt oder gelöscht | „Ticket löschen“; „Alle lokalen Daten löschen“ | ja (Fahrausweis) |
 | Einstellungen | lokal, Gerät | nein | dauerhaft | „Alle lokalen Daten löschen“; Deinstallation | überwiegend nein |
 | Angepinnte News | lokal, Gerät | nein | dauerhaft, bis entpinnt | manuell entpinnen; „Alle lokalen Daten löschen“ | nein |

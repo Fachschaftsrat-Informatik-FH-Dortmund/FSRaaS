@@ -224,6 +224,18 @@ Das System muss die Berechtigung „FB4-Angehörige" aus der Gruppenzugehörigke
 - **WHEN** ein Zugriffstoken nur eine Verwaltungsrolle trägt
 - **THEN** gilt die Person ebenfalls als berechtigt
 
+### Requirement: Testkonto der Store-Prüfung
+
+Das System muss Konten, die im Identitätsanbieter der Gruppe für die Store-Prüfung angehören, in der App wie berechtigte Konten behandeln, ihnen aber keine andere Berechtigung einräumen. Das gilt auch, wenn das Konto zusätzlich eine Gruppe der Studierenden oder der Verwaltung trägt. Herkunft: NEU, Change `store-testkonto`, 2026-12-22 (ADR 0022).
+
+#### Scenario: Anmeldung mit dem Testkonto
+- **WHEN** sich eine prüfende Person mit dem Testkonto anmeldet
+- **THEN** sind Stundenplan und Raumsuche in der App nutzbar
+
+#### Scenario: Testkonto mit weiterer Gruppe
+- **WHEN** das Testkonto versehentlich auch eine Verwaltungsgruppe trägt
+- **THEN** verweigert das Backend ihm die Verwaltung
+
 ### Requirement: Kontolöschung beim Identitätsanbieter
 
 Das System muss das Konto auf einer Seite des Identitätsanbieters durch die Person selbst löschen lassen. Das Backend darf kein Recht zum Löschen von Konten besitzen. Vor der Löschseite muss die App eine neue Anmeldung verlangen und dann das Backend die Bewertungen vom Konto trennen lassen, in dieser Reihenfolge. Herkunft: NEU, Change `kontoloeschung`, 2026-12-23.

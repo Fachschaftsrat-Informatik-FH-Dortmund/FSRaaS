@@ -18,6 +18,11 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (effect: () => void | (() => void)) => mockUseEffect(effect, [effect]),
 }));
 
+let mockBerechtigt = true;
+jest.mock('@/auth/AuthProvider', () => ({
+  useAuth: () => ({ status: mockBerechtigt ? 'signed-in' : 'signed-out', istFb4Angehoerig: mockBerechtigt }),
+}));
+
 let mockEinrichtung: any;
 let mockEntries: any[];
 const mockEntfernen = jest.fn();
@@ -92,8 +97,9 @@ beforeEach(() => {
   jest.clearAllMocks();
   __resetModulauswahlAktionForTest();
   __resetWeiterAktionForTest();
+  mockBerechtigt = true;
   mockStudiengaengeZustand = undefined;
-  mockEinrichtung = { endpunkte: ['INPBPI', 'TUPB'], gruppenkennung: 'C8', gruppenkennungVorschlag: null };
+  mockEinrichtung = { endpunkte: ['INPBPI', 'TUPB'], gruppenkennung: 'C8' };
   mockEntries = [];
   mockStudiengaenge = [
     { sname: 'INPBPI', name: 'Bachelor Informatik (StgPO 2019)', grades: ['2', '4', '6'], po: '2019' },
@@ -308,7 +314,7 @@ describe('Verwerfen der Modulauswahl', () => {
 
 describe('Kein Bedienweg ohne gewählte Endpunkte', () => {
   it('bietet einen Bedienweg zur Einrichtung an, statt eine leere Liste zu zeigen', () => {
-    mockEinrichtung = { endpunkte: [], gruppenkennung: null, gruppenkennungVorschlag: null };
+    mockEinrichtung = { endpunkte: [], gruppenkennung: null };
     renderScreen();
     expect(screen.getByText('Noch keine Einrichtung')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Einrichtung öffnen'));
@@ -380,5 +386,26 @@ describe('Fehlerzustand bei nicht abrufbarem Bestand des Lehrangebots', () => {
     expect(screen.queryByText('Keine Treffer')).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Erneut versuchen' }));
     expect(mockStudiengaengeZustand.refetch).toHaveBeenCalled();
+  });
+});
+
+describe('Einrichtung des Stundenplans nur nach Anmeldung', () => {
+  it('zeigt die Modulauswahl ohne Anmeldung nicht und meldet keinen Weiter- oder Verwerfen-Weg an', () => {
+    mockBerechtigt = false;
+    renderScreen();
+
+    expect(screen.getByText(/nur für FB4-Angehörige/)).toBeTruthy();
+    expect(screen.queryByLabelText('Softwaretechnik 1')).toBeNull();
+    expect(screen.queryByLabelText('Auswahl verwerfen')).toBeNull();
+    expect(weiterAktion()).toBeNull();
+  });
+});
+
+describe('Letzter Stand des Lehrangebots bei Ausfall', () => {
+  it('nennt in der Modulauswahl das Alter nicht auffrischbarer Termine', () => {
+    mockTermineQuery = { ...mockTermineQuery, veraltetSeit: Date.now() - 2 * 86_400_000 };
+    renderScreen();
+    expect(screen.getByText(/du siehst den zuletzt geladenen Stand — Stand/)).toBeTruthy();
+    expect(screen.getByLabelText('Softwaretechnik 1')).toBeTruthy();
   });
 });

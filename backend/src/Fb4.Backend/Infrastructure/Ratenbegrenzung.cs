@@ -27,6 +27,12 @@ public static class Ratenbegrenzung
     public const int StandardAnzahl = 30;
     public const int StandardFensterSekunden = 600;
 
+    /// <summary>
+    /// Annahme des Abrufdienstes: Grenzwerte wie beim kontofreien Schreiben, aber
+    /// eigener Zähler, damit Meldungen aus demselben Netz ihn nicht aufbrauchen.
+    /// </summary>
+    public const string Annahme = "annahme";
+
     public const string KontofreiLesen = "kontofrei-lesen";
     public const string AbschnittLesen = "Ratenbegrenzung:KontofreiLesen";
 
@@ -48,6 +54,7 @@ public static class Ratenbegrenzung
             o.AddPolicy(KontofreiLesen, http => Partition(http, config, KontofreiLesen, Quelle(http.Connection.RemoteIpAddress)));
             // UseRateLimiter läuft nach der Autorisierung: `sub` steht hier fest.
             o.AddPolicy(KontoSchreiben, http => Partition(http, config, KontoSchreiben, http.User.FindFirst("sub")!.Value));
+            o.AddPolicy(Annahme, http => Partition(http, config, Annahme, Quelle(http.Connection.RemoteIpAddress)));
             o.OnRejected = async (ctx, ct) =>
             {
                 var http = ctx.HttpContext;

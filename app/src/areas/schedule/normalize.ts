@@ -1,5 +1,5 @@
-// SCHED-F-030: überführt einen FBWS-Rohsatz aus INT-002 (`platform/integrations.md`,
-// Abschnitt „INT-002 — FBWS Termine") in den Typ `OfficialTermin`. Nach Auftrag nur
+// SCHED-F-030: überführt einen `Stundenplantermin` des eigenen Backends
+// (`api-contract.yaml`, Bestand aus INT-002) in den Typ `OfficialTermin`. Nur
 // `name`, `courseType`, `studentSet`, `weekday`, `timeBegin`, `timeEnd` als sicher
 // vorhanden behandelt — alles andere optional. Fehlt eines der sechs sicheren Felder
 // oder trägt einen Typ, der sich nicht auswerten lässt, wird der Satz übersprungen
@@ -30,15 +30,17 @@ function alsOptionalerString(wert: unknown, kontext: string): string | undefined
   return undefined;
 }
 
+/** ISO-8601-Zeitpunkt als Unix-Sekunden. */
 function alsUnixSekundenOderNull(wert: unknown, kontext: string): number | null {
   if (wert === undefined || wert === null) return null;
-  if (typeof wert === 'number' && Number.isFinite(wert)) return wert;
-  logError(kontext, new Error('unerwarteter Feldtyp, erwartet Unix-Sekunden'));
+  const ms = typeof wert === 'string' ? Date.parse(wert) : NaN;
+  if (Number.isFinite(ms)) return Math.floor(ms / 1000);
+  logError(kontext, new Error('kein auswertbarer Zeitpunkt'));
   return null;
 }
 
 /**
- * Normalisiert einen INT-002-Rohsatz. Gibt `null` zurück, wenn eines der sechs
+ * Normalisiert einen gelieferten Termin. Gibt `null` zurück, wenn eines der sechs
  * sicher erwarteten Felder fehlt oder nicht auswertbar ist — der Satz wird dann
  * übersprungen, der Vorfall protokolliert (SEC-F-060).
  */
@@ -92,8 +94,8 @@ export function normalizeOfficialTermin(roh: Record<string, unknown>): OfficialT
     weekday: weekday as Weekday,
     timeBeginMin: zeitZuMinuten(timeBegin),
     timeEndMin: zeitZuMinuten(timeEnd),
-    gueltigVon: alsUnixSekundenOderNull(roh.dateBegin, 'normalize.dateBegin'),
-    gueltigBis: alsUnixSekundenOderNull(roh.dateEnd, 'normalize.dateEnd'),
+    gueltigVon: alsUnixSekundenOderNull(roh.gueltigVon, 'normalize.gueltigVon'),
+    gueltigBis: alsUnixSekundenOderNull(roh.gueltigBis, 'normalize.gueltigBis'),
   };
   if (note !== undefined) termin.note = note;
   if (examinationReg !== undefined) termin.examinationReg = examinationReg;
@@ -101,7 +103,7 @@ export function normalizeOfficialTermin(roh: Record<string, unknown>): OfficialT
   return termin;
 }
 
-/** Normalisiert eine Liste von INT-002-Rohsätzen; übersprungene Sätze fehlen im Ergebnis. */
+/** Normalisiert eine Liste gelieferter Termine; übersprungene Sätze fehlen im Ergebnis. */
 export function normalizeOfficialTermine(rohliste: readonly Record<string, unknown>[]): OfficialTermin[] {
   return rohliste.map(normalizeOfficialTermin).filter((t): t is OfficialTermin => t !== null);
 }

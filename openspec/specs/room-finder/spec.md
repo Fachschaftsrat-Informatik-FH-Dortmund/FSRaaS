@@ -56,9 +56,7 @@ Grund für den Zusatz: 59 % der Kursinstanzen einer Vorlesungszeit tragen `roomI
 
 ### Requirement: Raumtermine über den Backend-Zwischenspeicher beziehen
 
-Das System muss die Raumtermine über den Zwischenspeicher des Backends (INT-008) beziehen, das sie seinerseits über den Platzhalter-Aufruf `Room/*/AllEvents` aus INT-009 mit ausdrücklich gesetztem Zeitraum abruft. Herkunft: Recherche: alte apps/android-fb4, retrofit/TimetableApi.java, 2026-08-25; Quellenbeschreibung berichtigt nach dem INT-009-Spike, 2026-09-07 (vormals RAUM-F-045).
-
-An die App stellt das keine neue Anforderung: Sie bezieht unverändert alles aus dem Backend-Zwischenspeicher und führt keine eigenen Abfragen gegen den FBWS. Berichtigt wird die Begründung, die bisher besagte, der Platzhalter-Aufruf liefere schlicht „alle Raumtermine". Er liefert die Termine des angeforderten Zeitraums — und ohne die Parameter `From`/`To` nur sieben Tage. Die entfallenen Anforderungen zur clientseitigen Aggregation bleiben entfallen; siehe Capability `integrations`, INT-009.
+Das System muss die Raumtermine (INT-009) über den Zwischenspeicher des Backends (INT-008) beziehen und darf den Dienst der Hochschule nicht selbst abfragen. Den Zwischenspeicher füllt ein Abrufdienst in der Hochschule. Herkunft: Recherche: alte apps/android-fb4, retrofit/TimetableApi.java, 2026-08-25; Bezug geändert im Change `fbws-datenannahme`, 2026-12-22 (ADR 0022; vormals RAUM-F-045).
 
 #### Scenario: Raumtermine aus dem Zwischenspeicher
 - **WHEN** die App Raumtermine anfragt

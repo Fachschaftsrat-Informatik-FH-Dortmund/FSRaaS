@@ -54,14 +54,6 @@ public class SemesterKalender
     public int TicketUnten { get; set; }
 }
 
-/// <summary>Rückfallliste der Studiengänge, falls INT-001 nicht erreichbar ist (API-F-240).</summary>
-public class StudiengangRueckfall
-{
-    public string Kurzname { get; set; } = "";
-    public string Name { get; set; } = "";
-    public List<int> Fachsemester { get; set; } = [];
-}
-
 /// <summary>
 /// Stand-Kennung einer als Ganzes ersetzbaren Sammlung (Stammdaten, Laufwege).
 /// Grundlage für die optimistische Nebenläufigkeitskontrolle über <c>If-Match</c>

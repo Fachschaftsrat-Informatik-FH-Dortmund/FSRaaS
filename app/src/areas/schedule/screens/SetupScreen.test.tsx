@@ -15,6 +15,16 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (effect: () => void | (() => void)) => mockUseEffect(effect, [effect]),
 }));
 
+let mockBerechtigt = true;
+const mockSignIn = jest.fn();
+jest.mock('@/auth/AuthProvider', () => ({
+  useAuth: () => ({
+    status: mockBerechtigt ? 'signed-in' : 'signed-out',
+    istFb4Angehoerig: mockBerechtigt,
+    signIn: mockSignIn,
+  }),
+}));
+
 let mockEinrichtung: any;
 const mockEndpunktUmschalten = jest.fn();
 
@@ -28,16 +38,15 @@ jest.mock('../einrichtung', () => ({
 }));
 
 let mockStudiengaengeHook: any;
+const mockUseStudiengaenge = jest.fn();
 
-// Die Zustandsableitung läuft echt (`quellenZustand.ts`) — gemockt sind nur
-// die beiden Abfragen, aus denen sie liest.
+// Die Zustandsableitung läuft echt (`quellenZustand.ts`) — gemockt ist nur die
+// Abfrage, aus der sie liest.
 jest.mock('../api', () => ({
   useStudiengaenge: () => {
+    mockUseStudiengaenge();
     const { studiengaengeZustand } = jest.requireActual('../quellenZustand');
-    return {
-      ...mockStudiengaengeHook,
-      zustand: studiengaengeZustand(mockStudiengaengeHook.query, mockStudiengaengeHook.rueckfallQuery),
-    };
+    return { ...mockStudiengaengeHook, zustand: studiengaengeZustand(mockStudiengaengeHook.query) };
   },
 }));
 
@@ -67,12 +76,12 @@ const STUDIENGAENGE = [
 beforeEach(() => {
   jest.clearAllMocks();
   __resetWeiterAktionForTest();
-  mockEinrichtung = { endpunkte: [], gruppenkennung: null, gruppenkennungVorschlag: null };
+  mockBerechtigt = true;
+  mockEinrichtung = { endpunkte: [], gruppenkennung: null };
   mockStudiengaengeHook = {
     studiengaenge: STUDIENGAENGE,
-    istRueckfall: false,
+    standZeitpunkt: null,
     query: qr(STUDIENGAENGE),
-    rueckfallQuery: qr(undefined, { isPending: false }),
   };
 });
 
@@ -176,58 +185,64 @@ describe('Weiterführender Bedienweg in der Kopfzeile', () => {
   });
 });
 
-describe('SCHED-F-254 Rückfallliste mit sichtbarem Altershinweis', () => {
-  it('zeigt einen Hinweis mit dem Alter der Rückfallliste, wenn INT-001 nicht erreichbar ist', () => {
+describe('Letzter Stand des Lehrangebots bei Ausfall', () => {
+  const MELDUNG = 'Der Stundenplan-Dienst der Hochschule ist gerade nicht erreichbar.';
+
+  it('Backend nicht erreichbar: zeigt die früher geladene Liste mit Hinweis und Zeitpunkt', () => {
     mockStudiengaengeHook = {
       studiengaenge: STUDIENGAENGE,
-      istRueckfall: true,
-      query: qr(undefined, { isError: true, isSuccess: false }),
-      rueckfallQuery: qr(STUDIENGAENGE, { dataUpdatedAt: Date.now() }),
+      standZeitpunkt: Date.now() - 3 * 86_400_000,
+      query: qr(STUDIENGAENGE, { isError: true, isSuccess: false, error: new Error('offline') }),
     };
     renderScreen();
-    expect(screen.getByText(/Rückfallliste/)).toBeTruthy();
-    expect(screen.getByText(/Stand/)).toBeTruthy();
+    expect(screen.getByText('Bachelor Informatik (StgPO 2019), VR Praktische Inf.')).toBeTruthy();
+    expect(screen.getByText(/du siehst den zuletzt geladenen Stand — Stand/)).toBeTruthy();
+    expect(screen.queryByText(MELDUNG)).toBeNull();
   });
-});
 
-describe('Rückfallliste bei Studiengangsabruf', () => {
-  const MELDUNG = 'Der Stundenplan-Dienst der Hochschule ist gerade nicht erreichbar.';
-  const ausfall = new AppError({ kind: 'notFound', message: 'error.fbws', status: 404, retryable: false });
-  const primaerAusgefallen = () => qr(undefined, { isError: true, isSuccess: false, error: ausfall });
-
-  function zeigeAusfall(rueckfallQuery: unknown) {
-    mockStudiengaengeHook = { studiengaenge: [], istRueckfall: false, query: primaerAusgefallen(), rueckfallQuery };
+  it('Backend liefert einen älteren Stand: zeigt die Liste mit dem Zeitpunkt dieses Stands', () => {
+    mockStudiengaengeHook = {
+      studiengaenge: STUDIENGAENGE,
+      standZeitpunkt: Date.now() - 5 * 3_600_000,
+      query: qr(STUDIENGAENGE),
+    };
     renderScreen();
-  }
+    expect(screen.getByText(/du siehst den zuletzt geladenen Stand — Stand/)).toBeTruthy();
+  });
 
-  function erwarteFehlerMitWiederholen() {
+  it('Kein Stand vorhanden: zeigt die nicht erreichbare Quelle mit Wiederholen statt eines Leerzustands', () => {
+    const ausfall = new AppError({ kind: 'server', message: 'x', status: 503, retryable: true });
+    mockStudiengaengeHook = {
+      studiengaenge: [],
+      standZeitpunkt: null,
+      query: qr(undefined, { isError: true, isSuccess: false, error: ausfall }),
+    };
+    renderScreen();
     expect(screen.getByText(MELDUNG)).toBeTruthy();
     expect(screen.queryByText(/keine Studiengänge verfügbar/)).toBeNull();
     fireEvent.press(screen.getByRole('button', { name: 'Erneut versuchen' }));
     expect(mockStudiengaengeHook.query.refetch).toHaveBeenCalled();
-    expect(mockStudiengaengeHook.rueckfallQuery.refetch).toHaveBeenCalled();
-  }
-
-  it('Rückfallliste leer: zeigt die nicht erreichbare Quelle mit Wiederholen statt eines Leerzustands', () => {
-    zeigeAusfall(qr([]));
-    erwarteFehlerMitWiederholen();
   });
+});
 
-  it('Rückfallliste ebenfalls nicht abrufbar: zeigt die nicht erreichbare Quelle mit Wiederholen', () => {
-    zeigeAusfall(qr(undefined, { isError: true, isSuccess: false, error: new Error('Backend') }));
-    erwarteFehlerMitWiederholen();
-  });
-
-  it('Zuvor geladene Liste vorhanden: bleibt sichtbar, mit Hinweis auf Quelle und Alter', () => {
-    mockStudiengaengeHook = {
-      studiengaenge: STUDIENGAENGE,
-      istRueckfall: false,
-      query: qr(STUDIENGAENGE, { isError: true, isSuccess: false, error: ausfall }),
-      rueckfallQuery: qr([]),
-    };
+describe('Einrichtung des Stundenplans nur nach Anmeldung', () => {
+  it('Einrichtung ohne Anmeldung: nennt den Grund, bietet die Anmeldung an und ruft nichts ab', () => {
+    mockBerechtigt = false;
+    mockEinrichtung.endpunkte = ['INPBPI'];
     renderScreen();
-    expect(screen.getByText('Bachelor Informatik (StgPO 2019), VR Praktische Inf.')).toBeTruthy();
-    expect(screen.getByText(/du siehst die zuletzt geladene Liste — Stand/)).toBeTruthy();
-    expect(screen.queryByText(/Rückfallliste/)).toBeNull();
+
+    expect(screen.getByText(/nur für FB4-Angehörige/)).toBeTruthy();
+    fireEvent.press(screen.getByRole('button', { name: 'Anmelden' }));
+    expect(mockSignIn).toHaveBeenCalled();
+    expect(mockUseStudiengaenge).not.toHaveBeenCalled();
+    expect(screen.queryByText('Tutorien')).toBeNull();
+    expect(weiterAktion()).toBeNull();
+  });
+
+  it('Ohne eingerichteten Plan: führt ohne Anmeldung zum Anlegen eigener Termine', () => {
+    mockBerechtigt = false;
+    renderScreen();
+    fireEvent.press(screen.getByRole('button', { name: 'Eigenen Termin anlegen' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/termin');
   });
 });

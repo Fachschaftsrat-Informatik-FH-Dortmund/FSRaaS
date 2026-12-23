@@ -34,7 +34,7 @@ public static class BesetztMeldungEndpoints
 
             // Ohne Raumplan-Bestand lässt sich die Kennung nicht prüfen: 503 wie
             // bei den Lese-Endpunkten, die Warteschlange der App wiederholt.
-            await RaumplanEndpoints.StandAlterAsync(db, ct);
+            await RaumplanEndpoints.StandAlterAsync(db, zeit, ct);
             await RaumplanEndpoints.PruefeRaumBekanntAsync(db, roomId, ct);
 
             var vorhanden = await db.BesetztMeldungen.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id, ct);

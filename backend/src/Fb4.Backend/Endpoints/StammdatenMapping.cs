@@ -86,13 +86,6 @@ internal static class StammdatenMapping
         e.TicketUnten = ausschnitt?.Unten ?? 0;
     }
 
-    public static Studiengang ToDto(this StudiengangRueckfall e) => new()
-    {
-        Kurzname = e.Kurzname,
-        Name = e.Name,
-        Fachsemester = e.Fachsemester.ToList(),
-    };
-
     public static Laufweg ToDto(this LaufwegEintrag e) => new()
     {
         VonRoomId = e.VonRoomId,

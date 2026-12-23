@@ -39,6 +39,7 @@ static class Lesepfade
         "/v1/stundenplan/pruefungsplan",
         "/v1/stundenplan/pruefungsplan/stand",
         "/v1/stundenplan/studiengaenge",
+        "/v1/stundenplan/studiengaenge/{kurzname}/termine",
     ];
 
     public static List<RouteEndpoint> Begrenzt(IServiceProvider dienste) => dienste

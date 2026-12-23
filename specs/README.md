@@ -1,8 +1,8 @@
 ---
 status: accepted
-version: 2.0.0
+version: 2.1.0
 owner: FSR FB4
-last_reviewed: 2026-09-05
+last_reviewed: 2026-12-22
 ---
 
 # Spezifikations-Handbuch
@@ -241,6 +241,7 @@ Priorität nur für Feature-Capabilities: **kern** = für den Ablösungs-Umfang 
 | `identity-and-moderation` | IDENT | – | – |
 | `data-and-storage` | DATA | – | – |
 | `integrations` | INT | – | – |
+| `fetch-service` | – | – | – |
 | `security-and-privacy` | SEC | – | – |
 | `ux-and-theming` | UX | – | – |
 | `non-functional` | NFR | – | – |

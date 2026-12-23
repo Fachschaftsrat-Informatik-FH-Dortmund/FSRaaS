@@ -35,6 +35,12 @@ public sealed class AuthentikOptions
     /// </summary>
     public string StudierendeGruppe { get; set; } = "FB4-Studierende";
 
+    /// <summary>
+    /// Name der Authentik-Gruppe für das Testkonto der Store-Prüfung. Sie hebt
+    /// jede andere Berechtigung auf.
+    /// </summary>
+    public string TestkontoGruppe { get; set; } = "Store-Pruefung";
+
     /// <summary>Basis-URL der Authentik-Verwaltungs-API (INT-012), für ADMIN-F-070.</summary>
     public string? ManagementApiBaseUrl { get; set; }
 

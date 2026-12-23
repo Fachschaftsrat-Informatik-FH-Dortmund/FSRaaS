@@ -21,4 +21,12 @@
     <ProjectReference Include="../../src/Fb4.Backend/Fb4.Backend.csproj" />
   </ItemGroup>
 
+  <!-- Durchstich des Abrufdienstes gegen das echte Backend. Der Alias trennt die doppelt
+       vorhandenen Vertragstypen; die beiden Dateien stellen die Quelle und die Uhr nach. -->
+  <ItemGroup>
+    <ProjectReference Include="../../src/Fb4.Abrufdienst/Fb4.Abrufdienst.csproj" Aliases="abruf" />
+    <Compile Include="../Fb4.Abrufdienst.Tests/QuellenStub.cs" Link="Infrastruktur/QuellenStub.cs" />
+    <Compile Include="../Fb4.Abrufdienst.Tests/SprungUhr.cs" Link="Infrastruktur/SprungUhr.cs" />
+  </ItemGroup>
+
 </Project>

@@ -1,24 +1,11 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { dehydrate, hydrate, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react-native';
 import { createElement, type ReactNode } from 'react';
 
-import { api, unwrap } from '@/net/client';
+import { AppError } from '@/errors/AppError';
 import { geschuetzteApi } from '@/net/geschuetzt';
-import { holeGruppenkennungZuMatrikelnummer, holeStudiengaenge, holeTermine } from './fbwsClient';
-import {
-  ermittleGruppenkennung,
-  useGruppenkennungErmitteln,
-  useStudiengaenge,
-  useTermine,
-  useTermineFuerEndpunkte,
-  useWahlpflichtTermine,
-} from './api';
-
-jest.mock('./fbwsClient', () => ({
-  holeStudiengaenge: jest.fn(),
-  holeTermine: jest.fn(),
-  holeGruppenkennungZuMatrikelnummer: jest.fn(),
-}));
+import { verwerfeGeschuetzteAbfragen } from '@/state/geschuetzteAbfragen';
+import { useStudiengaenge, useTermineFuerEndpunkte, useWahlpflichtTermine } from './api';
 
 let mockBerechtigt = true;
 jest.mock('@/auth/AuthProvider', () => ({
@@ -27,30 +14,19 @@ jest.mock('@/auth/AuthProvider', () => ({
 jest.mock('@/net/geschuetzt', () => ({ geschuetzteApi: { GET: jest.fn() } }));
 
 jest.mock('@/net/client', () => ({
-  api: { GET: jest.fn(), POST: jest.fn() },
+  api: { GET: jest.fn() },
   unwrap: jest.fn((r: { data?: unknown; error?: unknown }) => {
-    if (r.error !== undefined) throw new Error('fehler');
+    if (r.error !== undefined) throw r.error;
     return r.data;
   }),
 }));
 
-// Die Hooks in api.ts setzen `gcTime` aus `@/cache/ttl` (für Studiengänge und
-// Termine ein Tag bzw. `Math.max(staleTime, 7 Tage)` real). TanStack Query
-// plant dafür bei jeder Query/Mutation einen echten `setTimeout` über die
-// volle Dauer, sobald sie keine Beobachter mehr hat (`scheduleGc`,
-// `@tanstack/query-core`) — ohne `.unref()`. Das ist die Ursache von „A
-// worker process has failed to exit gracefully", die seit Etappe 2a auftritt
-// (Vorbild für die Abhilfe: `canteen/screens/CanteenScreen.test.tsx`, das
-// `cleanup()` und `client.clear()` je Test aufruft statt sich auf
-// automatisches Aufräumen zu verlassen). Gefundene Ursache der SCHED-F-690-
-// Ergänzung: `defaultOptions.queries.gcTime` deckt **keine** Mutationen ab —
-// `useMutation` (SCHED-F-690) braucht dafür den eigenen Namensraum
-// `defaultOptions.mutations`, sonst bleibt ihr Standard-`gcTime` real
-// eingeplant. `@/cache/ttl` wird zusätzlich auf sehr kurze Werte gemockt,
-// damit erst gar kein langlebiger Timer für Queries entsteht.
+// TanStack Query plant für jede Query ohne Beobachter einen echten `setTimeout`
+// über die volle `gcTime`; sehr kurze Werte verhindern, dass der Testprozess
+// daran hängen bleibt. Die Tests zum Zwischenspeicher setzen `gcTime` selbst.
 jest.mock('@/cache/ttl', () => ({
   staleTime: () => 0,
-  gcTime: () => 0,
+  gcTime: () => 60_000,
 }));
 
 const clients: QueryClient[] = [];
@@ -61,57 +37,54 @@ afterEach(() => {
   clients.length = 0;
 });
 
-function wrapper() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { gcTime: 0 } },
-  });
+function neuerClient() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
+  return client;
+}
+
+function wrapper(client: QueryClient = neuerClient()) {
   return function TestWrapper({ children }: { children: ReactNode }) {
     return createElement(QueryClientProvider, { client }, children);
   };
 }
 
-const rohTermin = {
-  name: 'Algorithmen und Datenstrukturen',
+const terminAntwort = (name: string) => ({
+  name,
   courseId: '42012',
   courseType: 'V',
   studentSet: '*',
   weekday: 'Mon',
-  timeBegin: '800',
-  timeEnd: '930',
+  timeBegin: '0800',
+  timeEnd: '0930',
   lecturerName: 'Beispiel',
   roomId: 'A.1.01',
-};
+});
+
+const STAND = { abgerufenAm: '2026-12-20T06:00:00Z', quelleErreichbar: true };
+const STUDIENGANG = { kurzname: 'INPBPI', name: 'Praktische Informatik', po: '2019', fachsemester: ['2', '4'] };
+const nichtErreichbar = () => new AppError({ kind: 'server', status: 503, message: 'x', retryable: true });
+
+const mockGet = geschuetzteApi.GET as jest.Mock;
+
+/** Antwortet je Pfad; `studiengaenge`/`termine` null steht für einen Ausfall. */
+function backend(studiengaenge: unknown[] | null, standAlter: object = STAND) {
+  mockGet.mockImplementation((pfad: string, optionen?: { params: { path: { kurzname: string } } }) => {
+    if (studiengaenge === null) return Promise.resolve({ error: nichtErreichbar() });
+    if (pfad === '/stundenplan/studiengaenge') return Promise.resolve({ data: { studiengaenge, standAlter } });
+    const kurzname = optionen!.params.path.kurzname;
+    return Promise.resolve({ data: { termine: [terminAntwort(`Termin ${kurzname}`)], standAlter } });
+  });
+}
 
 beforeEach(() => {
   jest.clearAllMocks();
-});
-
-describe('SCHED-F-030 Terminabruf für ein Studiengang/Fachsemester-Paar', () => {
-  it('ruft INT-002 über fbwsClient ab und liefert normalisierte Termine', async () => {
-    (holeTermine as jest.Mock).mockResolvedValue([rohTermin]);
-
-    const { result } = renderHook(() => useTermine('INPBPI', '2'), { wrapper: wrapper() });
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-
-    expect(holeTermine).toHaveBeenCalledWith('INPBPI', '2');
-    expect(result.current.data).toEqual([
-      expect.objectContaining({ courseId: '42012', timeBeginMin: 480, timeEndMin: 570 }),
-    ]);
-  });
-
-  it('ruft nicht ab, solange Studiengang oder Fachsemester fehlen', () => {
-    const { result } = renderHook(() => useTermine(undefined, undefined), { wrapper: wrapper() });
-    expect(result.current.fetchStatus).toBe('idle');
-    expect(holeTermine).not.toHaveBeenCalled();
-  });
+  mockBerechtigt = true;
 });
 
 describe('Terminabruf nach Auswahl', () => {
-  it('führt bei drei gewählten Endpunkten drei Abrufe durch und vereinigt deren Termine', async () => {
-    (holeTermine as jest.Mock).mockImplementation((sname: string) =>
-      Promise.resolve([{ ...rohTermin, name: `Termin ${sname}` }]),
-    );
+  it('Mehrere Endpunkte gewählt: führt drei Abrufe beim eigenen Backend durch und vereinigt deren Termine', async () => {
+    backend([STUDIENGANG]);
 
     const { result } = renderHook(
       () =>
@@ -124,19 +97,21 @@ describe('Terminabruf nach Auswahl', () => {
     );
     await waitFor(() => expect(result.current.alleGeladen).toBe(true));
 
-    expect(holeTermine).toHaveBeenCalledTimes(3);
-    expect(holeTermine).toHaveBeenCalledWith('INPBPI', '*');
-    expect(holeTermine).toHaveBeenCalledWith('Blockwoche1', '*');
-    expect(holeTermine).toHaveBeenCalledWith('TUPB', '*');
-    expect(result.current.termine.map((t) => t.name)).toEqual([
-      'Termin INPBPI',
-      'Termin Blockwoche1',
-      'Termin TUPB',
+    expect(mockGet).toHaveBeenCalledTimes(3);
+    for (const kurzname of ['INPBPI', 'Blockwoche1', 'TUPB']) {
+      expect(mockGet).toHaveBeenCalledWith('/stundenplan/studiengaenge/{kurzname}/termine', {
+        params: { path: { kurzname } },
+      });
+    }
+    expect(result.current.termine.map((t) => [t.name, t.weekday, t.timeBeginMin])).toEqual([
+      ['Termin INPBPI', 'Mon', 480],
+      ['Termin Blockwoche1', 'Mon', 480],
+      ['Termin TUPB', 'Mon', 480],
     ]);
   });
 
-  it('wendet den aus dem Endpunktnamen gelesenen Gültigkeitszeitraum auf dessen Termine an', async () => {
-    (holeTermine as jest.Mock).mockResolvedValue([rohTermin]);
+  it('Termine nach Auswahl: wendet den aus dem Endpunktnamen gelesenen Gültigkeitszeitraum an', async () => {
+    backend([STUDIENGANG]);
 
     const { result } = renderHook(
       () => useTermineFuerEndpunkte([{ sname: 'Blockwoche1', name: 'Blockwoche 1 (13.04.-17.04.2026)' }]),
@@ -149,121 +124,167 @@ describe('Terminabruf nach Auswahl', () => {
 });
 
 describe('SCHED-F-400 Wahlpflicht-Sammelkategorie', () => {
-  it('ruft INT-002 mit sname=WFPB und grade=* ab', async () => {
-    (holeTermine as jest.Mock).mockResolvedValue([rohTermin]);
+  it('ruft die Termine des Endpunkts WFPB ab', async () => {
+    backend([STUDIENGANG]);
 
     const { result } = renderHook(() => useWahlpflichtTermine(), { wrapper: wrapper() });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(holeTermine).toHaveBeenCalledWith('WFPB', '*');
+    expect(mockGet).toHaveBeenCalledWith('/stundenplan/studiengaenge/{kurzname}/termine', {
+      params: { path: { kurzname: 'WFPB' } },
+    });
     expect(result.current.data).toHaveLength(1);
   });
 });
 
-describe('SCHED-F-254 Rückfall auf die Backend-Liste, falls INT-001 nicht erreichbar ist', () => {
-  it('liefert die FBWS-Liste, wenn INT-001 erreichbar ist, ohne die Rückfallliste abzurufen', async () => {
-    (holeStudiengaenge as jest.Mock).mockResolvedValue([{ name: 'Praktische Informatik', sname: 'INPBPI', grades: ['2'] }]);
+describe('Auswahl der Endpunkte des Lehrangebots', () => {
+  it('bildet die Antwort des Backends ab; po "NULL" gilt wie keine Prüfungsordnung', async () => {
+    backend([STUDIENGANG, { kurzname: 'FemINF', name: 'FemInf', po: 'NULL', fachsemester: ['*'] }]);
 
     const { result } = renderHook(() => useStudiengaenge(), { wrapper: wrapper() });
-    await waitFor(() => expect(result.current.query.isSuccess).toBe(true));
+    await waitFor(() => expect(result.current.bestaetigt).toBe(true));
 
-    expect(result.current.studiengaenge).toEqual([{ name: 'Praktische Informatik', sname: 'INPBPI', grades: ['2'] }]);
-    expect(result.current.istRueckfall).toBe(false);
-    expect(geschuetzteApi.GET).not.toHaveBeenCalled();
-  });
-
-  it('weicht auf GET /stundenplan/studiengaenge aus, wenn INT-001 fehlschlägt', async () => {
-    (holeStudiengaenge as jest.Mock).mockRejectedValue(new Error('FBWS nicht erreichbar'));
-    (geschuetzteApi.GET as jest.Mock).mockResolvedValue({
-      data: [{ kurzname: 'INPBPI', name: 'Praktische Informatik', fachsemester: [2, 4] }],
-    });
-
-    const { result } = renderHook(() => useStudiengaenge(), { wrapper: wrapper() });
-    await waitFor(() => expect(result.current.istRueckfall).toBe(true));
-
-    expect(geschuetzteApi.GET).toHaveBeenCalledWith('/stundenplan/studiengaenge');
     expect(result.current.studiengaenge).toEqual([
-      { name: 'Praktische Informatik', sname: 'INPBPI', grades: ['2', '4'], po: null },
+      { sname: 'INPBPI', name: 'Praktische Informatik', grades: ['2', '4'], po: '2019' },
+      { sname: 'FemINF', name: 'FemInf', grades: ['*'], po: null },
     ]);
-    expect(unwrap).toHaveBeenCalled();
+    expect(result.current.standZeitpunkt).toBeNull();
   });
 });
 
-describe('Zugriff auf Stundenplan- und Raumdaten nur für Berechtigte', () => {
-  afterEach(() => {
-    mockBerechtigt = true;
-  });
+describe('Letzter Stand des Lehrangebots bei Ausfall', () => {
+  it('Backend nicht erreichbar: behält die früher geladene Liste und nennt den Zeitpunkt ihres Stands', async () => {
+    const client = neuerClient();
+    backend([STUDIENGANG]);
+    const { result } = renderHook(() => useStudiengaenge(), { wrapper: wrapper(client) });
+    await waitFor(() => expect(result.current.bestaetigt).toBe(true));
 
-  it('lässt die Rückfallliste ohne Berechtigung still aus und bleibt nicht im Laden hängen', async () => {
-    mockBerechtigt = false;
-    (holeStudiengaenge as jest.Mock).mockRejectedValue(new Error('FBWS nicht erreichbar'));
-
-    const { result } = renderHook(() => useStudiengaenge(), { wrapper: wrapper() });
-    await waitFor(() => expect(result.current.zustand.isError).toBe(true));
+    backend(null);
     act(() => {
       result.current.zustand.refetch();
     });
-    await waitFor(() => expect(result.current.zustand.isFetching).toBe(false));
+    await waitFor(() => expect(result.current.standZeitpunkt).not.toBeNull());
 
-    expect(result.current.zustand.isPending).toBe(false);
-    expect(geschuetzteApi.GET).not.toHaveBeenCalled();
-  });
-});
-
-// Platzhalter-Matrikelnummer, keine echte (siehe Testregel im Auftrag).
-const PLATZHALTER_MATRIKELNUMMER = '1234567';
-
-describe('SCHED-F-690 Ermittlung der Gruppenkennung aus der Matrikelnummer über INT-019', () => {
-  it('ruft holeGruppenkennungZuMatrikelnummer über die Mutation auf und liefert die Kennung', async () => {
-    (holeGruppenkennungZuMatrikelnummer as jest.Mock).mockResolvedValue('O7');
-
-    const { result } = renderHook(() => useGruppenkennungErmitteln(), { wrapper: wrapper() });
-    result.current.mutate(PLATZHALTER_MATRIKELNUMMER);
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-
-    expect(holeGruppenkennungZuMatrikelnummer).toHaveBeenCalledWith(PLATZHALTER_MATRIKELNUMMER);
-    expect(result.current.data).toBe('O7');
+    expect(result.current.standZeitpunkt).toBe(Date.parse(STAND.abgerufenAm));
+    expect(result.current.studiengaenge.map((s) => s.sname)).toEqual(['INPBPI']);
+    expect(result.current.zustand.isError).toBe(false);
+    expect(result.current.bestaetigt).toBe(false);
   });
 
-  it('liefert über die reaktionslose Funktion ermittleGruppenkennung dasselbe Ergebnis ohne React', async () => {
-    (holeGruppenkennungZuMatrikelnummer as jest.Mock).mockResolvedValue('B3');
-    await expect(ermittleGruppenkennung(PLATZHALTER_MATRIKELNUMMER)).resolves.toBe('B3');
+  it('Backend liefert einen älteren Stand: nennt den Zeitpunkt dieses Stands', async () => {
+    backend([STUDIENGANG], { abgerufenAm: '2026-12-01T06:00:00Z', quelleErreichbar: false });
+
+    const { result } = renderHook(() => useStudiengaenge(), { wrapper: wrapper() });
+    await waitFor(() => expect(result.current.studiengaenge).toHaveLength(1));
+
+    expect(result.current.standZeitpunkt).toBe(Date.parse('2026-12-01T06:00:00Z'));
+    expect(result.current.bestaetigt).toBe(false);
   });
 
-  it('liefert null, wenn INT-019 keine Kennung hinterlegt hat (fhDoStudentSet: false)', async () => {
-    (holeGruppenkennungZuMatrikelnummer as jest.Mock).mockResolvedValue(null);
-
-    const { result } = renderHook(() => useGruppenkennungErmitteln(), { wrapper: wrapper() });
-    result.current.mutate(PLATZHALTER_MATRIKELNUMMER);
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-
-    expect(result.current.data).toBeNull();
-  });
-});
-
-describe('SCHED-F-710 Matrikelnummer geht an kein anderes Ziel als INT-019', () => {
-  it('ruft beim Ermitteln der Gruppenkennung nie den Client des eigenen Backends auf', async () => {
-    (holeGruppenkennungZuMatrikelnummer as jest.Mock).mockResolvedValue('C8');
-
-    await ermittleGruppenkennung(PLATZHALTER_MATRIKELNUMMER);
-
-    // Nachweis statt Behauptung: der einzige Abruf lief über fbwsClient
-    // (INT-019); der Client des eigenen Backends (API-F-100) wurde dabei kein
-    // einziges Mal aufgerufen — insbesondere nie mit der Matrikelnummer.
-    expect(geschuetzteApi.GET).not.toHaveBeenCalled();
-    expect(api.POST).not.toHaveBeenCalled();
-  });
-});
-
-describe('Rückfallliste bei Studiengangsabruf', () => {
-  it('meldet einen Fehler statt einer leeren Liste, wenn INT-001 fehlschlägt und die Rückfallliste leer ist', async () => {
-    (holeStudiengaenge as jest.Mock).mockRejectedValue(new Error('FBWS nicht erreichbar'));
-    (geschuetzteApi.GET as jest.Mock).mockResolvedValue({ data: [] });
+  it('Kein Stand vorhanden: meldet die Quelle als nicht erreichbar, wiederholbar und ohne Leerzustand', async () => {
+    backend(null);
 
     const { result } = renderHook(() => useStudiengaenge(), { wrapper: wrapper() });
     await waitFor(() => expect(result.current.zustand.isError).toBe(true));
 
     expect(result.current.zustand.data).toBeUndefined();
-    expect(result.current.istRueckfall).toBe(false);
+    expect(result.current.standZeitpunkt).toBeNull();
+    expect(result.current.zustand.error).toMatchObject({ message: 'error.fbws', retryable: true });
+  });
+
+  it('behält auch die Termine eines nicht auffrischbaren Endpunkts und nennt deren Alter', async () => {
+    backend([STUDIENGANG]);
+    const { result } = renderHook(() => useTermineFuerEndpunkte([{ sname: 'INPBPI', name: 'Informatik' }]), {
+      wrapper: wrapper(),
+    });
+    await waitFor(() => expect(result.current.alleGeladen).toBe(true));
+    expect(result.current.veraltetSeit).toBeNull();
+
+    backend(null);
+    act(() => result.current.refetch());
+    await waitFor(() => expect(result.current.veraltetSeit).not.toBeNull());
+
+    expect(result.current.termine).toHaveLength(1);
+  });
+});
+
+// Vor der Umstellung gespeicherter Zwischenspeicher: Liste unter dem alten
+// Schlüssel, Termine unter unverändertem Schlüssel und in unveränderter Form.
+const ALTE_LISTE = [{ sname: 'INPBPI', name: 'Praktische Informatik', grades: ['2'], po: '2019' }];
+const ALTER_TERMIN = {
+  courseId: '42012',
+  name: 'Algorithmen',
+  courseType: 'V',
+  lecturerName: 'Beispiel',
+  studentSet: '*',
+  roomId: 'A.1.01',
+  weekday: 'Mon',
+  timeBeginMin: 480,
+  timeEndMin: 570,
+  gueltigVon: null,
+  gueltigBis: null,
+};
+
+/** Spielt den Weg über den Persister nach: speichern, als JSON ablegen, wiederherstellen. */
+function alterZwischenspeicher(): QueryClient {
+  const alt = neuerClient();
+  alt.setQueryData(['stundenplanStudiengaenge', 'fbws'], ALTE_LISTE);
+  alt.setQueryData(['stundenplanTermine', 'INPBPI', '*'], [ALTER_TERMIN]);
+  const client = neuerClient();
+  hydrate(client, JSON.parse(JSON.stringify(dehydrate(alt))));
+  return client;
+}
+
+const useBeides = () => ({
+  liste: useStudiengaenge(),
+  bestand: useTermineFuerEndpunkte([{ sname: 'INPBPI', name: 'Praktische Informatik' }]),
+});
+
+describe('Einrichtung des Stundenplans nur nach Anmeldung', () => {
+  it('liest einen vor der Umstellung geladenen Bestand ohne Anmeldung, ohne abzurufen', async () => {
+    mockBerechtigt = false;
+    const { result } = renderHook(useBeides, { wrapper: wrapper(alterZwischenspeicher()) });
+
+    expect(result.current.liste.studiengaenge).toEqual(ALTE_LISTE);
+    expect(result.current.bestand.termine).toEqual([ALTER_TERMIN]);
+    expect(result.current.liste.zustand.isError).toBe(false);
+    act(() => {
+      result.current.liste.zustand.refetch();
+      result.current.bestand.refetch();
+    });
+    expect(mockGet).not.toHaveBeenCalled();
+  });
+
+  it('zeigt den alten Bestand weiter, solange das Backend noch keinen liefert', async () => {
+    backend(null);
+    const { result } = renderHook(useBeides, { wrapper: wrapper(alterZwischenspeicher()) });
+    await waitFor(() => expect(result.current.liste.standZeitpunkt).not.toBeNull());
+
+    expect(result.current.liste.studiengaenge).toEqual(ALTE_LISTE);
+    expect(result.current.liste.bestaetigt).toBe(false);
+  });
+
+  it('ohne Anmeldung und ohne Stand: weder Fehler noch dauerhaftes Laden, kein Abruf', () => {
+    mockBerechtigt = false;
+    const { result } = renderHook(useBeides, { wrapper: wrapper() });
+
+    expect(result.current.liste.zustand).toMatchObject({ isPending: false, isError: false });
+    expect(result.current.bestand).toMatchObject({ isPending: false, isError: false, alleGeladen: false });
+    expect(mockGet).not.toHaveBeenCalled();
+  });
+
+  it('Stundenplan nach dem Abmelden: Liste und Termine bleiben gespeichert', async () => {
+    const client = neuerClient();
+    backend([STUDIENGANG]);
+    const { result, rerender } = renderHook(useBeides, { wrapper: wrapper(client) });
+    await waitFor(() => expect(result.current.bestand.alleGeladen).toBe(true));
+
+    mockBerechtigt = false;
+    verwerfeGeschuetzteAbfragen(client);
+    rerender({});
+
+    expect(result.current.liste.studiengaenge).toHaveLength(1);
+    expect(result.current.bestand.termine).toHaveLength(1);
+    expect(client.getQueryData(['stundenplanTermine', 'INPBPI', '*'])).toHaveLength(1);
   });
 });

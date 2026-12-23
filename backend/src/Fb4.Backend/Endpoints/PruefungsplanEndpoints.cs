@@ -1,6 +1,7 @@
 using Fb4.Backend.Contract.Generated;
 using Fb4.Backend.Domain;
 using Fb4.Backend.Infrastructure;
+using Fb4.Backend.Infrastructure.Annahme;
 using Fb4.Backend.Infrastructure.Raumplan;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,11 +17,11 @@ public static class PruefungsplanEndpoints
 {
     public static IEndpointRouteBuilder MapPruefungsplanEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/stundenplan/pruefungsplan", async (Fb4DbContext db, CancellationToken ct) =>
+        app.MapGet("/stundenplan/pruefungsplan", async (Fb4DbContext db, TimeProvider zeit, CancellationToken ct) =>
         {
             var stand = await db.PruefungsbestandStand.AsNoTracking()
                 .FirstOrDefaultAsync(s => s.Id == PruefungsbestandStand.EinzigeId, ct);
-            // Vor dem ersten erfolgreichen Abruf kein Bestand: 503 statt einer leeren
+            // Vor der ersten Lieferung kein Bestand: 503 statt einer leeren
             // Liste, die sich von „derzeit keine Prüfung" nicht unterscheiden ließe (SEC-F-060).
             if (stand?.AbgerufenAm is not { } abgerufenAm)
                 throw new ApiException(503, "pruefungsbestand_nicht_verfuegbar",
@@ -48,15 +49,10 @@ public static class PruefungsplanEndpoints
                 {
                     Quelle = "raumplan",
                     Vollstaendig = false,
-                    AbdeckungAnteil = PruefungsbestandAbruf.AbdeckungAnteil,
-                    AbdeckungGemessenAm = PruefungsbestandAbruf.AbdeckungGemessenAm,
+                    AbdeckungAnteil = PruefungsbestandAbleitung.AbdeckungAnteil,
+                    AbdeckungGemessenAm = PruefungsbestandAbleitung.AbdeckungGemessenAm,
                 },
-                standAlter = new StandAlter
-                {
-                    AbgerufenAm = abgerufenAm,
-                    QuelleErreichbar = stand.LetzterVersuchErfolgreich,
-                    QuelleStand = null,
-                },
+                standAlter = Aktualitaet.StandAlter(abgerufenAm, zeit.GetUtcNow()),
             });
         }).FuerBerechtigteLesen().WithTags("stundenplan");
 

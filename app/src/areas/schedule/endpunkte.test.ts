@@ -1,5 +1,5 @@
 import { filtereEndpunktGruppen, gruppiereEndpunkte } from './endpunkte';
-import type { FbwsStudiengang } from './fbwsClient';
+import type { FbwsStudiengang } from './typen';
 
 function s(sname: string, name: string, po: string | null): FbwsStudiengang {
   return { sname, name, grades: ['0'], po };
@@ -7,8 +7,8 @@ function s(sname: string, name: string, po: string | null): FbwsStudiengang {
 
 // Der vollständige, verwertbare INT-001-Bestand vom 2026-09-08 (21 Einträge,
 // integrations.md „Befund: Die Liste führt nicht nur Studiengänge"). `po` ist
-// hier bereits durch `fbwsClient.holeStudiengaenge` vereinheitlicht — die
-// Zeichenkette "NULL" (FemINF) kommt dort schon als `null` an.
+// hier bereits durch `api.ts` vereinheitlicht — die Zeichenkette "NULL"
+// (FemINF) kommt als `null` an.
 const BESTAND_2026_09_08: FbwsStudiengang[] = [
   s('Blockwoche1', 'Blockwoche 1 (13.04.-17.04.2026)', null),
   s('Blockwoche2', 'Blockwoche 2 (18.05.-22.05.2026)', null),

@@ -3,14 +3,15 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
+import { NurFuerBerechtigte } from '@/auth/NurFuerBerechtigte';
 import { useTheme } from '@/theme';
-import { MessageView } from '@/ui/primitives';
+import { AppButton, MessageView } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 import { AsyncStates } from '@/ui/state/AsyncStates';
-import { describeAge } from '@/ui/state/dataAge';
 import { useStudiengaenge, type FbwsStudiengang } from '../api';
 import { filtereEndpunktGruppen, gruppiereEndpunkte, type EndpunktGruppe } from '../endpunkte';
 import { useEinrichtung } from '../einrichtung';
+import { StandHinweis } from '../ui/StandHinweis';
 import { navigiereNachAbmeldung, useWeiterAktionAnmelden } from '../weiterAktion';
 
 // Einrichtungs-Bildschirm des Stundenplans (Roadmap-Schritt 5, Etappe
@@ -27,23 +28,35 @@ import { navigiereNachAbmeldung, useWeiterAktionAnmelden } from '../weiterAktion
 // erst dort steht der selbst gewählte Terminbestand fest, gegen den die
 // Rückmeldung während der Eingabe zählen kann.
 
+/** Requirement „Einrichtung des Stundenplans nur nach Anmeldung". */
 export function SetupScreen() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  return (
+    // Eigene Termine brauchen keine Anmeldung; ohne sie ist der Planungsmodus
+    // mit seinem Weg zum Anlegen aber nicht erreichbar.
+    <NurFuerBerechtigte
+      zusatz={
+        <AppButton
+          variant="secondary"
+          label={t('schedule.planungAusstehendAnlegen')}
+          onPress={() => router.push('/termin')}
+        />
+      }
+    >
+      <Einrichtung />
+    </NurFuerBerechtigte>
+  );
+}
+
+function Einrichtung() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const router = useRouter();
 
   const { einrichtung, loaded: einrichtungGeladen, endpunktUmschalten } = useEinrichtung();
 
-  const { istRueckfall, zustand: studiengaengeQuery, query: primaer } = useStudiengaenge();
-  // Requirement „Rückfallliste bei Studiengangsabruf": Wird bei nicht
-  // erreichbarer Quelle eine gespeicherte Liste gezeigt — die Rückfallliste oder
-  // die zuletzt geladene —, steht Grund und Alter darüber.
-  const ausfallHinweis = istRueckfall
-    ? 'schedule.rueckfallHinweis'
-    : primaer.isError
-      ? 'schedule.studiengaengeAltHinweis'
-      : null;
-  const alter = describeAge(studiengaengeQuery.dataUpdatedAt);
+  const { zustand: studiengaengeQuery, standZeitpunkt } = useStudiengaenge();
 
   const [suchtext, setSuchtext] = useState('');
   const hatEndpunkte = einrichtung.endpunkte.length > 0;
@@ -85,13 +98,7 @@ export function SetupScreen() {
           const gefiltert = filtereEndpunktGruppen(gruppen, suchtext);
           return (
             <View style={styles.abschnitt}>
-              {ausfallHinweis ? (
-                <View style={[styles.hinweis, { backgroundColor: colors.banner }]}>
-                  <Text style={[styles.hinweisText, { color: colors.onBanner }]}>
-                    {`${t(ausfallHinweis)} — ${t('dataAge.prefix')} ${t(alter.key, { count: alter.count })}`}
-                  </Text>
-                </View>
-              ) : null}
+              <StandHinweis zeitpunkt={standZeitpunkt} />
 
               {/* Requirement „Freitextsuche in der Endpunktauswahl": sichtbare
                   Beschriftung als eigenes Element über dem Feld. Ein
@@ -167,8 +174,6 @@ function EndpunktListe({
 const styles = StyleSheet.create({
   abschnitt: { gap: 10, marginBottom: 8 },
   titel: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
-  hinweis: { padding: 10, borderRadius: 8 },
-  hinweisText: { fontSize: 13 },
   zeile: {
     flexDirection: 'row',
     alignItems: 'center',

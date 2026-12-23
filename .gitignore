@@ -43,6 +43,8 @@ appsettings.Local.json
 # Server-Umgebungsdatei, falls lokal aus deploy/fsrfb4aas.env.example erzeugt — die
 # echten Werte leben nur auf dem Server (/etc/fsrfb4aas/fsrfb4aas.env) und im Vaultwarden-Depot
 deploy/fsrfb4aas.env
+# Ebenso die Umgebungsdatei des Abrufdienstes: Sie enthält den Schlüssel.
+deploy/abrufdienst/abrufdienst.env
 
 # Erzeugter Code aus dem Vertrag (tools/contract-codegen)
 app/src/api/generated/
