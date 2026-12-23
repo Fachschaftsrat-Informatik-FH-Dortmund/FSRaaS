@@ -33,7 +33,11 @@ type ImportFehler = 'format' | 'zuGross' | 'speichern' | 'unbekannt';
 export function TicketScreen() {
   const { t } = useTranslation();
   if (Platform.OS === 'web') {
-    return <MessageView symbol="smartphone" title={t('ticket.nurAppTitel')} body={t('ticket.nurAppHinweis')} />;
+    return (
+      <Screen>
+        <MessageView symbol="smartphone" title={t('ticket.nurAppTitel')} body={t('ticket.nurAppHinweis')} />
+      </Screen>
+    );
   }
   return (
     <RequiresConsent>
@@ -137,7 +141,11 @@ function TicketInhalt() {
   );
 
   if (zustand.phase === 'laden' || importLaeuft) {
-    return <MessageView busy title={importLaeuft ? t('ticket.importLaeuft') : t('ticket.laden')} />;
+    return (
+      <Screen>
+        <MessageView busy title={importLaeuft ? t('ticket.importLaeuft') : t('ticket.laden')} />
+      </Screen>
+    );
   }
 
   if (zustand.phase === 'leer') {

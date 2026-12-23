@@ -713,6 +713,16 @@
     "nichtBerechtigt": "Timetable and room data are reserved for FB4 members. Your account is not one of them.",
     "nichtEingerichtet": "Timetable and room data require signing in. Sign-in is not set up in this app yet."
   },
+  "unbekannteAdresse": {
+    "titel": "This page does not exist",
+    "text": "The link is outdated or incomplete.",
+    "zurApp": "Open the app"
+  },
+  "ansichtsfehler": {
+    "titel": "This view cannot be displayed",
+    "text": "Something went wrong while building it. You can keep using the other areas.",
+    "textApp": "Something went wrong while building it. If trying again does not help, close the app and reopen it."
+  },
   "error": {
     "anmeldungNoetig": "You need to be signed in for this.",
     "offline": "No internet connection.",

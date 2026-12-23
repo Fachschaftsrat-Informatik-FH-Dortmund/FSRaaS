@@ -3,12 +3,16 @@ import { Tabs } from 'expo-router';
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
 import { useTranslation } from 'react-i18next';
 
+import { Fehleransicht } from '@/errors/Fehleransicht';
 import { iosTabSymbols } from '@/navigation/iosTabIcons';
 import { useQuickActionRouting } from '@/navigation/quickActions';
 import { tabIcon } from '@/navigation/tabIcons';
 import { useStartView } from '@/navigation/useStartView';
 import { RADIUS, useTheme } from '@/theme';
 import { useReducedMotion } from '@/ui/reducedMotion';
+
+// Gilt für jede Ansicht in allen Tabs.
+export const unstable_settings = { screenErrorBoundary: Fehleransicht };
 
 // Tab-Leiste mit genau vier Bereichen (SHELL-F-060); alles Übrige liegt im
 // „Mehr"-Tab, der selbst ein verschachtelter Stack ist (SHELL-F-010, ADR 0013).

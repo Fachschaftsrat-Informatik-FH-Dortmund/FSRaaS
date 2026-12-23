@@ -8,6 +8,7 @@ import { Stack } from 'expo-router';
 import '@/areas/canteen/registerBackgroundTask';
 import { ConsentGate } from '@/consent/ConsentGate';
 import { logError } from '@/errors/AppError';
+import { AppFehleransicht } from '@/errors/Fehleransicht';
 import { initI18n } from '@/i18n';
 import { readLanguagePreference, resolveLanguage } from '@/i18n/languagePreference';
 import { Providers } from '@/state/Providers';
@@ -17,6 +18,8 @@ import { useReducedMotion } from '@/ui/reducedMotion';
 // Wurzel des datei-basierten Routers (SHELL-F-050). Diese Datei verdrahtet nur
 // den Anbieter-Baum, das Zustimmungs-Gate und den obersten Stack — keine
 // Fachlogik.
+
+export { AppFehleransicht as ErrorBoundary };
 
 export default function RootLayout() {
   const [i18nReady, setI18nReady] = useState(false);

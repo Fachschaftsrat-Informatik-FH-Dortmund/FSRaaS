@@ -713,6 +713,16 @@
     "nichtBerechtigt": "Stundenplan- und Raumdaten sind FB4-Angehörigen vorbehalten. Dein Konto gehört nicht dazu.",
     "nichtEingerichtet": "Stundenplan- und Raumdaten gibt es nur mit Anmeldung. In dieser App ist sie noch nicht eingerichtet."
   },
+  "unbekannteAdresse": {
+    "titel": "Diese Seite gibt es nicht",
+    "text": "Der Link ist veraltet oder unvollständig.",
+    "zurApp": "Zur App"
+  },
+  "ansichtsfehler": {
+    "titel": "Diese Ansicht lässt sich nicht anzeigen",
+    "text": "Beim Aufbau ist ein Fehler aufgetreten. Die übrigen Bereiche kannst du weiter nutzen.",
+    "textApp": "Beim Aufbau ist ein Fehler aufgetreten. Hilft ein neuer Versuch nicht, schließe die App und öffne sie wieder."
+  },
   "error": {
     "anmeldungNoetig": "Dafür musst du angemeldet sein.",
     "offline": "Keine Internetverbindung.",

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { logError } from '@/errors/AppError';
 import { AppButton, MessageView } from '@/ui/primitives';
+import { Screen } from '@/ui/Screen';
 import { useConsent } from './ConsentProvider';
 import { privacyPolicy } from './privacyPolicy';
 
@@ -26,7 +27,7 @@ export function RequiresConsent({ children }: { children: ReactNode }) {
   if (personalDataAllowed) return <>{children}</>;
 
   return (
-    <View style={styles.fill}>
+    <Screen scroll>
       <MessageView
         symbol="gesperrt"
         title={t('consent.requiredTitle')}
@@ -38,11 +39,10 @@ export function RequiresConsent({ children }: { children: ReactNode }) {
           </View>
         }
       />
-    </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
   actions: { gap: 10, alignSelf: 'stretch' },
 });
