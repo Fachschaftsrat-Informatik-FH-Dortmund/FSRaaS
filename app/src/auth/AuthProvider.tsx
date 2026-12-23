@@ -31,6 +31,15 @@ export interface AuthValue {
   /** Lokales Entfernen (DATA-F-130) und serverseitige Abmeldung (IDENT-F-140). */
   signOut: () => Promise<void>;
   /**
+   * Verlangt eine neue Anmeldung im Systembrowser. `false`, wenn sie ein anderes
+   * Konto ergibt; die bisherige Sitzung bleibt dann unverändert.
+   */
+  erneutAnmelden: () => Promise<boolean>;
+  /** Erneuert die Sitzung sofort; `false`, wenn der Anbieter sie endgültig ablehnt. */
+  sitzungGilt: () => Promise<boolean>;
+  /** Entfernt die Sitzung nur vom Gerät, etwa weil das Konto gelöscht ist. */
+  verwerfeSitzung: () => Promise<void>;
+  /**
    * Gültiges Zugriffstoken, bei Bedarf erneuert (IDENT-N-030); null wenn nicht
    * angemeldet. Scheitert die Erneuerung nur vorübergehend, wirft die Funktion
    * einen wiederholbaren {@link AppError}; die Sitzung bleibt bestehen.
@@ -125,13 +134,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await persist(neu);
   }, [persist]);
 
-  const signOut = useCallback(async () => {
-    const current = sessionRef.current;
+  const erneutAnmelden = useCallback(async () => {
+    const { kontoId } = derive(sessionRef.current);
+    const neu = sessionFromTokenResponse(await oidc.signInInteractive({ erneut: true }));
+    if (!kontoId || derive(neu).kontoId !== kontoId) return false;
+    await persist(neu);
+    return true;
+  }, [persist]);
+
+  const verwerfeSitzung = useCallback(async () => {
     try {
       await persist(null);
     } finally {
       await raeumeEigeneDatenBeimAbmelden(queryClient);
     }
+  }, [persist, queryClient]);
+
+  const signOut = useCallback(async () => {
+    const current = sessionRef.current;
+    await verwerfeSitzung();
     try {
       await oidc.endSession(current?.idToken);
     } catch (error) {
@@ -139,7 +160,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // nicht rückgängig machen, aber der Fehler wird protokolliert (SEC-F-060).
       logError('auth.endSession', error);
     }
-  }, [persist, queryClient]);
+  }, [verwerfeSitzung]);
 
   const erneuern = useCallback(
     async (alt: StoredSession): Promise<string | null> => {
@@ -181,6 +202,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return refreshing.current;
   }, [persist, erneuern, laden]);
 
+  const sitzungGilt = useCallback(async (): Promise<boolean> => {
+    // Eine schon laufende Erneuerung sagt nichts über den Stand von jetzt.
+    await refreshing.current?.catch(() => null);
+    const aktuell = sessionRef.current;
+    if (!aktuell?.refreshToken) return false;
+    refreshing.current ??= erneuern(aktuell).finally(() => {
+      refreshing.current = null;
+    });
+    return (await refreshing.current) !== null;
+  }, [erneuern]);
+
   // Layout-Effekt: angemeldet, bevor die Abfrage-Effekte darunter laufen.
   useLayoutEffect(() => meldeTokengeberAn(getAccessToken), [getAccessToken]);
   useLayoutEffect(
@@ -193,8 +225,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AuthValue>(() => {
     const { roles, displayName, kontoId, istFb4Angehoerig } = derive(session);
-    return { status, roles, displayName, kontoId, istFb4Angehoerig, signIn, signOut, getAccessToken };
-  }, [status, session, signIn, signOut, getAccessToken]);
+    return {
+      status, roles, displayName, kontoId, istFb4Angehoerig,
+      signIn, signOut, erneutAnmelden, sitzungGilt, verwerfeSitzung, getAccessToken,
+    };
+  }, [status, session, signIn, signOut, erneutAnmelden, sitzungGilt, verwerfeSitzung, getAccessToken]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

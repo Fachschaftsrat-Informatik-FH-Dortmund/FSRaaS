@@ -239,6 +239,22 @@ Das Zugriffsprotokoll von nginx darf Abrufe dieser Daten nicht festhalten. `depl
 die `access_log`-Zeile aus `nginx-fsrfb4aas.conf` von Hand übernehmen, dann
 `sudo nginx -t && sudo systemctl reload nginx`.
 
+### 2.12 Authentik: Löschseite für Konten
+
+„Konto löschen" in der App öffnet `/if/flow/fb4-konto-loeschen/` in Authentik. Dort
+löscht jede Person ihr eigenes Konto; das Backend hat dafür kein Recht.
+
+1. [`authentik/blueprints/fsr-kontoloeschung.yaml`](authentik/blueprints/fsr-kontoloeschung.yaml)
+   in den nach `/blueprints/custom` gemounteten Ordner legen. Authentik wendet sie
+   automatisch an; unter *System → Blueprints* muss sie als erfolgreich stehen.
+2. **Mit einem Testkonto** prüfen, nie mit dem eigenen: in der App anmelden, ein
+   Gericht bewerten, das Konto löschen. Danach muss die App von selbst zurückkehren
+   und „Dein Konto ist gelöscht" melden, und unter *Verzeichnis → Benutzer* darf das
+   Konto fehlen.
+
+Konten mit Administratorrecht in Authentik weist die Seite ab. Ohne diese Einrichtung
+endet „Konto löschen" auf einer Fehlerseite, die Bewertungen sind dann schon anonym.
+
 ---
 
 ## 3. GitHub-Secrets (Repo `FSRaaS`)
