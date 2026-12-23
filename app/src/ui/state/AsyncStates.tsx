@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppError } from '@/errors/AppError';
 import { useOnlineStatus } from '@/state/useOnlineStatus';
 import { useTheme } from '@/theme';
+import { SymbolText } from '@/ui/AppSymbol';
 import { GlassSurface, useLiquidGlassActive } from '@/ui/GlassSurface';
 import { AppButton, MessageView } from '@/ui/primitives';
 import { describeAge, quelleVeraltet, shouldShowAge } from './dataAge';
@@ -91,7 +92,7 @@ export function AsyncStates<T>({
     const offline = !online || err.kind === 'offline';
     return (
       <MessageView
-        symbol={offline ? '⊘' : '⚠'}
+        symbol={offline ? 'offline' : 'warnung'}
         title={offline ? t('states.offlineTitle') : t('states.errorTitle')}
         body={offline ? t('states.offlineBody') : t(err.message)}
         action={
@@ -135,7 +136,6 @@ export function AsyncStates<T>({
   if (isEmpty?.(data)) {
     const leer = (
       <MessageView
-        symbol="—"
         title={emptyTitle ?? t('states.emptyTitle')}
         body={emptyNextStep}
         action={emptyAction}
@@ -179,11 +179,10 @@ function DataAgeBanner({
       style={[styles.ageBanner, glass && styles.ageBannerIos]}
       accessibilityRole="text"
     >
-      <Text style={[styles.ageText, { color: glass ? colors.text : colors.onBanner }]}>
-        {'⊘ '}
+      <SymbolText symbol={grund === 'offline' ? 'offline' : 'uhrzeit'} color={glass ? colors.text : colors.onBanner}>
         {grund === 'offline' ? t('dataAge.offlineHint') : t(hinweis ?? 'dataAge.quelleHinweis')} ·{' '}
         {t('dataAge.prefix')} {t(age.key, { count: age.count })}
-      </Text>
+      </SymbolText>
     </GlassSurface>
   );
 }
@@ -192,5 +191,4 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   ageBanner: { paddingVertical: 6, paddingHorizontal: 12 },
   ageBannerIos: { borderRadius: 14, marginHorizontal: 16, marginBottom: 8 },
-  ageText: { fontSize: 13, textAlign: 'center' },
 });

@@ -21,7 +21,7 @@ export function navigationThemeFor(scheme: Scheme, colors: ThemeColors): Theme {
       card: colors.background,
       text: colors.text,
       border: colors.border,
-      primary: colors.accent,
+      primary: colors.accentText,
       notification: colors.accent,
     },
   };

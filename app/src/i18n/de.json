@@ -286,7 +286,7 @@
     },
     "allergenGruppeAllgemein": "Alle Untergruppen von {{stamm}}",
     "co2AusschliessenTitel": "CO₂-Klassen ausschließen",
-    "lieblingsgericht": "♥ Lieblingsgericht"
+    "lieblingsgericht": "Lieblingsgericht"
   },
   "schedule": {
     "einrichtungTitel": "Einrichtung",
@@ -887,15 +887,13 @@
     "standVeraltet": "Der Raumplan ist nicht auf dem aktuellen Stand",
     "frei": "frei",
     "belegt": "belegt",
-    "symbolFrei": "○",
-    "symbolBelegt": "●",
     "groesse": {
       "klein": "klein",
       "mittel": "mittel",
       "gross": "groß"
     },
     "groesseLabel": "Größe: {{groesse}}",
-    "ekey": "🔑 mit E-Key zugänglich",
+    "ekey": "mit E-Key zugänglich",
     "pruefung": "Prüfung",
     "notiz": "Hinweis: {{note}}",
     "freiBis": "frei bis {{zeit}}",
@@ -954,7 +952,6 @@
       "unbekanntHinweis": "Zur Kennung {{roomId}} führen weder der Raumplan noch die Raumliste Angaben. Prüf die Schreibweise, etwa C.E.44."
     },
     "besetzt": {
-      "symbol": "⚑",
       "gemeldet_one": "{{count}}× als besetzt gemeldet (letzte 90 Minuten)",
       "gemeldet_other": "{{count}}× als besetzt gemeldet (letzte 90 Minuten)",
       "keine": "Keine Besetzt-Meldung in den letzten 90 Minuten",
@@ -975,7 +972,7 @@
       "suchen": "In der Nähe suchen",
       "aktiv": "Nach Fußweg ab {{roomId}}",
       "entfernen": "Referenzraum entfernen",
-      "naechstgelegen": "★ Nächstgelegen",
+      "naechstgelegen": "Nächstgelegen",
       "referenz": "Dein Referenzraum",
       "fussweg": "ca. {{minuten}} Min. Fußweg",
       "allgemeineSuche": "Alle freien Räume anzeigen",
@@ -989,11 +986,6 @@
   },
   "warteschlange": {
     "titel": "Noch nicht übertragen",
-    "symbol": {
-      "wartend": "⏸",
-      "laeuft": "↻",
-      "fehlgeschlagen": "⚠"
-    },
     "zustand": {
       "wartend": "wartet auf Verbindung",
       "laeuft": "wird übertragen",

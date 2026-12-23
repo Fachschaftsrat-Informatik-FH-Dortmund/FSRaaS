@@ -7,7 +7,7 @@ import { iosTabSymbols } from '@/navigation/iosTabIcons';
 import { useQuickActionRouting } from '@/navigation/quickActions';
 import { tabIcon } from '@/navigation/tabIcons';
 import { useStartView } from '@/navigation/useStartView';
-import { useTheme } from '@/theme';
+import { RADIUS, useTheme } from '@/theme';
 import { useReducedMotion } from '@/ui/reducedMotion';
 
 // Tab-Leiste mit genau vier Bereichen (SHELL-F-060); alles Übrige liegt im
@@ -61,9 +61,13 @@ export default function TabsLayout() {
         // sonst wirkt der Titelwechsel beim Tab-Wechsel unruhig
         // (specs/platform/ux-and-theming.md, zu UX-F-170 / UX-N-030).
         animation: reducedMotion ? 'none' : 'fade', // UX-N-030
-        tabBarActiveTintColor: colors.accent,
+        // Aktiver Bereich als Akzentfläche mit dunkler Schrift: orange Schrift
+        // auf hellem Grund wäre in dieser Größe zu schwach lesbar.
+        tabBarActiveTintColor: colors.onAccent,
+        tabBarActiveBackgroundColor: colors.accent,
         tabBarInactiveTintColor: colors.textMuted,
-        tabBarStyle: { backgroundColor: colors.background, borderTopColor: colors.border },
+        tabBarStyle: { backgroundColor: colors.background, borderTopColor: colors.text, borderTopWidth: 1 },
+        tabBarItemStyle: { borderRadius: RADIUS.flaeche },
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.text,
         sceneStyle: { backgroundColor: colors.background },

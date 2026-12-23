@@ -11,7 +11,10 @@ export interface ThemeColors {
   textMuted: string;
   border: string;
   accent: string;
+  /** Schrift und Symbole auf Akzentfläche. Dunkel, weil Weiß auf #FF6600 nur 2,9:1 erreicht. */
   onAccent: string;
+  /** Akzentfarbe als Schrift oder Symbol auf dem Grund; hell abgedunkelt für 4,5:1. */
+  accentText: string;
   danger: string;
   banner: string;
   onBanner: string;
@@ -23,12 +26,13 @@ const ACCENT = '#FF6600';
 
 export const lightColors: ThemeColors = {
   background: '#FFFFFF',
-  surface: '#F2F2F7',
-  text: '#1C1C1E',
-  textMuted: 'rgba(28,28,30,0.6)',
-  border: '#C6C6C8',
+  surface: '#F1F1EF',
+  text: '#161616',
+  textMuted: '#5E5E5A',
+  border: '#C9C9C5',
   accent: ACCENT,
-  onAccent: '#FFFFFF',
+  onAccent: '#161616',
+  accentText: '#B84300',
   danger: '#B3261E',
   banner: '#3A3A3C',
   onBanner: '#FFFFFF',
@@ -37,17 +41,26 @@ export const lightColors: ThemeColors = {
 
 export const darkColors: ThemeColors = {
   background: '#000000',
-  surface: '#1C1C1E',
-  text: '#F2F2F7',
-  textMuted: 'rgba(242,242,247,0.6)',
-  border: '#38383A',
+  surface: '#1B1B1A',
+  text: '#F3F3F0',
+  textMuted: '#A3A39E',
+  border: '#3A3A38',
   accent: ACCENT,
-  onAccent: '#FFFFFF',
+  onAccent: '#161616',
+  accentText: ACCENT,
   danger: '#F2B8B5',
   banner: '#48484A',
   onBanner: '#FFFFFF',
   scrim: 'rgba(0,0,0,0.6)',
 };
+
+/**
+ * Requirement „Kantige Flächen ohne Schmuck" (Capability `ux-and-theming`).
+ * Flächen haben gerade Ecken; Bedienelemente sind um 2 dp gebrochen, damit die
+ * Kante auf dem Display nicht ausfranst. Andere Radien nur, wo die Form selbst
+ * etwas bedeutet (Auswahlpunkt) oder iOS sie für Liquid Glass vorgibt.
+ */
+export const RADIUS = { flaeche: 0, bedienelement: 2 } as const;
 
 export function colorsFor(scheme: Scheme): ThemeColors {
   return scheme === 'dark' ? darkColors : lightColors;

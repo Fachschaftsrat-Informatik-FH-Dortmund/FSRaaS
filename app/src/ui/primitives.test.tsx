@@ -31,7 +31,7 @@ describe('UX-F-130 Einheitliche Fehleranzeige über alle Ansichten', () => {
     const onPress = jest.fn();
     render(
       <MessageView
-        symbol="⚠"
+        symbol="warnung"
         title="Etwas ist schiefgelaufen"
         body="Bitte später erneut versuchen."
         action={<AppButton label="Erneut versuchen" onPress={onPress} />}
@@ -64,9 +64,9 @@ describe('UX-F-180 / UX-F-185 Höchstens eine hervorgehobene Primäraktion; zers
 
 describe('UX-F-070 Bedeutung nicht allein über Farbe', () => {
   it('der Zustand ist als Klartext erkennbar, das dekorative Symbol ist für die Barrierefreiheit ausgeblendet', () => {
-    render(<MessageView symbol="⊘" title="Keine Verbindung" />);
+    render(<MessageView symbol="offline" title="Keine Verbindung" />);
     expect(screen.getByText('Keine Verbindung')).toBeTruthy();
-    const symbol = screen.getByText('⊘', { includeHiddenElements: true });
+    const symbol = screen.getByTestId('symbol-offline', { includeHiddenElements: true });
     expect(symbol.props.importantForAccessibility).toBe('no');
   });
 

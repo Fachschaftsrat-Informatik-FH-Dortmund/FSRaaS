@@ -14,7 +14,7 @@ export function ComingSoon() {
   return (
     <Screen>
       <MessageView
-        symbol="🚧"
+        symbol="imBau"
         title={t('areas.comingSoonTitle')}
         body={t('areas.comingSoonBody')}
       />

@@ -286,7 +286,7 @@
     },
     "allergenGruppeAllgemein": "All subgroups of {{stamm}}",
     "co2AusschliessenTitel": "Exclude CO₂ classes",
-    "lieblingsgericht": "♥ Favourite dish"
+    "lieblingsgericht": "Favourite dish"
   },
   "schedule": {
     "einrichtungTitel": "Setup",
@@ -887,15 +887,13 @@
     "standVeraltet": "The room schedule is not up to date",
     "frei": "free",
     "belegt": "occupied",
-    "symbolFrei": "○",
-    "symbolBelegt": "●",
     "groesse": {
       "klein": "small",
       "mittel": "medium",
       "gross": "large"
     },
     "groesseLabel": "Size: {{groesse}}",
-    "ekey": "🔑 accessible with e-key",
+    "ekey": "accessible with e-key",
     "pruefung": "Exam",
     "notiz": "Note: {{note}}",
     "freiBis": "free until {{zeit}}",
@@ -954,7 +952,6 @@
       "unbekanntHinweis": "Neither the room schedule nor the room list knows the ID {{roomId}}. Check the spelling, e.g. C.E.44."
     },
     "besetzt": {
-      "symbol": "⚑",
       "gemeldet_one": "Reported as occupied {{count}} time (last 90 minutes)",
       "gemeldet_other": "Reported as occupied {{count}} times (last 90 minutes)",
       "keine": "No occupied reports in the last 90 minutes",
@@ -975,7 +972,7 @@
       "suchen": "Search nearby",
       "aktiv": "By walking distance from {{roomId}}",
       "entfernen": "Remove reference room",
-      "naechstgelegen": "★ Nearest",
+      "naechstgelegen": "Nearest",
       "referenz": "Your reference room",
       "fussweg": "about {{minuten}} min walk",
       "allgemeineSuche": "Show all free rooms",
@@ -989,11 +986,6 @@
   },
   "warteschlange": {
     "titel": "Not sent yet",
-    "symbol": {
-      "wartend": "⏸",
-      "laeuft": "↻",
-      "fehlgeschlagen": "⚠"
-    },
     "zustand": {
       "wartend": "waiting for connection",
       "laeuft": "sending",
