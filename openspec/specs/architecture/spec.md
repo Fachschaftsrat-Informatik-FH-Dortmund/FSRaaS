@@ -180,6 +180,14 @@ Das System muss den Quellcode nach fachlichen Bereichen schneiden, sodass Modell
 - **WHEN** ein neuer fachlicher Bereich entsteht
 - **THEN** liegen seine Modelle, sein Datenzugriff, seine Zustandshaltung und seine Bildschirme gemeinsam unter `app/src/areas/<bereich>/`
 
+### Requirement: Netzstatus im Web unter einem Unterpfad
+
+Während die Oberfläche im Browser läuft, muss die App ihre Netzverbindung an der eigenen Startseite prüfen und nicht an der Wurzel des Hosts. Herkunft: NEU.
+
+#### Scenario: Keine Seite an der Wurzel des Hosts
+- **WHEN** die Oberfläche unter einem Unterpfad ausgeliefert wird und die Wurzel des Hosts mit 404 antwortet
+- **THEN** gilt die App als verbunden und lädt ihre Daten
+
 ## Systemüberblick: Datenflüsse
 
 | Datenfluss | Weg | Begründung |

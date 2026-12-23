@@ -2,6 +2,7 @@ import NetInfo from '@react-native-community/netinfo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient, onlineManager } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
+import { Platform } from 'react-native';
 
 import { PERSIST_MAX_AGE } from '@/cache/ttl';
 import { AppError } from '@/errors/AppError';
@@ -9,6 +10,13 @@ import { schreibenGesperrt } from '@/storage/loeschsperre';
 
 // Server-Zustandsschicht (ADR 0013): TanStack Query mit AsyncStorage-Persister
 // für den Neustart-Fall (ARCH-F-100) und NetInfo als Netzstatus-Quelle.
+
+// Im Web prüft NetInfo die Erreichbarkeit an der Wurzel des Hosts. Dort liegt keine
+// Seite, wenn die Oberfläche unter einem Unterpfad ausgeliefert wird; der 404 gälte
+// als „kein Netz" und hielte jede Abfrage an. Geprüft wird deshalb die eigene Startseite.
+if (Platform.OS === 'web') {
+  NetInfo.configure({ reachabilityUrl: `${process.env.EXPO_BASE_URL ?? ''}/` });
+}
 
 // NetInfo speist den onlineManager — Grundlage für Offline-Erkennung
 // (ARCH-F-100, DATA-F-090) und die Schreib-Warteschlange (state/schreibwarteschlange.ts).
