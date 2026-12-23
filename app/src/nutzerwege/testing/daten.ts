@@ -32,6 +32,7 @@ export const ANTWORTEN = {
   '/raeume': [RAUM],
   '/raeume/laufwege': [],
   '/raeume/uebersicht': { raeume: [{ ...RAUM, zustand: 'frei', aktuellerTermin: null, naechsterTermin: null, besetztMeldungen: 0 }], standAlter },
+  '/raeume/[^/]+/belegung': { termine: [], standAlter },
   '/raumplan/termine': { termine: [], standAlter },
   '/stundenplan/studiengaenge': {
     studiengaenge: [{ kurzname: 'BEISPIEL', name: 'Beispielstudiengang Informatik', fachsemester: ['1'] }], standAlter,
