@@ -1,0 +1,43 @@
+# Dienstkonto des Backends für die Rollenpflege (INT-012, Verwaltungs-API).
+# Keine Secrets. Wird automatisch angewendet (gemountet nach /blueprints/custom).
+#
+# Bewusst kein Mitglied von „authentik Admins": Es liest Konten und ändert die
+# Mitgliedschaft allein in den beiden Verwaltungsgruppen. Das Token entsteht von
+# Hand (Verzeichnis → Tokens, Intent „API") und steht nur auf dem Server.
+version: 1
+metadata:
+  name: FSR - Dienstkonto Backend
+  labels:
+    blueprints.goauthentik.io/description: "Dienstkonto fb4-backend mit Rechten nur für die Rollenpflege"
+entries:
+  - model: authentik_rbac.role
+    id: role-backend
+    identifiers: { name: fb4-backend }
+    attrs:
+      name: fb4-backend
+      permissions:
+        - authentik_core.view_user
+
+  - model: authentik_core.group
+    identifiers: { name: FSR-Redaktion }
+    attrs: { name: FSR-Redaktion }
+    permissions:
+      - { permission: authentik_core.view_group, role: !KeyOf role-backend }
+      - { permission: authentik_core.add_user_to_group, role: !KeyOf role-backend }
+      - { permission: authentik_core.remove_user_from_group, role: !KeyOf role-backend }
+  - model: authentik_core.group
+    identifiers: { name: Moderation }
+    attrs: { name: Moderation }
+    permissions:
+      - { permission: authentik_core.view_group, role: !KeyOf role-backend }
+      - { permission: authentik_core.add_user_to_group, role: !KeyOf role-backend }
+      - { permission: authentik_core.remove_user_from_group, role: !KeyOf role-backend }
+
+  - model: authentik_core.user
+    identifiers: { username: fb4-backend }
+    attrs:
+      username: fb4-backend
+      name: Dienstkonto Backend
+      type: service_account
+      path: fsr/dienstkonten
+      roles: [!KeyOf role-backend]

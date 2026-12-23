@@ -129,12 +129,12 @@ Endzustand (Werte einsetzen, keine Anführungszeichen, kein `export`):
 ```ini
 ConnectionStrings__Fb4=Host=localhost;Port=5432;Database=fsrfb4aas;Username=fsrfb4aas;Password=<DB-Passwort aus 2.3>
 
-Authentik__Authority=https://auth.tobtech.de/application/o/fb4-app/
+Authentik__Authority=https://auth.fsrfb4.de/application/o/fb4-app/
 Authentik__Audience=fb4-app
 Authentik__RedaktionGruppe=FSR-Redaktion
 Authentik__ModerationGruppe=Moderation
 Authentik__StudierendeGruppe=FB4-Studierende
-Authentik__ManagementApiBaseUrl=https://auth.tobtech.de/api/v3/
+Authentik__ManagementApiBaseUrl=https://auth.fsrfb4.de/api/v3/
 Authentik__ManagementApiToken=<Authentik-Dienstkonto-Token>
 Annahme__SchluesselSha256=<Hash des Abrufschlüssels aus 2.10>
 ```
@@ -223,17 +223,40 @@ Gruppe `FB4-Studierende` (`Authentik__StudierendeGruppe`); `FSR-Redaktion` und
 `Moderation` schließen sie ein. Ohne die Gruppe antwortet das Backend mit 403
 (`nicht_berechtigt`), ohne Anmeldung mit 401.
 
-In Authentik einmalig:
+Die Einrichtung in Authentik (`https://auth.fsrfb4.de`) steht in drei Blueprints
+unter [`authentik/blueprints/`](authentik/blueprints/). Authentik wendet sie
+automatisch an, sobald sie im nach `/blueprints/custom` gemounteten Ordner liegen:
 
-1. Gruppe `FB4-Studierende` anlegen. Das Zugriffstoken der Anwendung `fb4-app`
-   muss sie im Claim `groups` tragen (wie bei den Verwaltungsgruppen).
-2. Konten aus der **Hochschulanmeldung** müssen die Gruppe **automatisch**
-   erhalten, z. B. über die Gruppenangabe der User-Write-Stage im
-   Enrollment-Flow dieser Quelle. Bereits vorhandene Konten prüfen und
-   nachtragen. Die App-Registrierung der Hochschule bleibt auf Studierende des
-   FB4 beschränkt.
-3. **Eigene Authentik-Konten** erhalten die Gruppe nur **von Hand** im
-   Einzelfall — ihr Enrollment-Flow darf sie nicht zuweisen.
+| Datei | Inhalt |
+|---|---|
+| `fsr-app.yaml` | Anwendung und Provider `fb4-app`, Gruppen `FSR-Redaktion` und `Moderation` |
+| `fsr-fh-anmeldung.yaml` | Gruppe `FB4-Studierende`, Quelle `microsoft` (Anmeldung über die Hochschule), Ablauf bei der ersten Anmeldung |
+| `fsr-dienstkonto.yaml` | Dienstkonto `fb4-backend` für die Rollenpflege, darf nur die Mitglieder der beiden Verwaltungsgruppen ändern |
+
+Einmalig von Hand:
+
+1. **Admin-Konto** über einen SSH-Tunnel anlegen, bevor die Adresse öffentlich
+   erreichbar ist, und einen zweiten Faktor einrichten. nginx sperrt die
+   Ersteinrichtung nach außen.
+2. **Client ID und Secret** der App-Registrierung unter *Verzeichnis → Föderation
+   und Social Login → FH Dortmund* eintragen und die Quelle aktivieren. Das
+   Secret läuft nach 12 Monaten ab und wird an derselben Stelle ersetzt. Der Slug
+   `microsoft` bleibt: Er bestimmt die bei der Hochschule hinterlegte
+   Redirect-Adresse.
+3. **Token des Dienstkontos** unter *Verzeichnis → Tokens und App-Passwörter*
+   erstellen (Benutzer `fb4-backend`, Verwendung „API-Token") und als
+   `Authentik__ManagementApiToken` eintragen (Abschnitt 2.4).
+
+Konten aus der **Hochschulanmeldung** erhalten `FB4-Studierende` bei der ersten
+Anmeldung automatisch. Die App-Registrierung bleibt auf Studierende des FB4
+beschränkt. **Eigene Authentik-Konten** erhalten die Gruppe nur **von Hand** im
+Einzelfall. Hochschulkonten sind externe Konten: Die Oberfläche von Authentik
+selbst öffnet sich für sie nicht, die Anmeldung in App und Verwaltung schon.
+
+**Adresse wechseln:** `Authentik__Authority` im Backend und `authIssuer` in
+`app/app.json` müssen dieselbe Instanz nennen. Bei einem Wechsel beide unmittelbar
+nacheinander umstellen; dazwischen lehnt das Backend neue Anmeldungen mit 401 ab.
+Alle müssen sich danach neu anmelden.
 
 Das Zugriffsprotokoll von nginx darf Abrufe dieser Daten nicht festhalten. `deploy.yml`
 ändert die nginx-Konfiguration nicht: Auf einem bestehenden Server den `map`-Block und

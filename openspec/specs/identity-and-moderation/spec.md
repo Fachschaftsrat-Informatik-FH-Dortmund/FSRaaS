@@ -270,7 +270,7 @@ Entschieden 2026-08-25 in `specs/decisions/0004-identitaet-und-anmeldung.md`:
 
 Zusätzlich kontogebunden ist der Zugang zur Verwaltungs- und Redaktionsoberfläche (Capability `admin`), dort über die Rollen aus Abschnitt „Rollen“.
 
-Das Konto entsteht über eine eigenbetriebene Authentik-Instanz als einzigen Identitätsanbieter, angebunden per OpenID Connect im Systembrowser. Authentik meldet sich seinerseits gegen den Microsoft-Mandanten der FH Dortmund an, sobald die dafür nötige App-Registrierung erteilt ist; bis dahin führt Authentik eigene Konten mit E-Mail-Verifizierung. Für App und Backend ist dieser Unterschied unsichtbar. Passwort-Replay gegen ein Hochschulsystem bleibt in beiden Fällen ausgeschlossen. Entschieden 2026-08-25, siehe `specs/decisions/0010-authentik-als-identitaetsanbieter.md`; Zielkonflikt und Abstufung siehe ADR 0004.
+Das Konto entsteht über eine eigenbetriebene Authentik-Instanz als einzigen Identitätsanbieter, angebunden per OpenID Connect im Systembrowser. Authentik meldet Studierende des FB4 seinerseits gegen den Microsoft-Mandanten der FH Dortmund an; eigene Authentik-Konten legt der FSR im Einzelfall an. Für App und Backend ist dieser Unterschied unsichtbar. Passwort-Replay gegen ein Hochschulsystem bleibt in beiden Fällen ausgeschlossen. Entschieden 2026-08-25, siehe `specs/decisions/0010-authentik-als-identitaetsanbieter.md`; Zielkonflikt und Abstufung siehe ADR 0004.
 
 ## Rollen
 
@@ -290,6 +290,4 @@ Die datenschutzrechtliche Einordnung (Rechtsgrundlage, Betroffenenrechte, Auftra
 
 ## Offene Fragen
 
-- Zeitpunkt und Ergebnis der App-Registrierung im Microsoft-Mandanten der FH Dortmund, die Authentik für die Federation benötigt — Capability `integrations`, Eintrag INT-012, Klärung durch FSR FB4 mit der Hochschul-IT. Die Umsetzung ist davon nicht blockiert, da Authentik bis dahin eigene Konten führt.
-- Ob bei aktiver Federation zuvor angelegte eigene Konten migriert oder parallel weiterbetrieben werden — offener Punkt in `specs/decisions/0010-authentik-als-identitaetsanbieter.md`.
 - Auf welches Merkmal die Erkennung massenhafter kontofreier Beiträge die „Quelle“ stützt (Netzadresse, geräteseitige Kennung oder beides) — bei Umsetzung festzulegen, unter Beachtung von Capability `security-and-privacy` und der Aufbewahrungsfrist technischer Protokolle.
