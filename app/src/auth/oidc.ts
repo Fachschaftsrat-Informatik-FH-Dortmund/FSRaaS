@@ -55,7 +55,10 @@ async function discovery(): Promise<AuthSession.DiscoveryDocument> {
   }
   // expo-auth-session hängt „/.well-known/…" an. Der Issuer endet bei Authentik auf
   // einen Schrägstrich, und den doppelten beantwortet Authentik mit 404.
-  return AuthSession.fetchDiscoveryAsync(config.authIssuer.replace(/\/+$/, ''));
+  const d = await AuthSession.fetchDiscoveryAsync(config.authIssuer.replace(/\/+$/, ''));
+  // Vor dem Aufruf schneidet expo-auth-session einen Schrägstrich am Ende ab; ohne ihn
+  // antwortet Authentik am Token-Endpunkt mit 404. Die leere Abfrage schützt ihn.
+  return { ...d, tokenEndpoint: d.tokenEndpoint?.replace(/\/$/, '/?') };
 }
 
 function toTokens(res: AuthSession.TokenResponse): OidcTokens {
