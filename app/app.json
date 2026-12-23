@@ -40,7 +40,7 @@
       "expo-dev-client",
       "expo-localization",
       "expo-asset",
-      "expo-router",
+      ["expo-router", { "sitemap": false }],
       "expo-quick-actions",
       "expo-secure-store",
       [
