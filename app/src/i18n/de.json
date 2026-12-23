@@ -1042,6 +1042,19 @@
       "hintergrundaufgabe": "Hintergrundabgleich"
     }
   },
+  "kontoLoeschen": {
+    "aktion": "Konto löschen",
+    "frage": "Dein Konto in dieser App wird dauerhaft gelöscht.\n• Deine Bewertungen zählen anonym weiter. Du kannst sie danach nicht mehr ändern oder löschen.\n• Dein Hochschulkonto bleibt bestehen.\n• Stundenplan und Semesterticket bleiben auf diesem Gerät.\nDu meldest dich zuerst neu an und bestätigst das Löschen dann im Browser.",
+    "frageVerwaltung": "Dein Konto hat eine Verwaltungsrolle. Was du in der Verwaltung geändert hast, bleibt noch bis zu zwölf Monate mit deinem Benutzernamen protokolliert.",
+    "weiter": "Weiter zum Löschen",
+    "laeuft": "Das Löschen läuft. Folge den Schritten im Browser.",
+    "geloescht": "Dein Konto ist gelöscht.",
+    "anderesKonto": "Du hast dich mit einem anderen Konto angemeldet als in der App. Es wurde nichts gelöscht.",
+    "fehler": "Dein Konto wurde nicht gelöscht. {{grund}}",
+    "besteht": "Dein Konto besteht noch, weil du das Löschen im Browser nicht bestätigt hast. Deine bisherigen Bewertungen sind aber schon anonym.",
+    "erneut": "Erneut löschen",
+    "unklar": "Es ließ sich nicht prüfen, ob dein Konto gelöscht ist. Hast du das Löschen im Browser bestätigt, ist es gelöscht. Sonst besteht es noch, und deine bisherigen Bewertungen sind anonym."
+  },
   "bewertung": {
     "stufe": {
       "1": "schlecht",

@@ -19,12 +19,13 @@ import { RadioList, SegmentedControl } from '@/ui/primitives';
 import { Screen } from '@/ui/Screen';
 import { DatenLoeschen } from '../ui/DatenLoeschen';
 import { Datenschutz } from '../ui/Datenschutz';
+import { KontoLoeschen } from '../ui/KontoLoeschen';
 
 // Einstellungen — Teilumfang von Roadmap-Schritt 2: Erscheinungsbild (SET-F-020),
 // Oberflächensprache (SET-F-100/110) und Startansicht (SET-F-160); mit Schritt 8
 // die Ticket-Helligkeit (SET-F-050). Alle wirken sofort, ohne separaten
 // Speichern-Schritt. Darunter Datenschutz, Angaben zur App und „Alle lokalen
-// Daten löschen".
+// Daten löschen" und die Kontolöschung.
 export function SettingsScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -173,6 +174,7 @@ export function SettingsScreen() {
       </View>
 
       <DatenLoeschen />
+      <KontoLoeschen />
     </Screen>
   );
 }
