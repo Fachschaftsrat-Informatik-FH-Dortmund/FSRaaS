@@ -1,1 +1,1 @@
-export { UnbekannteAdresseScreen as default } from '@/navigation/UnbekannteAdresseScreen';
+export { UnbekannteAdresseScreen as default } from '@/areas/more/screens/UnbekannteAdresseScreen';

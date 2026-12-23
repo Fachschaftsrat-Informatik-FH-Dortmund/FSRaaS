@@ -15,4 +15,4 @@ Ein veralteter oder falscher Link öffnet die englische Standardseite des Router
 
 ## Impact
 
-`app/app/+not-found.tsx`, `app/src/navigation/UnbekannteAdresseScreen.tsx`, `app/app.json`, Übersetzungen
+`app/app/+not-found.tsx`, `app/src/areas/more/screens/UnbekannteAdresseScreen.tsx`, `app/app.json`, Übersetzungen
