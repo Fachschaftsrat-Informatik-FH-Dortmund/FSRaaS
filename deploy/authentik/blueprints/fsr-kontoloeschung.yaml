@@ -1,0 +1,105 @@
+# Löschseite für das eigene Konto (Change kontoloeschung). Keine Secrets.
+# Wird automatisch angewendet (gemountet nach /blueprints/custom).
+#
+# Aufruf aus der App: /if/flow/fb4-konto-loeschen/. Der Ablauf löscht immer das im
+# Browser angemeldete Konto, nie ein anderes.
+version: 1
+metadata:
+  name: FSR - Kontoloeschung
+  labels:
+    blueprints.goauthentik.io/description: "Seite, auf der eine Person ihr eigenes Konto löscht"
+entries:
+  - model: authentik_flows.flow
+    id: flow
+    identifiers: { slug: fb4-konto-loeschen }
+    attrs:
+      name: FB4-App - Konto loeschen
+      title: Konto löschen
+      designation: unenrollment
+      authentication: require_authenticated
+
+  # Administratorkonten nicht: Sonst könnte sich der FSR aus Authentik aussperren.
+  - model: authentik_policies_expression.expressionpolicy
+    id: policy-kein-admin
+    identifiers: { name: fb4-konto-loeschen-kein-admin }
+    attrs:
+      expression: return not request.user.is_superuser
+  - model: authentik_policies.policybinding
+    identifiers:
+      order: 0
+      policy: !KeyOf policy-kein-admin
+      target: !KeyOf flow
+
+  # --- Rückfrage: zeigt, welches Konto gelöscht wird ---
+  - model: authentik_stages_prompt.prompt
+    id: prompt-konto
+    identifiers: { name: fb4-konto-loeschen-konto }
+    attrs:
+      field_key: fb4_konto
+      label: Dieses Konto wird gelöscht
+      type: text_read_only
+      required: false
+      order: 0
+      initial_value: return request.user.username
+      initial_value_expression: true
+  - model: authentik_stages_prompt.prompt
+    id: prompt-hinweis
+    identifiers: { name: fb4-konto-loeschen-hinweis }
+    attrs:
+      field_key: fb4_hinweis
+      label: Hinweis
+      type: alert_warning
+      required: false
+      order: 10
+      initial_value: >-
+        Das Löschen lässt sich nicht rückgängig machen. Dein Hochschulkonto bleibt
+        bestehen. Schließe die Seite, wenn du das Konto behalten möchtest.
+  - model: authentik_stages_prompt.prompt
+    id: prompt-bestaetigung
+    identifiers: { name: fb4-konto-loeschen-bestaetigung }
+    attrs:
+      field_key: fb4_bestaetigung
+      label: Ja, mein Konto endgültig löschen
+      type: checkbox
+      required: true
+      order: 20
+  # Ein nicht gesetzter Haken kommt als „false" an und gilt nicht als fehlend.
+  - model: authentik_policies_expression.expressionpolicy
+    id: policy-bestaetigt
+    identifiers: { name: fb4-konto-loeschen-bestaetigt }
+    attrs:
+      expression: |
+        if request.context.get("prompt_data", {}).get("fb4_bestaetigung") is True:
+            return True
+        ak_message("Bitte bestätige das Löschen mit dem Haken.")
+        return False
+  - model: authentik_stages_prompt.promptstage
+    id: stage-rueckfrage
+    identifiers: { name: fb4-konto-loeschen-rueckfrage }
+    attrs:
+      fields:
+        - !KeyOf prompt-konto
+        - !KeyOf prompt-hinweis
+        - !KeyOf prompt-bestaetigung
+      validation_policies:
+        - !KeyOf policy-bestaetigt
+
+  - model: authentik_stages_user_delete.userdeletestage
+    id: stage-loeschen
+    identifiers: { name: fb4-konto-loeschen-ausfuehren }
+
+  # Nachweis für die App: Diese Adresse wird nur nach der Löschung erreicht.
+  - model: authentik_stages_redirect.redirectstage
+    id: stage-zurueck
+    identifiers: { name: fb4-konto-loeschen-zurueck }
+    attrs:
+      mode: static
+      target_static: "fb4://auth?konto=geloescht"
+      keep_context: false
+
+  - model: authentik_flows.flowstagebinding
+    identifiers: { order: 10, stage: !KeyOf stage-rueckfrage, target: !KeyOf flow }
+  - model: authentik_flows.flowstagebinding
+    identifiers: { order: 20, stage: !KeyOf stage-loeschen, target: !KeyOf flow }
+  - model: authentik_flows.flowstagebinding
+    identifiers: { order: 30, stage: !KeyOf stage-zurueck, target: !KeyOf flow }

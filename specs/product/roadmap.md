@@ -2,9 +2,9 @@
 id: roadmap
 titel: Ausbaustufen und Umsetzungsreihenfolge
 status: accepted
-version: 0.4.3
+version: 0.4.4
 owner: FSR FB4
-last_reviewed: 2026-12-22
+last_reviewed: 2026-12-23
 related:
   - ../decisions/0012-zuschnitt-der-ersten-ausbaustufe.md
   - ../decisions/0011-monorepo-und-openapi-vertrag.md
@@ -86,7 +86,7 @@ Zur Überarbeitung des Mensaplans vom 2026-09-04 (`../../openspec/specs/canteen/
 
 Zum Umfang von Schritt 5 (2026-09-04): Die SCHED-Spec wurde nach Rücksprache mit einer studierenden Person und einem Live-Abgleich gegen FBWS auf Fassung 3.0.0 gehoben — dreizehn Anforderungen geändert, dreiundzwanzig neu (SCHED-F-460 bis F-680). Der Schritt umfasst damit rund siebzig Anforderungen und ist der bislang größte. Erwogen und verworfen wurde, den Planungsmodus als eigenen Schritt abzutrennen; Begründung der Entscheidung: die Terminkollision einer Wiederholerin zwischen zwei Fachsemestern ist dasselbe Problem wie die eines Wahlpflichtmoduls, eine Trennung würde die gemeinsame Konfliktlogik zweimal bauen. Der Schritt wird stattdessen intern in fünf Etappen abgearbeitet (reine Logik, Einrichtung, Plan, Export, Planung), jede für sich mit grünen Tests abgeschlossen.
 
-Zu Schritt 9 (umgesetzt 2026-12-22, Change `mensa-bewertungen`): Bewertungen in drei Stufen, Detailansicht, Lieblingsgerichte aus der besten Stufe und der Schalter der Benachrichtigung. Offen bleiben die Markierung massenhafter Bewertungen (IDENT-F-060), die ohne Moderationsoberfläche kein Ziel hat, und der Einstiegspunkt zur Kontolöschung (SET-F-090). Letzterer muss vor Schritt 10 stehen: Seit Bewertungen gespeichert werden, hält das Backend Daten mit Kontobezug, und die Stores verlangen die Löschung aus der App heraus.
+Zu Schritt 9 (umgesetzt 2026-12-22, Change `mensa-bewertungen`): Bewertungen in drei Stufen, Detailansicht, Lieblingsgerichte aus der besten Stufe und der Schalter der Benachrichtigung. Offen bleibt die Markierung massenhafter Bewertungen (IDENT-F-060), die ohne Moderationsoberfläche kein Ziel hat. Die Kontolöschung (SET-F-090) folgte am 2026-12-23 mit dem Change `kontoloeschung`. Vor Schritt 10 muss sie gegen die eigene Authentik-Instanz durchgespielt sein, weil die Stores die Löschung aus der App heraus verlangen.
 
 Zu Schritt 10: Die Testauflage bei Google Play (NFR-N-200: zwölf Testende über vierzehn zusammenhängende Tage) erzeugt allein zwei Wochen Vorlauf und ist bereits während Schritt 8 anzustoßen, nicht erst in Schritt 10.
 

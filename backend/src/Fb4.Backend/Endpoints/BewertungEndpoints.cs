@@ -207,7 +207,7 @@ public static class BewertungEndpoints
     }
 
     /// <summary>Die Richtlinie <see cref="AuthSetup.KontoPolicy"/> verlangt den Claim bereits.</summary>
-    static string Konto(ClaimsPrincipal person) =>
+    internal static string Konto(ClaimsPrincipal person) =>
         person.FindFirstValue("sub") is { Length: > 0 } sub
             ? sub
             : throw new ApiException(401, "unauthenticated", "Das Token nennt kein Konto.");

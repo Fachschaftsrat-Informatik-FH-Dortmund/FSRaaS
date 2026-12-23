@@ -172,6 +172,7 @@ public class ZugriffAufStundenplanUndRaumdatenNurFuerBerechtigte(TestAppFactory 
         Assert.Equal(
             [
                 "DELETE /v1/bewertungen/{bewertungId:guid}",
+                "DELETE /v1/konto/daten",
                 "GET /v1/bewertungen",
                 "POST /v1/bewertungen",
                 "PUT /v1/bewertungen/{bewertungId:guid}",
