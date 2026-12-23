@@ -15,6 +15,8 @@ den Schalter selbst.
 - Dunkle Schrift auf Orange; orange Schrift auf hellem Grund wird abgedunkelt.
 - Eingabefelder, Schalter und Kästchen kommen aus gemeinsamen Bausteinen.
 - Mensaplan an Schließtagen: Grund zuerst, dazu ein Sprung zum Wiedereröffnungstag.
+- Soest zeigt den eigenen Speiseplan statt den der Galerie; Mensanamen mit Umlauten.
+- Tests spielen die wichtigsten Nutzerwege durch die ganze App.
 - Die Einrichtung des Stundenplans spricht von „Studiengang" statt von „Endpunkt".
 
 ## Capabilities
@@ -28,8 +30,9 @@ keine
 - `ux-and-theming`: Gestaltungslinie, Symbole, Kontrast, Bedienelemente
 - `canteen`: Leerzustand an Schließtagen
 - `schedule`: verständliche Bezeichnungen in der Einrichtung
+- `quality-and-testing`: durchgespielte Nutzerwege
 
 ## Impact
 
-Alle Ansichten der App und der Verwaltung, nur Darstellung und Texte. Kein Vertrag,
-keine Migration. Liquid Glass unter iOS 26 behält seine vorgegebenen Formen.
+Alle Ansichten der App und der Verwaltung, vor allem Darstellung und Texte. Kein Vertrag.
+Eine Migration berichtigt Mensa-Stammdaten. Liquid Glass unter iOS 26 behält seine vorgegebenen Formen.

@@ -2,6 +2,8 @@
 
 - [x] 1.1 Farben, `RADIUS`, Symbolzuordnung und gemeinsame Bedienelemente
 - [x] 1.2 Tests über den ganzen Quelltext und für Kontraste
+- [x] 1.3 Mensa-Stammdaten berichtigt, Migration gegen PostgreSQL 15 geprüft
+- [x] 1.4 Durchgespielte Nutzerwege als Jest-Tests
 
 ## 2. Bereiche
 

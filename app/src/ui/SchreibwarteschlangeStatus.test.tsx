@@ -67,7 +67,8 @@ describe('Status der Offline-Warteschlange einsehbar', () => {
     });
 
     expect(await screen.findByText('Noch nicht übertragen')).toBeTruthy();
-    expect(screen.getByText('⏸ Vorgang A · wartet auf Verbindung')).toBeTruthy();
+    expect(screen.getByText('Vorgang A · wartet auf Verbindung')).toBeTruthy();
+    expect(screen.getByTestId('symbol-wartet', { includeHiddenElements: true })).toBeTruthy();
 
     await act(async () => {
       onlineManager.setOnline(true);
@@ -87,7 +88,8 @@ describe('Manuelle Entscheidung bei dauerhaft fehlgeschlagenem Schreibvorgang', 
     });
     await ruhe();
 
-    expect(await screen.findByText('⚠ Vorgang B · fehlgeschlagen')).toBeTruthy();
+    expect(await screen.findByText('Vorgang B · fehlgeschlagen')).toBeTruthy();
+    expect(screen.getByTestId('symbol-warnung', { includeHiddenElements: true })).toBeTruthy();
 
     ergebnis = async () => 'ok';
     fireEvent.press(screen.getByRole('button', { name: 'Erneut versuchen' }));

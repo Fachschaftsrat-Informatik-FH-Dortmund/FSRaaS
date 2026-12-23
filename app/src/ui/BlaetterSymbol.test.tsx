@@ -13,8 +13,8 @@ describe('Einheitliche Blätter-Symbole', () => {
         <BlaetterSymbol richtung="vor" />
       </ThemeProvider>,
     );
-    expect(screen.getByText('chevron-back')).toBeTruthy();
-    expect(screen.getByText('chevron-forward')).toBeTruthy();
+    expect(screen.getByText('chevron-back-sharp')).toBeTruthy();
+    expect(screen.getByText('chevron-forward-sharp')).toBeTruthy();
   });
 
   it('blendet ein nicht auslösbares Blätter-Element ab, ohne das Symbol zu wechseln', () => {
@@ -24,7 +24,7 @@ describe('Einheitliche Blätter-Symbole', () => {
         <BlaetterSymbol richtung="zurueck" aus />
       </ThemeProvider>,
     );
-    const [aktiv, aus] = screen.getAllByText('chevron-back');
+    const [aktiv, aus] = screen.getAllByText('chevron-back-sharp');
     expect(aus!.props.color).not.toEqual(aktiv!.props.color);
   });
 });

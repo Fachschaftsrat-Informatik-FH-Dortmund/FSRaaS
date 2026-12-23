@@ -50,6 +50,9 @@ export const SYMBOLE = {
   nichtGewaehlt: 'square-outline',
   laeuft: 'play-sharp',
   pruefung: 'school-sharp',
+  links: 'link-sharp',
+  einstellungen: 'settings-sharp',
+  verwaltung: 'shield-sharp',
 } as const satisfies Record<string, IoniconsIconName>;
 
 export type SymbolName = keyof typeof SYMBOLE;

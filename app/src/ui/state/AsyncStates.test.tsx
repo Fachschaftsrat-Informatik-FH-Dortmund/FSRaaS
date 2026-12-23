@@ -237,7 +237,7 @@ describe('Alter eines veralteten Raumplan-Stands anzeigen', () => {
       </AsyncStates>,
     );
     expect(screen.getByText(NEXT_STEP)).toBeTruthy();
-    expect(screen.getByText(/⊘/)).toBeTruthy();
+    expect(screen.getByTestId('symbol-uhrzeit', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByText(/Stand/)).toBeTruthy();
   });
 });
