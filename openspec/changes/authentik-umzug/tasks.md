@@ -7,7 +7,9 @@
 ## 2. Umstellung
 
 - [x] 2.1 `authIssuer`, Vorlage der Umgebungsdatei, Runbook
-- [ ] 2.2 Backend auf `auth.fsrfb4.de` umstellen, Dienstkonto eintragen
+- [x] 2.2 Backend auf `auth.fsrfb4.de` umstellen, Dienstkonto eintragen
+- [x] 2.3 Discovery-Adresse und Rücksprung der Verwaltungsoberfläche berichtigen
+- [ ] 2.4 Erlaubte Anmeldearten der Anwendung `fb4-app` in Authentik setzen
 
 ## 3. Prüfungen
 

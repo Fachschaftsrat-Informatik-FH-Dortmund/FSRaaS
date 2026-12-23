@@ -29,7 +29,8 @@ Keine.
 
 ## Impact
 
-- `app/app.json` (`authIssuer`), `deploy/fsrfb4aas.env.example`, `deploy/README.md`.
+- `app/app.json` (`authIssuer`), `app/src/auth/oidc.ts` (Adressen der Anmeldung),
+  `deploy/fsrfb4aas.env.example`, `deploy/README.md`.
 - `deploy/authentik/blueprints/`.
 - Alle müssen sich nach der Umstellung neu anmelden. Einträge im
   Verwaltungsprotokoll behalten die Konto-Kennungen der alten Instanz.
