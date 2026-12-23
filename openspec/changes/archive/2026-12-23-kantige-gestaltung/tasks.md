@@ -7,11 +7,11 @@
 
 ## 2. Bereiche
 
-- [ ] 2.1 Stundenplan samt Einrichtung und Planungsmodus
-- [ ] 2.2 Mensaplan, News und Raumsuche
-- [ ] 2.3 Verwaltung, Einstellungen, Mehr, Semesterticket, Zustimmung und Anmeldung
+- [x] 2.1 Stundenplan samt Einrichtung und Planungsmodus
+- [x] 2.2 Mensaplan, News und Raumsuche
+- [x] 2.3 Verwaltung, Einstellungen, Mehr, Semesterticket, Zustimmung und Anmeldung
 
 ## 3. Abschluss
 
-- [ ] 3.1 App im Browser hell und dunkel durchspielen
-- [ ] 3.2 Jest, tsc, ESLint, spec-check, `openspec validate`
+- [x] 3.1 App im Browser hell und dunkel durchspielen
+- [x] 3.2 Jest, tsc, ESLint, spec-check, `openspec validate`

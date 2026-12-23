@@ -1156,7 +1156,7 @@ export function TerminKachel({
       ) : null}
       {!nurSymbole && schluesse.length > 0 ? (
         <SchlussZeile>
-          {schluesse.map((s) => (
+          {[...new Map(schluesse.map((s) => [s.text, s])).values()].map((s) => (
             <View key={s.text} style={styles.kachelSymbolZeile}>
               <AppSymbol name={s.symbol} size={13} color={textfarbe} />
               <Text style={[styles.kachelZeile, styles.kachelSymbolText, { color: textfarbe }]} numberOfLines={2}>
@@ -1256,7 +1256,7 @@ const styles = StyleSheet.create({
   kachelSymbolText: { flexShrink: 1 },
   kachelTitel: { fontSize: 14, fontWeight: '700' },
   kachelTitelZeile: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
-  kachelTitelStamm: { flexShrink: 1 },
+  kachelTitelStamm: { flexShrink: 1, minWidth: 0 },
   kachelTitelEndzahl: { flexShrink: 0 },
   kachelZeile: { fontSize: 12 },
 });

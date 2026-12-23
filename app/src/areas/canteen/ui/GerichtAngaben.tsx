@@ -14,12 +14,20 @@ const KLIMATELLER_KLASSE = 'A';
  * Komponente ist der Name, die weiteren sind Beiwerk. Ohne Komponenten steht die
  * Bezeichnung.
  */
-export function GerichtName({ gericht: g, style }: { gericht: Gericht; style?: StyleProp<ViewStyle> }) {
+export function GerichtName({
+  gericht: g,
+  style,
+  gross = false,
+}: {
+  gericht: Gericht;
+  style?: StyleProp<ViewStyle>;
+  gross?: boolean;
+}) {
   const { colors } = useTheme();
   const [name, ...beiwerk] = g.komponenten && g.komponenten.length > 0 ? g.komponenten : [g.bezeichnung];
   return (
     <View style={[styles.name, style]}>
-      <Text style={[styles.bezeichnung, { color: colors.text }]}>{name}</Text>
+      <Text style={[styles.bezeichnung, gross && styles.gross, { color: colors.text }]}>{name}</Text>
       {beiwerk.length > 0 ? (
         <Text style={[styles.beiwerk, { color: colors.textMuted }]}>{beiwerk.join(', ')}</Text>
       ) : null}
@@ -92,6 +100,7 @@ export function AllergeneZusatzstoffe({ gericht: g }: { gericht: Gericht }) {
 
 const styles = StyleSheet.create({
   name: { gap: 2 },
+  gross: { fontSize: 24, lineHeight: 30 },
   bezeichnung: { fontSize: 17, fontWeight: '700' },
   beiwerk: { fontSize: 13 },
   co2Zeile: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },

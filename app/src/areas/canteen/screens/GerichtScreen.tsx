@@ -21,7 +21,8 @@ import { useBewertungen, useEigeneBewertung, useEigeneBewertungenAbgleich } from
 import { ART_LOESCHEN, type BewertungsAuftrag, type Stufe } from '../eigeneBewertungen';
 import { dekodiere } from '../gerichtRoute';
 import { benachrichtigungBerechtigungAnfragen, benachrichtigungErlaubt } from '../notifications';
-import { preisText } from '../preise';
+import { preisFuer, preisText } from '../preise';
+import { priceGroups } from '../priceGroup';
 import {
   fuehreLieblingsgerichtAbgleichAus,
   lieblingsgerichtAbgleichRegistrieren,
@@ -63,16 +64,25 @@ function Inhalt({ gericht: g, mensaId, datum }: { gericht: Gericht; mensaId: str
   return (
     <View style={styles.inhalt}>
       <View style={styles.block}>
-        <GerichtName gericht={g} />
+        <GerichtName gericht={g} gross />
         <Kennzeichnungen gericht={g} />
         <Co2Angabe klasse={g.co2Klasse} />
-        <Text style={[styles.preise, { color: colors.text }]}>
-          {t('mensa.preise', {
+        <View
+          accessible
+          accessibilityLabel={t('mensa.preise', {
             studierende: preisText(g.preisStudierende),
             mitarbeitende: preisText(g.preisMitarbeitende),
             gaeste: preisText(g.preisGaeste),
           })}
-        </Text>
+          style={[styles.preise, { borderColor: colors.border }]}
+        >
+          {priceGroups.map((gruppe) => (
+            <View key={gruppe} style={styles.preisSpalte}>
+              <Text style={[styles.preis, { color: colors.text }]}>{preisText(preisFuer(g, gruppe))}</Text>
+              <Text style={[styles.preisGruppe, { color: colors.textMuted }]}>{t(`priceGroup.${gruppe}`)}</Text>
+            </View>
+          ))}
+        </View>
         <AllergeneZusatzstoffe gericht={g} />
       </View>
       <Gemeinschaft schluessel={g.schluessel} mensaId={mensaId} datum={datum} />
@@ -318,7 +328,10 @@ function Eigene({ gericht: g }: { gericht: Gericht }) {
 const styles = StyleSheet.create({
   inhalt: { gap: 20 },
   block: { gap: 8 },
-  preise: { fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  preise: { flexDirection: 'row', borderTopWidth: 1, borderBottomWidth: 1, paddingVertical: 10, marginVertical: 6 },
+  preisSpalte: { flex: 1, gap: 2 },
+  preis: { fontSize: 18, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  preisGruppe: { fontSize: 13 },
   klein: { fontSize: 13 },
   reihe: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   tasten: { flexDirection: 'row', gap: 8 },

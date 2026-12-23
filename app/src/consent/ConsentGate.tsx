@@ -35,7 +35,7 @@ export function ConsentGate({ children }: { children: ReactNode }) {
   if (status === 'undecided') {
     return (
       // Rollbar nur für den Fall großer Schrift auf kleinen Geräten.
-      <Screen scroll>
+      <Screen scroll ohneKopfzeile>
         <MessageView
           title={t('consent.title')}
           body={t('consent.intro')}

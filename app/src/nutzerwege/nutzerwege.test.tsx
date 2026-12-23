@@ -2,8 +2,8 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 
-import { erscheint, meldeAn, starteApp, tippe, tippeText } from './app';
-import { ANTWORTEN } from './daten';
+import { erscheint, meldeAn, starteApp, tippe, tippeText } from './testing/app';
+import { ANTWORTEN } from './testing/daten';
 
 jest.unmock('expo-router');
 // Ohne Anmeldedienst in der Konfiguration bliebe der Stundenplan gesperrt.

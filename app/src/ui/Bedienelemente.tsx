@@ -42,13 +42,15 @@ export function Auswahlpunkt({ an }: { an: boolean }) {
 
 /** Schalter in den Farben der App statt in der Voreinstellung der Plattform. */
 export function AppSwitch(props: SwitchProps) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
+  // Immer hell: In der Grundfarbe des Dunkelmodus wäre der Knopf unsichtbar.
+  const knopf = scheme === 'dark' ? colors.text : colors.background;
   // Nur im Web: react-native-web färbt den eingeschalteten Knopf sonst türkis.
-  const web = { activeThumbColor: colors.background } as object;
+  const web = { activeThumbColor: knopf } as object;
   return (
     <Switch
       trackColor={{ false: colors.textMuted, true: colors.accent }}
-      thumbColor={colors.background}
+      thumbColor={knopf}
       ios_backgroundColor={colors.textMuted}
       {...web}
       {...props}

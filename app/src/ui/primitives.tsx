@@ -210,8 +210,12 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   segmentGroupIos: { borderRadius: 999, padding: 3, gap: 2 },
+  // Breite nach Textlänge: Bei gleichen Anteilen liefe „Systemsprache“ auf
+  // schmalen Geräten über.
   segment: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 'auto',
     minHeight: HIT,
     paddingHorizontal: 6,
     alignItems: 'center',
@@ -231,7 +235,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   radioLabel: { fontSize: 16, flex: 1 },
-  message: { flex: 1, alignItems: 'flex-start', justifyContent: 'center', padding: 24, gap: 8 },
+  message: { flex: 1, alignItems: 'flex-start', justifyContent: 'center', paddingVertical: 24, gap: 8 },
   title: { fontSize: 22, fontWeight: '700' },
   body: { fontSize: 16, lineHeight: 23 },
   action: { marginTop: 12 },

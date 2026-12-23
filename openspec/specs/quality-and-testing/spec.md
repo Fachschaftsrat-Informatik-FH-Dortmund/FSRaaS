@@ -140,6 +140,14 @@ Das System sollte zu jedem veröffentlichten Stand eine Softwarestückliste erze
 - **WHEN** ein Release veröffentlicht wird
 - **THEN** liegt eine SBOM (SPDX-Export aus dem GitHub Dependency Graph) als Release-Artefakt bei
 
+### Requirement: Durchgespielte Nutzerwege
+
+Das System muss die wichtigsten Wege der Nutzerin automatisiert durch die vollständige App nachweisen, über den echten Router und nur mit ersetztem Netz: den ersten Start mit allen Bereichen, die Einrichtung des Stundenplans und den Weg zum Speiseplan. Herkunft: NEU. Entschieden 2026-12-23: Tests einzelner Ansichten ersetzen den Router und bemerken deshalb nicht, wenn ein Weg zwischen zwei Ansichten abreißt.
+
+#### Scenario: Weg reißt ab
+- **WHEN** eine Änderung dazu führt, dass eine Ansicht auf einem dieser Wege nicht mehr erreichbar ist
+- **THEN** schlägt der Test in der CI fehl
+
 ## Teststufen und Ausnahmen
 
 | Stufe | Gehört hinein | Gehört nicht hinein |

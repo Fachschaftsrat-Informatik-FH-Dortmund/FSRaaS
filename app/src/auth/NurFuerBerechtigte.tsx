@@ -96,5 +96,5 @@ export function NurFuerBerechtigte({
 }
 
 const styles = StyleSheet.create({
-  fehler: { fontSize: 14, paddingHorizontal: 24, marginTop: 12 },
+  fehler: { fontSize: 14, marginTop: 12 },
 });
