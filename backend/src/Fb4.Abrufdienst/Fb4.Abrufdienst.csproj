@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Fb4.Abrufdienst</RootNamespace>
+    <AssemblyName>Fb4.Abrufdienst</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="9.0.20" />
+  </ItemGroup>
+
+  <!-- Die aus dem Vertrag erzeugten Typen als verlinkte Datei: keine Referenz auf
+       das Backend, sonst zöge der Dienst dessen Abhängigkeiten mit. -->
+  <ItemGroup>
+    <Compile Include="../Fb4.Backend/Contract/Generated/Contract.cs" Link="Contract/Contract.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Fb4.Abrufdienst.Tests" />
+    <InternalsVisibleTo Include="Fb4.Backend.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -268,7 +268,8 @@ die `access_log`-Zeile aus `nginx-fsrfb4aas.conf` von Hand übernehmen, dann
 Stundenplan- und Raumdaten holt das Backend nicht selbst: Ein Abrufdienst liefert
 sie über `PUT /v1/annahme/stundenplan` und `PUT /v1/annahme/raumplan` (stündlich,
 je höchstens 10 MB) und weist sich mit dem Kopf `X-Abruf-Schluessel` aus. Der
-Schlüssel berechtigt nur zum Liefern.
+Schlüssel berechtigt nur zum Liefern. Einrichtung und Betrieb des Dienstes:
+[`abrufdienst/README.md`](abrufdienst/README.md).
 
 ```bash
 # 1. Schlüssel erzeugen (256 Bit Zufall)
@@ -296,6 +297,23 @@ der Job `annahme-ueberwachung` auf `"succeeded": false` und im Journal ein Fehle
 nginx lässt Rümpfe bis 10 MB zu (`client_max_body_size 10m` in
 `nginx-fsrfb4aas.conf`). Meldet der Abrufdienst 413, fehlt die Zeile auf dem
 Server — `deploy.yml` ändert die nginx-Konfiguration nicht.
+
+### 2.11 Testkonto für die Store-Prüfung (ADR 0022)
+
+Apple und Google prüfen auch, was hinter der Anmeldung liegt. Vor der Einreichung
+in Authentik:
+
+1. Gruppe `Store-Pruefung` anlegen (`Authentik__TestkontoGruppe`).
+2. Ein eigenes Authentik-Konto anlegen und **nur** dieser Gruppe zuweisen. Es darf
+   keine zweite Stufe der Anmeldung verlangen, sonst kommen die Prüfenden nicht hinein.
+3. Benutzername und Passwort nur in App Store Connect und in der Play Console
+   hinterlegen, nie im Repo.
+
+Das Konto sieht ausschließlich erfundene Stundenplan-, Prüfungs- und Raumdaten.
+Trägt es versehentlich weitere Gruppen, gelten diese im Backend nicht. Nach der
+Prüfung das Konto deaktivieren und vor der nächsten Einreichung wieder freigeben.
+Die Prüfenden können das Konto in der App auch löschen (Abschnitt 2.12). Fehlt es
+danach, mit denselben Zugangsdaten und derselben Gruppe neu anlegen.
 
 ### 2.12 Authentik: Löschseite für Konten
 

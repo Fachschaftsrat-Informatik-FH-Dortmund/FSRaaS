@@ -12,6 +12,7 @@ type Extra = {
   authRedaktionGruppe?: string;
   authModerationGruppe?: string;
   authStudierendeGruppe?: string;
+  authTestkontoGruppe?: string;
 };
 
 const extra = (Constants.expoConfig?.extra ?? {}) as Extra;
@@ -43,6 +44,9 @@ export const config = {
 
   /** Authentik-Gruppe der Berechtigung „FB4-Angehörige" (ADR 0022). */
   authStudierendeGruppe: extra.authStudierendeGruppe ?? 'FB4-Studierende',
+
+  /** Authentik-Gruppe des Testkontos der Store-Prüfung; das Backend liefert ihm Beispieldaten. */
+  authTestkontoGruppe: extra.authTestkontoGruppe ?? 'Store-Pruefung',
 } as const;
 
 if (!/^https:\/\//.test(config.apiBaseUrl)) {

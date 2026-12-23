@@ -738,6 +738,22 @@ Das System muss die Quelle als nicht erreichbar ausweisen, sobald die letzte Lie
 - **WHEN** kein Schlüssel konfiguriert ist
 - **THEN** meldet der Health-Check keinen Fehler der Annahme
 
+### Requirement: Benachrichtigung bei ausbleibenden Lieferungen
+
+Falls der Health-Check die Annahme als fehlgeschlagen meldet oder nicht antwortet, muss das System den FSR benachrichtigen, ohne dass jemand nachsieht: Eine zeitgesteuerte Prüfung legt dafür ein Issue im Projekt-Repo an, solange noch keines offen ist, und schließt es, sobald die Lieferungen wieder ankommen. Herkunft: NEU, Change `abrufdienst`, 2026-12-22 (ADR 0022).
+
+#### Scenario: Lieferungen bleiben aus
+- **WHEN** der Health-Check die Annahme als fehlgeschlagen meldet und kein Issue dazu offen ist
+- **THEN** entsteht ein Issue
+
+#### Scenario: Ausfall dauert an
+- **WHEN** bereits ein Issue dazu offen ist
+- **THEN** entsteht kein weiteres
+
+#### Scenario: Wieder in Ordnung
+- **WHEN** der Health-Check die Annahme wieder als erfolgreich meldet
+- **THEN** wird das offene Issue geschlossen
+
 ### Requirement: Eine Bewertung je Konto, Gericht und Kalendertag
 
 Das Backend muss sicherstellen, dass je Konto, Gericht und Kalendertag höchstens eine Bewertung besteht, auch bei gleichzeitig eintreffenden Anfragen. Der Kalendertag ergibt sich aus dem Auslösezeitpunkt auf dem Gerät in der Zeitzone Europe/Berlin. Ein Zeitpunkt in der Zukunft gilt als Eingangszeitpunkt, einer von vor mehr als acht Tagen wird abgelehnt. Herkunft: NEU, Change `mensa-bewertungen`, 2026-12-22.
@@ -773,6 +789,26 @@ Das Backend muss einem Konto die jeweils letzte eigene Bewertung je Gericht ausl
 #### Scenario: Eigene Bewertungen auf einem neuen Gerät
 - **WHEN** sich eine Person auf einem weiteren Gerät anmeldet und ihre Bewertungen abruft
 - **THEN** liefert das Backend je bewertetem Gericht ihre letzte Bewertung und keine eines anderen Kontos
+
+### Requirement: Beispieldaten für das Testkonto der Store-Prüfung
+
+Das System muss dem Testkonto der Store-Prüfung auf allen geschützten Lese-Endpunkten ausschließlich erfundene Beispieldaten ausliefern, unabhängig davon, ob ein echter Bestand vorliegt. Die Beispieldaten müssen als solche erkennbar sein und dürfen keine echten Lehrenden, Module oder Räume enthalten. Schreibvorgänge des Testkontos auf Raumdaten muss es bestätigen, ohne sie zu speichern. Ein geschützter Endpunkt ohne Beispieldaten muss dem Testkonto mit 403 antworten. Herkunft: NEU, Change `store-testkonto`, 2026-12-22 (ADR 0022).
+
+#### Scenario: Abruf mit echtem Bestand
+- **WHEN** das Testkonto Stundenplan- oder Raumdaten abruft und ein echter Bestand vorliegt
+- **THEN** enthält die Antwort nur Beispieldaten
+
+#### Scenario: Stimmige Beispieldaten
+- **WHEN** das Testkonto Stundenplan, Raumübersicht und Tagesbelegung abruft
+- **THEN** ist ein Raum genau dann belegt, wenn die Beispieltermine ihn zu dieser Zeit belegen
+
+#### Scenario: Prüfungstermine bleiben stehen
+- **WHEN** das Testkonto den Prüfungsbestand an zwei Tagen desselben Monats abruft
+- **THEN** sind Termine und Änderungszeitpunkt gleich
+
+#### Scenario: Besetzt-Meldung des Testkontos
+- **WHEN** das Testkonto einen Beispielraum als besetzt meldet
+- **THEN** bestätigt das Backend die Meldung und speichert nichts
 
 ### Requirement: Trennen der Bewertungen vom Konto
 

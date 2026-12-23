@@ -1,0 +1,84 @@
+name: Annahme-Überwachung
+
+# Requirement „Benachrichtigung bei ausbleibenden Lieferungen": fragt den
+# Health-Check ab, legt ein Issue an und schließt es wieder. Ohne Checkout und
+# ohne fremde Actions.
+#
+# Das Repo ist öffentlich: Der Fehlertext aus /health kommt nicht ins Issue.
+
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+concurrency:
+  group: annahme-ueberwachung
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      HEALTH_URL: https://api.fb4.it/health
+      TITEL: "Lieferungen des Abrufdienstes bleiben aus"
+      LABEL: annahme-ueberwachung
+    steps:
+      - name: Health-Check auswerten und Issue führen
+        run: |
+          set -euo pipefail
+
+          antwort=""
+          for versuch in 1 2 3 4 5; do
+            if antwort=$(curl -fsS --max-time 20 "$HEALTH_URL") &&
+               jq -e '.jobs | type == "array"' <<<"$antwort" >/dev/null; then
+              break
+            fi
+            antwort=""
+            if [ "$versuch" -lt 5 ]; then sleep 60; fi
+          done
+
+          if [ -z "$antwort" ]; then
+            zustand=unerreichbar
+          else
+            zustand=$(jq -r '
+              [.jobs[] | select(.job == "annahme-ueberwachung")][0]
+              | if .succeeded == true then "ok"
+                elif .succeeded == false then "fehler"
+                else "fehlt" end' <<<"$antwort")
+          fi
+          echo "Zustand: $zustand"
+
+          # Job noch nicht gelaufen oder nicht eingerichtet: nichts tun.
+          if [ "$zustand" = fehlt ]; then exit 0; fi
+
+          offen=$(gh issue list --state open --label "$LABEL" --limit 50 --json number,title |
+            jq -r --arg titel "$TITEL" '[.[] | select(.title == $titel)][0].number // empty')
+
+          if [ "$zustand" = ok ]; then
+            if [ -n "$offen" ]; then
+              gh issue close "$offen" --comment "Die Lieferungen kommen wieder an."
+            fi
+            exit 0
+          fi
+
+          if [ -n "$offen" ]; then
+            echo "Issue #$offen ist bereits offen."
+            exit 0
+          fi
+
+          if [ "$zustand" = unerreichbar ]; then
+            befund="Der Health-Check des Backends antwortet nicht."
+          else
+            befund="Der Health-Check meldet die Annahme als fehlgeschlagen: Seit über 24 Stunden fehlt eine Lieferung, oder die Annahme ist falsch eingerichtet."
+          fi
+          gh label create "$LABEL" --force --color B60205 --description "Ausbleibende Lieferungen"
+          gh issue create --title "$TITEL" --label "$LABEL" --body "$befund
+
+          Zum Eingrenzen das Protokoll des Backend-Servers ansehen und dann das des Abrufdienstes, siehe \`deploy/abrufdienst/README.md\` (Abschnitte „Protokoll ansehen“ und „Fehlerbilder“).
+
+          Dieses Issue schließt sich selbst, sobald die Lieferungen wieder ankommen."
