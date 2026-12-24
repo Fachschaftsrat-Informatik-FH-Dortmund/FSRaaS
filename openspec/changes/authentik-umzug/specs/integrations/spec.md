@@ -11,7 +11,7 @@ Trägt das Konto, das für das Verfassen von Mensa-Bewertungen (RATE), die E-Key
 OpenID Connect, Authorization-Code-Fluss mit PKCE, Redirect über den Systembrowser. Die Instanz läuft eigenbetrieben auf demselben Hetzner-VPS wie INT-008; Issuer ist `https://auth.fsrfb4.de/application/o/fb4-app/`, Client-Kennung `fb4-app` (öffentlicher Client), Scopes `openid profile email offline_access`. Die Anbindung an die Hochschule erfolgt **nicht** aus der App, sondern als Upstream-Federation innerhalb von Authentik gegen den Microsoft-Mandanten der FH Dortmund. Für App und Backend ist dieser Upstream unsichtbar. Ausdrücklich ausgeschlossen bleibt jede Nachbildung eines Formular-Logins gegen ein Hochschulsystem, wie sie beide Alt-Apps praktizieren (INT-006, INT-017) — siehe Capability `security-and-privacy`.
 
 **Adressen der Anmeldung**
-Die Discovery liegt unter `https://auth.fsrfb4.de/application/o/fb4-app/.well-known/openid-configuration`; einen doppelten Schrägstrich vor `.well-known` beantwortet Authentik mit 404, ebenso den Token-Endpunkt `https://auth.fsrfb4.de/application/o/token/` ohne den abschließenden Schrägstrich. Rücksprung der nativen App ist `fb4://auth`, Rücksprung der Verwaltungsoberfläche im Browser `https://api.fb4.it/admin/` mit abschließendem Schrägstrich. Beide sind in Authentik als exakte Redirect-Adressen hinterlegt.
+Die Discovery liegt unter `https://auth.fsrfb4.de/application/o/fb4-app/.well-known/openid-configuration`; einen doppelten Schrägstrich vor `.well-known` beantwortet Authentik mit 404, ebenso den Token-Endpunkt `https://auth.fsrfb4.de/application/o/token/` ohne den abschließenden Schrägstrich. Rücksprung der nativen App ist `fb4://auth`, Rücksprung der Verwaltungsoberfläche im Browser `https://api.fb4.it/admin/` mit abschließendem Schrägstrich. Beide sind in Authentik als exakte Redirect-Adressen hinterlegt. Beim Abmelden muss auch die Sitzung bei Authentik enden, danach leitet Authentik zurück; dafür sind `fb4://auth` und `https://api.fb4.it/admin/` zusätzlich als Rücksprung nach der Abmeldung hinterlegt.
 
 **Anmeldung über die Hochschule**
 Die Quelle trägt in Authentik den Slug `microsoft`; daraus folgt die bei der Hochschule hinterlegte Redirect-Adresse `https://auth.fsrfb4.de/source/oauth/callback/microsoft/`. Die App-Registrierung ist auf Studierende des FB4 beschränkt. Bei der ersten Anmeldung muss Authentik ein eigenes Konto anlegen und ihm die Gruppe `FB4-Studierende` zuweisen. Ein bestehendes Konto darf es dabei nicht allein wegen gleicher E-Mail-Adresse oder gleichen Benutzernamens verknüpfen. Vom Hochschulkonto kommen Kennung, Name und E-Mail-Adresse; Gruppen der Hochschule werden nicht abgefragt.
@@ -54,6 +54,14 @@ Die Verwaltungsoberfläche listet Konten mit bestehender Rolle über den Gruppen
 #### Scenario: Anmeldung in der Verwaltungsoberfläche
 - **WHEN** sich eine Person im Browser an der Verwaltungsoberfläche anmeldet
 - **THEN** führt der Rücksprung auf die ausgelieferte Oberfläche unter `/admin/`, und die Anmeldung wird dort abgeschlossen
+
+#### Scenario: Abmeldung in der Verwaltungsoberfläche
+- **WHEN** sich eine Person in der Verwaltungsoberfläche abmeldet und danach erneut anmeldet
+- **THEN** führt Authentik nach der Abmeldung zur Oberfläche zurück, und die neue Anmeldung fragt wieder nach dem Konto
+
+#### Scenario: Anmelden bei noch offenem Abmeldefenster
+- **WHEN** eine Person in der Verwaltungsoberfläche auf „Anmelden“ klickt, während das Fenster der Abmeldung noch offen ist
+- **THEN** schließt die Oberfläche dieses Fenster und öffnet die Anmeldung
 
 #### Scenario: Erste Anmeldung über die Hochschule
 - **WHEN** sich eine Person erstmals über die Hochschule anmeldet

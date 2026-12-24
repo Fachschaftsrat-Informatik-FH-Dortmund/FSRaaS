@@ -83,6 +83,7 @@ export async function signInInteractive({ erneut = false }: { erneut?: boolean }
     usePKCE: true,
     ...(erneut ? { prompt: AuthSession.Prompt.Login } : {}),
   });
+  abmeldefensterSchliessen?.();
   const result = await request.promptAsync(d);
   if (result.type === 'dismiss' || result.type === 'cancel') {
     throw new AppError({ kind: 'auth', message: ANMELDUNG_ABGEBROCHEN, retryable: true });
@@ -109,6 +110,9 @@ export async function refreshTokens(refreshToken: string): Promise<OidcTokens> {
   return toTokens(token);
 }
 
+/** Schließt ein noch offenes Abmeldefenster; nur im Web gesetzt. */
+let abmeldefensterSchliessen: (() => void) | null = null;
+
 /** IDENT-F-140: serverseitige Abmeldung beim Identitätsanbieter (RP-Initiated Logout). */
 export async function endSession(idToken: string | undefined): Promise<void> {
   const d = await discovery();
@@ -118,7 +122,27 @@ export async function endSession(idToken: string | undefined): Promise<void> {
     client_id: config.authClientId,
   });
   if (idToken) params.set('id_token_hint', idToken);
-  await WebBrowser.openAuthSessionAsync(`${d.endSessionEndpoint}?${params.toString()}`, redirectUri);
+  abmeldefensterSchliessen?.();
+  const fenster = WebBrowser.openAuthSessionAsync(`${d.endSessionEndpoint}?${params.toString()}`, redirectUri);
+  if (Platform.OS !== 'web') {
+    await fenster;
+    return;
+  }
+  // Im Web bleibt die Oberfläche neben dem Fenster bedienbar. Solange es offen ist,
+  // öffnet expo-web-browser kein weiteres: „Anmelden" bliebe ohne sichtbare Wirkung.
+  let schliessen = () => {};
+  const geschlossen = new Promise<void>((resolve) => {
+    schliessen = () => {
+      WebBrowser.dismissAuthSession();
+      resolve();
+    };
+  });
+  abmeldefensterSchliessen = schliessen;
+  try {
+    await Promise.race([fenster, geschlossen]);
+  } finally {
+    if (abmeldefensterSchliessen === schliessen) abmeldefensterSchliessen = null;
+  }
 }
 
 /**
@@ -127,6 +151,7 @@ export async function endSession(idToken: string | undefined): Promise<void> {
  */
 export async function oeffneKontoLoeschseite(): Promise<boolean> {
   const seite = new URL(LOESCHSEITE, config.authIssuer).toString();
+  abmeldefensterSchliessen?.();
   const ergebnis = await WebBrowser.openAuthSessionAsync(seite, redirectUri);
   return ergebnis.type === 'success' && (ergebnis.url.split('?')[1] ?? '').split('#')[0]!.split('&').includes(GELOESCHT);
 }
