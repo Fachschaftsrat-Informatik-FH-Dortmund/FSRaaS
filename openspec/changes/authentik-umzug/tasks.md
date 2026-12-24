@@ -12,6 +12,7 @@
 - [x] 2.4 Erlaubte Anmeldearten der Anwendung `fb4-app` in Authentik setzen
 - [x] 2.5 Token-Endpunkt mit abschließendem Schrägstrich aufrufen
 - [ ] 2.6 Abmeldung: Sitzung bei Authentik beenden, Rücksprung zur App
+- [x] 2.7 Verwaltung: „Anmelden“ schließt ein noch offenes Abmeldefenster
 
 ## 3. Prüfungen
 

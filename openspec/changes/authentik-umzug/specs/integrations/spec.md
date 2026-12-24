@@ -59,6 +59,10 @@ Die Verwaltungsoberfläche listet Konten mit bestehender Rolle über den Gruppen
 - **WHEN** sich eine Person in der Verwaltungsoberfläche abmeldet und danach erneut anmeldet
 - **THEN** führt Authentik nach der Abmeldung zur Oberfläche zurück, und die neue Anmeldung fragt wieder nach dem Konto
 
+#### Scenario: Anmelden bei noch offenem Abmeldefenster
+- **WHEN** eine Person in der Verwaltungsoberfläche auf „Anmelden“ klickt, während das Fenster der Abmeldung noch offen ist
+- **THEN** schließt die Oberfläche dieses Fenster und öffnet die Anmeldung
+
 #### Scenario: Erste Anmeldung über die Hochschule
 - **WHEN** sich eine Person erstmals über die Hochschule anmeldet
 - **THEN** legt Authentik ein Konto an, das der Gruppe `FB4-Studierende` angehört
