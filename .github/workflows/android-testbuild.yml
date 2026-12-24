@@ -21,6 +21,8 @@ concurrency:
 jobs:
   build-and-publish:
     runs-on: ubuntu-latest
+    # Die Secrets liegen in dieser Umgebung, sie laesst nur main zu.
+    environment: production
     steps:
       - uses: actions/checkout@v4
 
