@@ -21,11 +21,15 @@ concurrency:
 
 jobs:
   deploy:
-    # workflow_run feuert bei jedem CI-Abschluss — nur der grüne Lauf deployt.
-    # workflow_dispatch (manuell) hat kein workflow_run-Objekt und deployt immer.
+    # Ausgeliefert wird nur main: nach grüner CI eines Pushs in dieses Repo oder von
+    # Hand. `branches` oben vergleicht nur den Namen, deshalb alle Bedingungen behalten.
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      github.event.workflow_run.conclusion == 'success'
+      (github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     environment: production
     steps:
