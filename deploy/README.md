@@ -333,9 +333,13 @@ endet „Konto löschen" auf einer Fehlerseite, die Bewertungen sind dann schon 
 
 ---
 
-## 3. GitHub-Secrets (Repo `FSRaaS`)
+## 3. GitHub-Secrets (Umgebung `production`)
 
-*Settings → Secrets and variables → Actions → New repository secret*
+*Settings → Environments → `production` → Add environment secret*
+
+Nicht als Secret des ganzen Repos anlegen. Die Umgebung lässt nur `main` zu
+(*Deployment branches and tags → Selected branches*, Regel `main`), Workflows auf
+anderen Branches kommen dadurch nicht an die Werte.
 
 | Secret | Wert |
 |---|---|
@@ -368,9 +372,8 @@ Die Produktiv-Geheimnisse (DB-Passwort, Authentik-Token) gehören **nicht** zu
 GitHub — nur nach `/etc/fsrfb4aas/fsrfb4aas.env` und ins Vaultwarden-Depot
 (SEC-N-110, ADR 0017).
 
-Optional: *Settings → Environments → `production`* mit *required reviewers* —
-dann pausiert jeder Rollout bis zur Bestätigung. Der Workflow referenziert
-`environment: production` bereits.
+Optional: in derselben Umgebung *required reviewers* setzen — dann pausiert jeder
+Rollout bis zur Bestätigung, ebenso jeder Android-Testbuild (Abschnitt 9).
 
 ---
 
@@ -612,7 +615,7 @@ Test-Installation hinweg, siehe design.md „Risks").
 
 ### 9.4 GitHub-Secrets (zusätzlich zu Abschnitt 3)
 
-*Settings → Secrets and variables → Actions → New repository secret*
+*Settings → Environments → `production` → Add environment secret*
 
 | Secret | Wert |
 |---|---|
